@@ -84,10 +84,10 @@ function Striker({ k, mood, color }: { k: Kit; mood: Mood; color: string }) {
 }
 
 // ── AEGIS-09: the player's own character art, brought to life ──
-// Facing right as drawn. Measured points in the viewBox: blade hilt (76.7, 68.7),
-// blade tip (136.7, 94.5). The draw move ignites the blade: a flash at the hilt,
+// Facing right as drawn. Measured points in the viewBox: blade hilt (71.2, 77.5),
+// blade tip (139.1, 102.5). The draw move ignites the blade: a flash at the hilt,
 // an energy surge racing to the tip, a lunge and a slash arc.
-const HILT = 'M76.7 68.7 L136.7 94.5';
+const HILT = 'M71.2 77.5 L139.1 102.5';
 function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
@@ -95,15 +95,15 @@ function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
       {/* Standing pose (blade off), aligned to the battle pose: same height, feet and head line. */}
       {pose === 'stand' && <image className="art stand" href={aegisStand} x={12.7} y={-10.9} width={132.2} height={176.3} />}
       <g className="battlepose">
-      <image className="art" href={aegisArt} x={8.8} y={-6.5} width={142.4} height={170} />
+      <image className="art" href={aegisArt} x={13.1} y={-9.7} width={131.5} height={175.3} />
       <g className="bladefx" filter={k.glow} fill="none" strokeLinecap="round">
         <path className="edge" d={HILT} stroke={tint(color, 0.35)} strokeWidth={2.2} />
         <path className="surge" d={HILT} stroke="#fff" strokeWidth={4.5} pathLength={100} />
       </g>
       </g>
       {pose === 'stand' && <ellipse className="swapflash" cx={74} cy={74} rx={80} ry={92} fill={`url(#${k.u}w)`} />}
-      <g className="drawflash" style={{ transformOrigin: '76.7px 68.7px' }}>
-        <path d="M76.7 56 L80.5 65 L91 68.7 L80.5 72.5 L76.7 82 L73 72.5 L62 68.7 L73 65 Z" fill="#fff" stroke={k.E} strokeWidth={2} filter={k.glow} />
+      <g className="drawflash" style={{ transformOrigin: '71.2px 77.5px' }}>
+        <path d="M71.2 64.8 L75 73.8 L85.5 77.5 L75 81.3 L71.2 90.8 L67.5 81.3 L56.5 77.5 L67.5 73.8 Z" fill="#fff" stroke={k.E} strokeWidth={2} filter={k.glow} />
       </g>
       <path className="slash" d="M146 18 Q182 92 118 160" stroke="#fff" strokeWidth={6} fill="none" strokeLinecap="round" filter={k.glow} />
       <path className="slash s2" d="M146 18 Q182 92 118 160" stroke={k.E} strokeWidth={12} fill="none" strokeLinecap="round" opacity=".5" filter={k.glow} />
