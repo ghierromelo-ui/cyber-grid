@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, validateLoadout, type RigId } from '../engine';
+import { Glyph, RigArt } from './Art';
+import { CardFace } from './CardView';
+import { CardDetail } from './Library';
+import { MAX_LOADOUTS, newLoadoutId, type Profile, type SavedLoadout } from './profile';
+
+/** Cost curve + fuse readiness for a deck. */
+export function DeckStats({ l }: { l: SavedLoadout }) {
+  const ids = deckList(l);
+  const curve = [1, 2, 3, 4, 5].map((c) => ids.filter((i) => moduleDef(i).cost === c).length);
+  const max = Math.max(...curve, 1);
+  const avg = ids.reduce((a, i) => a + moduleDef(i).cost, 0) / ids.length;
+  const pw = ids.reduce((a, i) => a + moduleDef(i).power, 0);
+  return (
+    <div className="deckstats">
+      <div className="curve" aria-label="Cost curve">
+        {curve.map((n, i) => (
+          <div key={i} className="cbar"><span className="cn">{n}</span><i style={{ height: `${(n / max) * 100}%` }} /><span className="cc">{i + 1}</span></div>
+        ))}
+      </div>
+      <div className="dnums">
+        <span><b>{avg.toFixed(1)}</b> avg cost</span>
+        <span><b>{pw}</b> total Power</span>
+      </div>
+      <ul className="ready">
+        {FUSES.map((f) => {
+          const ok = f.pieces.every((p) => ids.includes(p));
+          return <li key={f.id} className={ok ? 'ok' : ''}><Glyph id={f.id} size={16} /> {f.name} {ok ? 'ready' : 'missing pieces'}</li>;
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Editor({ initial, onSave, onCancel }: { initial: SavedLoadout; onSave: (l: SavedLoadout) => void; onCancel: () => void }) {
+  const [l, setL] = useState(initial);
+  const [peek, setPeek] = useState<string | null>(null);
+  const err = validateLoadout(l) ?? (l.name.trim() ? null : 'Give the deck a name.');
+  const toggle = (id: string) =>
+    setL((x) => ({ ...x, neutrals: x.neutrals.includes(id) ? x.neutrals.filter((n) => n !== id) : x.neutrals.length < 8 ? [...x.neutrals, id] : x.neutrals }));
+  return (
+    <div className="editor">
+      <div className="ed-head">
+        <label htmlFor="deck-name">Deck name</label>
+        <input id="deck-name" value={l.name} maxLength={24} onChange={(e) => setL({ ...l, name: e.target.value })} />
+      </div>
+      <div className="ed-rigs">
+        {(Object.keys(RIGS) as RigId[]).map((r) => (
+          <button key={r} className={`rigpick ${l.rig === r ? 'on' : ''}`} aria-pressed={l.rig === r} onClick={() => setL({ ...l, rig: r })}>
+            <RigArt rig={r} /><span><b>{RIGS[r].name}</b><br />{RIGS[r].passiveName}: {RIGS[r].passiveText}</span>
+          </button>
+        ))}
+      </div>
+      <h3>Locked by Rig <span className="dim">(4)</span></h3>
+      <div className="deckrow">
+        {RIGS[l.rig].signature.map((s) => <button key={s} className="card locked" onClick={() => setPeek(s)}><CardFace defId={s} /></button>)}
+      </div>
+      <div className="ed-pickhead">
+        <h3>Your picks <span className={l.neutrals.length === 8 ? 'okc' : 'badc'}>{l.neutrals.length}/8</span></h3>
+        <div className="row">
+          <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: PRESETS[l.rig] })}>Recommended</button>
+          <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: [] })}>Clear</button>
+        </div>
+      </div>
+      <div className="pool">
+        {MODULES.filter((m) => m.rig === null).map((m) => (
+          <div key={m.id} className="poolitem">
+            <button className={`card ${l.neutrals.includes(m.id) ? 'picked' : 'unpicked'}`} aria-pressed={l.neutrals.includes(m.id)} onClick={() => toggle(m.id)} aria-label={`Toggle ${m.name}`}>
+              <CardFace defId={m.id} />
+            </button>
+            <button className="info" onClick={() => setPeek(m.id)} aria-label={`${m.name} details`}>i</button>
+          </div>
+        ))}
+      </div>
+      <DeckStats l={l} />
+      <div className="ed-actions">
+        <span className="dim">{err ?? 'Ready to save.'}</span>
+        <button className="ghostbtn" onClick={onCancel}>Cancel</button>
+        <button className="primary" id="deck-save" disabled={!!err} onClick={() => onSave({ ...l, name: l.name.trim() })}>Save deck</button>
+      </div>
+      {peek && <CardDetail id={peek} onClose={() => setPeek(null)} />}
+    </div>
+  );
+}
+
+export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
+  const [editing, setEditing] = useState<SavedLoadout | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  if (editing) {
+    return <Editor initial={editing} onCancel={() => setEditing(null)} onSave={(l) => {
+      const exists = profile.loadouts.some((x) => x.id === l.id);
+      save({ ...profile, loadouts: exists ? profile.loadouts.map((x) => (x.id === l.id ? l : x)) : [...profile.loadouts, l], active: exists ? profile.active : l.id });
+      setEditing(null);
+    }} />;
+  }
+  const full = profile.loadouts.length >= MAX_LOADOUTS;
+  return (
+    <div className="decks">
+      <div className="lib-head">
+        <h2>Decks <span className="dim">{profile.loadouts.length}/{MAX_LOADOUTS}</span></h2>
+        <button className="primary" id="deck-new" disabled={full} onClick={() => setEditing({ id: newLoadoutId(), name: `Deck ${profile.loadouts.length + 1}`, rig: profile.botRig, neutrals: PRESETS[profile.botRig] })}>New deck</button>
+      </div>
+      <div className="decklist">
+        {profile.loadouts.map((l) => {
+          const active = l.id === profile.active;
+          return (
+            <article key={l.id} className={`deck ${active ? 'active' : ''}`}>
+              <header>
+                <div><h3>{l.name}</h3><span className="dim">{RIGS[l.rig].name} · {RIGS[l.rig].style}</span></div>
+                {active ? <span className="pill">Active</span> : <button className="ghostbtn" onClick={() => save({ ...profile, active: l.id })}>Use</button>}
+              </header>
+              <div className="deckcards">
+                {deckList(l).sort((a, b) => moduleDef(a).cost - moduleDef(b).cost).map((id, i) => (
+                  <span key={i} className="pip" title={moduleDef(id).name}><Glyph id={id} size={18} /><b>{moduleDef(id).cost}</b></span>
+                ))}
+              </div>
+              <DeckStats l={l} />
+              <footer className="row">
+                <button className="ghostbtn" onClick={() => setEditing(l)}>Edit</button>
+                <button className="ghostbtn" disabled={full} onClick={() => save({ ...profile, loadouts: [...profile.loadouts, { ...l, id: newLoadoutId(), name: `${l.name} copy`.slice(0, 24) }] })}>Duplicate</button>
+                <button className="ghostbtn" disabled={profile.loadouts.length <= 1} onClick={() => setConfirmDel(l.id)}>Delete</button>
+              </footer>
+            </article>
+          );
+        })}
+      </div>
+      {confirmDel && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+          <div className="sheet">
+            <h2 id="del-title">Delete deck?</h2>
+            <p>"{profile.loadouts.find((x) => x.id === confirmDel)?.name}" will be removed.</p>
+            <div className="row">
+              <button className="ghostbtn" onClick={() => setConfirmDel(null)}>Keep</button>
+              <button className="primary" onClick={() => {
+                const rest = profile.loadouts.filter((x) => x.id !== confirmDel);
+                save({ ...profile, loadouts: rest, active: profile.active === confirmDel ? rest[0].id : profile.active });
+                setConfirmDel(null);
+              }}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

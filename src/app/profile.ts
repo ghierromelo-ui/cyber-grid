@@ -1,0 +1,127 @@
+// ─── Operator profile + saving ────────────────────────────────────────────────
+// Signed-in Claude viewers: one private document per person at
+//   data/users/<their id>/profile   (private even from the page owner)
+// Otherwise: a guest profile in this browser's localStorage.
+// Phase 2 swaps this module for real accounts + a public Net-Hub profile.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PRESETS, type RigId } from '../engine';
+
+export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
+export interface HistoryEntry {
+  at: number; rig: RigId; rival: RigId; outcome: 'win' | 'loss' | 'draw'; reason: 'score' | 'disconnect';
+  you: number; them: number; stakes: number; cred: number; fuses: number;
+}
+export interface Stats { matches: number; wins: number; losses: number; draws: number; streak: number; bestStreak: number; fuses: number }
+export interface Profile {
+  v: 1; handle: string; botName: string; botColor: string; botRig: RigId; cred: number; stats: Stats;
+  loadouts: SavedLoadout[]; active: string; history: HistoryEntry[]; tutorialDone: boolean; createdAt: number;
+}
+
+export const BOT_COLORS = ['#3dffc5', '#5ff0ff', '#ff4a3d', '#ffe14d', '#7cc8ff', '#ff8a3d', '#c58bff', '#ff3f86'];
+export const MAX_LOADOUTS = 5;
+export const CRED_PER_STAKE = 10;
+
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+export function newProfile(handle: string, botName: string, botColor: string, rig: RigId): Profile {
+  const a: SavedLoadout = { id: uid(), name: 'Striker starter', rig: 'striker', neutrals: PRESETS.striker };
+  const b: SavedLoadout = { id: uid(), name: 'Aegis starter', rig: 'aegis', neutrals: PRESETS.aegis };
+  let cred = 100;
+  try { const old = localStorage.getItem('cybergrid.cred'); if (old) cred = Number(JSON.parse(old)) || 100; } catch { /* no storage */ }
+  return {
+    v: 1, handle, botName, botColor, botRig: rig, cred,
+    stats: { matches: 0, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0, fuses: 0 },
+    loadouts: [a, b], active: rig === 'striker' ? a.id : b.id, history: [], tutorialDone: false, createdAt: Date.now(),
+  };
+}
+
+export const newLoadoutId = uid;
+
+export function recordMatch(p: Profile, h: HistoryEntry): Profile {
+  const st = { ...p.stats, matches: p.stats.matches + 1, fuses: p.stats.fuses + h.fuses };
+  if (h.outcome === 'win') { st.wins++; st.streak = Math.max(1, st.streak + 1); }
+  else if (h.outcome === 'loss') { st.losses++; st.streak = Math.min(-1, st.streak - 1); }
+  else { st.draws++; st.streak = 0; }
+  st.bestStreak = Math.max(st.bestStreak, st.streak);
+  return { ...p, cred: p.cred + h.cred, stats: st, history: [h, ...p.history].slice(0, 30) };
+}
+
+// ── Link to storage ──
+export type LinkMode = 'cloud' | 'guest';
+export type LinkStatus = 'linking' | 'ready' | 'new' | 'error';
+
+type Snap = { exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } };
+type DocRef = { set(v: unknown): Promise<void>; onSnapshot(cb: (s: Snap) => void, err?: (e: unknown) => void): () => void; delete(): Promise<void> };
+type Db = { doc(path: string): DocRef };
+type User = { id(): Promise<string> };
+type Use = (name: string) => Promise<unknown>;
+
+const LOCAL_KEY = 'cybergrid.profile';
+const readLocal = (): Profile | null => { try { const v = localStorage.getItem(LOCAL_KEY); return v ? JSON.parse(v) : null; } catch { return null; } };
+const writeLocal = (p: Profile | null) => { try { p ? localStorage.setItem(LOCAL_KEY, JSON.stringify(p)) : localStorage.removeItem(LOCAL_KEY); } catch { /* no storage */ } };
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+
+export function useProfile() {
+  const [mode, setMode] = useState<LinkMode>('guest');
+  const [status, setStatus] = useState<LinkStatus>('linking');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [saving, setSaving] = useState(false);
+  const ref = useRef<DocRef | null>(null);
+  const writing = useRef(false);
+  const queued = useRef<Profile | null | undefined>(undefined);
+
+  const goGuest = useCallback(() => {
+    ref.current = null;
+    setMode('guest');
+    const p = readLocal();
+    setProfile(p);
+    setStatus(p ? 'ready' : 'new');
+  }, []);
+
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
+    (async () => {
+      const use = (globalThis as unknown as { claude?: { use?: Use } }).claude?.use;
+      if (!use) return goGuest();
+      const db = (await withTimeout(use('db'), 9000)) as Db | null;
+      const user = db ? ((await withTimeout(use('user'), 5000)) as User | null) : null;
+      const id = user ? await withTimeout(user.id(), 5000) : null;
+      if (cancelled) return;
+      if (!db || !id) return goGuest(); // signed out, or capability unavailable
+      setMode('cloud');
+      const doc = db.doc(`data/users/${id}/profile`);
+      ref.current = doc;
+      const timer = setTimeout(() => !cancelled && setStatus((s) => (s === 'linking' ? 'error' : s)), 10000);
+      unsub = doc.onSnapshot((snap) => {
+        if (writing.current) return; // our own write is in flight; keep local state
+        if (snap.exists) { clearTimeout(timer); setProfile(snap.data() as Profile); setStatus('ready'); }
+        else if (!snap.metadata?.fromCache) { clearTimeout(timer); setProfile(null); setStatus('new'); }
+      }, () => { clearTimeout(timer); setStatus('error'); });
+    })();
+    return () => { cancelled = true; unsub?.(); };
+  }, [goGuest]);
+
+  const flush = useCallback(async () => {
+    if (writing.current || queued.current === undefined || !ref.current) return;
+    writing.current = true; setSaving(true);
+    while (queued.current !== undefined) {
+      const next = queued.current;
+      queued.current = undefined;
+      try { if (next) await ref.current.set(next); else await ref.current.delete(); }
+      catch { setStatus('error'); break; }
+    }
+    writing.current = false; setSaving(false);
+  }, []);
+
+  /** Save a profile (or null to delete it). One write at a time; latest wins. */
+  const save = useCallback((p: Profile | null) => {
+    setProfile(p);
+    setStatus(p ? 'ready' : 'new');
+    if (mode === 'guest' || !ref.current) { writeLocal(p); return; }
+    queued.current = p;
+    void flush();
+  }, [mode, flush]);
+
+  return { mode, status, profile, save, saving, goGuest };
+}

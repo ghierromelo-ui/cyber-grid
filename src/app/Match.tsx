@@ -1,0 +1,666 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
+import {
+  RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves,
+  disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type RigId, type TileId,
+} from '../engine';
+import { Glyph } from './Art';
+import { Bot, botLine, type BotAction, type Mood } from './Bot';
+import { audio, type Section, type Sfx } from './audio';
+import { Backdrop, SoundToggles } from './Fx';
+import { CardFace, UnitFace, describeDef } from './CardView';
+import { Guide } from './Guide';
+import { CRED_PER_STAKE } from './profile';
+
+const TURN_SECONDS = 30;
+const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const SFX: Partial<Record<GameEvent['kind'], Sfx>> = {
+  place: 'place', collide: 'collide', bounce: 'debuff', reveal: 'deal', buff: 'buff', debuff: 'debuff', blocked: 'blocked',
+  lock: 'freeze', disable: 'debuff', fuse: 'fuse', destroy: 'destroy', step: 'deal',
+};
+const SHAKE: Partial<Record<GameEvent['kind'], number>> = { destroy: 7, fuse: 11, collide: 4, debuff: 3 };
+const sigMove = (rig: RigId): BotAction => (rig === 'striker' ? 'fire' : 'draw');
+/** Tile centre in % of the board, for beams drawn over it. */
+const tileXY = (t: TileId) => ({ x: (((t - 1) % 3) * 2 + 1) * (100 / 6), y: (Math.floor((t - 1) / 3) * 2 + 1) * (100 / 6) });
+
+interface Playback { before: MatchState; after: MatchState; events: GameEvent[]; idx: number }
+type Inspect = { kind: 'card'; defId: string } | { kind: 'unit'; uid: string } | null;
+
+/** How a bot owned by `me` feels about an event. */
+function eventMood(e: GameEvent, me: PlayerId): Mood {
+  const mine = e.owner === me;
+  switch (e.kind) {
+    case 'fuse': return mine ? 'hype' : 'worried';
+    case 'destroy': return mine ? 'hurt' : 'hype';
+    case 'debuff': return mine ? 'hurt' : 'happy';
+    case 'buff': return mine ? 'happy' : 'worried';
+    case 'blocked': return mine ? 'happy' : 'worried';
+    case 'collide': return e.owner ? (mine ? 'happy' : 'hurt') : 'think';
+    case 'place': return mine ? 'happy' : 'idle';
+    case 'step': return 'think';
+    default: return mine ? 'happy' : 'worried';
+  }
+}
+
+export interface MatchProps {
+  match: MatchState; setMatch: (m: MatchState) => void; cred: number;
+  bot: { name: string; color: string; rig: RigId };
+  tutorial: boolean;
+  onFinish: (r: MatchResult, fuses: number) => void; onRematch: () => void; onExit: () => void;
+}
+
+export function MatchScreen(props: MatchProps) {
+  const { match, setMatch, tutorial } = props;
+  const [plan, setPlan] = useState<Play[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [inspect, setInspect] = useState<Inspect>(null);
+  const [cryoFor, setCryoFor] = useState<string | null>(null);
+  const [playback, setPlayback] = useState<Playback | null>(null);
+  const [lastLog, setLastLog] = useState<GameEvent[]>([]);
+  const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
+  const [toast, setToast] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help'>(null);
+  const [drag, setDrag] = useState<{ uid: string; x: number; y: number } | null>(null);
+  const [hoverTile, setHoverTile] = useState<TileId | null>(null);
+  const [stepIdx, setStepIdx] = useState(0);
+  const aiPlan = useRef<{ turn: number; plays: Play[] }>({ turn: 0, plays: [] });
+  const aiRaiseChecked = useRef(0);
+  const finished = useRef(false);
+  const fuseCount = useRef(0);
+  const dragRef = useRef<{ uid: string; x0: number; y0: number; active: boolean } | null>(null);
+  // ── Presentation state (VFX, intro, banners) ──
+  const [intro, setIntro] = useState(true);
+  const [turnFx, setTurnFx] = useState<number | null>(null);
+  const [revealFx, setRevealFx] = useState(0);
+  const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
+  const [acting, setActing] = useState<{ who: PlayerId; n: number } | null>(null);
+  const bannerTurn = useRef(0);
+  const lastStakes = useRef(match.stakes);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const shake = useCallback((px: number, el: 'board' | 'main' = 'board') => {
+    if (reduced) return;
+    const node = el === 'board' ? boardRef.current : mainRef.current;
+    node?.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${-px}px,${px / 2}px) rotate(-.4deg)` }, { transform: `translate(${px}px,${-px / 2}px) rotate(.4deg)` },
+      { transform: `translate(${-px / 2}px,0)` }, { transform: 'translate(0,0)' }], { duration: 380, easing: 'ease-out' });
+  }, []);
+
+  const me = match.players.p1;
+  const rival = match.players.p2;
+  const planning = match.phase === 'planning' && !playback && !intro;
+  const spent = playCost(match, 'p1', plan);
+  const bwLeft = me.bandwidth - spent;
+  const step = tutorial ? TUTORIAL_STEPS[stepIdx] ?? null : null;
+  const coach = step && !playback && match.phase !== 'ended' ? step : null;
+
+  const ev = playback ? playback.events[playback.idx] : null;
+  const view: MatchState = playback && ev?.frame ? { ...playback.before, units: ev.frame.units, tiles: ev.frame.tiles } : match;
+  const sc = scores(view);
+
+  const flash = useCallback((msg: string) => setToast(msg), []);
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 2400); return () => clearTimeout(id); }, [toast]);
+
+  // ── Intro: VS splash with both signature moves ──
+  useEffect(() => {
+    if (!intro) return;
+    audio.sfx('turn');
+    const a = setTimeout(() => audio.sfx(props.bot.rig === 'striker' ? 'fire' : 'slash'), 650);
+    const b = setTimeout(() => audio.sfx(rival.rig === 'striker' ? 'fire' : 'slash'), 1100);
+    const c = setTimeout(() => setIntro(false), reduced ? 600 : 2900);
+    return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intro]);
+  // ── Turn banner + card deal each new planning phase ──
+  useEffect(() => {
+    if (intro || playback || match.phase !== 'planning' || bannerTurn.current === match.turn) return;
+    bannerTurn.current = match.turn;
+    setTurnFx(match.turn);
+    audio.sfx('turn');
+    const id = setTimeout(() => setTurnFx(null), 1500);
+    return () => clearTimeout(id);
+  }, [intro, playback, match.phase, match.turn]);
+  // ── Overclock slam ──
+  useEffect(() => {
+    if (match.stakes > lastStakes.current) {
+      setOcFx({ stakes: match.stakes, by: match.pendingRaiseBy ?? 'p1' });
+      audio.sfx('overclock');
+      setTimeout(() => shake(12, 'main'), 600);
+      const id = setTimeout(() => setOcFx(null), 1700);
+      lastStakes.current = match.stakes;
+      return () => clearTimeout(id);
+    }
+    lastStakes.current = match.stakes;
+  }, [match.stakes, match.pendingRaiseBy, shake]);
+  // ── Each reveal event: sound, shake and the attacking bot's signature move ──
+  useEffect(() => {
+    if (!ev) return;
+    const fx = SFX[ev.kind];
+    if (fx) audio.sfx(fx);
+    const px = SHAKE[ev.kind];
+    if (px) shake(px, ev.kind === 'fuse' ? 'main' : 'board');
+    const attacker: PlayerId | null = !ev.owner ? null
+      : ev.kind === 'destroy' || ev.kind === 'debuff' || ev.kind === 'disable' ? opponent(ev.owner)
+      : ev.kind === 'fuse' || ev.kind === 'collide' ? ev.owner : null;
+    if (attacker) {
+      setActing((a) => ({ who: attacker, n: (a?.n ?? 0) + 1 }));
+      const rig = attacker === 'p1' ? props.bot.rig : rival.rig;
+      setTimeout(() => audio.sfx(rig === 'striker' ? 'fire' : 'slash'), 380);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ev]);
+  useEffect(() => { if (!acting) return; const id = setTimeout(() => setActing(null), 2000); return () => clearTimeout(id); }, [acting]);
+
+  // ── Rival plans (hidden) and may Overclock at the start of each planning phase ──
+  useEffect(() => {
+    if (match.phase !== 'planning' || playback) return;
+    if (aiPlan.current.turn !== match.turn) {
+      let plays: Play[];
+      if (tutorial) {
+        const used = new Set<string>();
+        plays = (TUTORIAL_RIVAL[match.turn] ?? []).map(({ defId, tile }) => {
+          const c = rival.hand.find((h) => h.defId === defId && !used.has(h.uid))!;
+          used.add(c.uid);
+          return { cardUid: c.uid, tile };
+        });
+      } else plays = chooseMoves(match, 'p2', { samples: 160 });
+      aiPlan.current = { turn: match.turn, plays };
+      setTimeLeft(TURN_SECONDS);
+    }
+    if (!tutorial && aiRaiseChecked.current !== match.turn) {
+      aiRaiseChecked.current = match.turn;
+      if (aiWantsOverclock(match, 'p2', match.turn)) setMatch(overclock(match, 'p2'));
+    }
+  }, [match, playback, setMatch, tutorial, rival.hand]);
+
+  // ── Rival answers the player's Overclock ──
+  useEffect(() => {
+    if (match.phase !== 'overclock-response' || match.pendingRaiseBy !== 'p1') return;
+    const id = setTimeout(() => {
+      const accept = tutorial || aiAcceptsOverclock(match, 'p2');
+      const next = answerOverclock(match, accept);
+      setMatch(next);
+      flash(accept ? `Rival accepts. Stakes now ${next.stakes}x` : 'Rival disconnected!');
+    }, 1100);
+    return () => clearTimeout(id);
+  }, [match, setMatch, flash, tutorial]);
+
+  // ── Lock in ──
+  const tutorialReady = !step || (step.phase === 'plan' && step.turn === match.turn &&
+    (step.expect ?? []).every((x) => plan.some((p) => p.tile === x.tile && handCardDef(p.cardUid) === x.defId)) &&
+    plan.length === (step.expect ?? []).length && (!step.overclock || match.stakes >= 2));
+  function handCardDef(uid: string) { return me.hand.find((c) => c.uid === uid)?.defId; }
+
+  const lockIn = useCallback(() => {
+    if (match.phase !== 'planning' || playback) return;
+    if (tutorial && !tutorialReady) return;
+    const res = resolveTurn(match, { p1: plan, p2: aiPlan.current.plays });
+    fuseCount.current += res.events.filter((e) => e.kind === 'fuse' && e.owner === 'p1').length;
+    setPlan([]); setSelected(null); setCryoFor(null); setInspect(null);
+    setPlayback({ before: match, after: res.state, events: res.events, idx: 0 });
+    audio.sfx('lock'); audio.sfx('reveal');
+    setRevealFx((n) => n + 1);
+    if (tutorial) setStepIdx((i) => i + 1);
+  }, [match, playback, plan, tutorial, tutorialReady]);
+
+  // ── Turn timer (off in the tutorial) ──
+  useEffect(() => {
+    if (!planning || tutorial) return;
+    const id = setInterval(() => setTimeLeft((t) => t - 1), 1000);
+    return () => clearInterval(id);
+  }, [planning, tutorial]);
+  useEffect(() => { if (planning && !tutorial && timeLeft <= 0) lockIn(); }, [timeLeft, planning, lockIn, tutorial]);
+  useEffect(() => { if (planning && !tutorial && timeLeft > 0 && timeLeft <= 5) audio.sfx('tick'); }, [timeLeft, planning, tutorial]);
+  useEffect(() => { if (!revealFx) return; const id = setTimeout(() => setRevealFx(0), 900); return () => clearTimeout(id); }, [revealFx]);
+
+  // ── Resolution playback ──
+  const finishPlayback = useCallback((pb: Playback) => {
+    setLastLog(pb.events.filter((e) => e.kind !== 'step'));
+    setMatch(pb.after);
+    setPlayback(null);
+  }, [setMatch]);
+  useEffect(() => {
+    if (!playback) return;
+    const e = playback.events[playback.idx];
+    const ms = reduced ? 240 : (playback.idx === 0 ? 500 : 0) + (e.kind === 'step' ? 600 : e.kind === 'fuse' ? 1600 : e.kind === 'destroy' ? 950 : 800);
+    const id = setTimeout(() => {
+      if (playback.idx + 1 < playback.events.length) setPlayback({ ...playback, idx: playback.idx + 1 });
+      else finishPlayback(playback);
+    }, ms);
+    return () => clearTimeout(id);
+  }, [playback, finishPlayback]);
+
+  // ── Report the result once ──
+  useEffect(() => {
+    if (match.phase === 'ended' && !playback && match.result && !finished.current) {
+      finished.current = true;
+      props.onFinish(match.result, fuseCount.current);
+    }
+  }, [match, playback, props]);
+
+  // ── Placement ──
+  const handCard = (uid: string): Card | undefined => me.hand.find((c) => c.uid === uid);
+  const tileFree = (t: TileId) => !match.tiles[t].unit && !isLocked(match, t);
+  function cryoTargets(tile: TileId, p: Play[] = plan) {
+    return emptyAdjacent(match, tile).filter((t) => !isLocked(match, t) && !p.some((x) => x.tile === t));
+  }
+  function place(cardUid: string, tile: TileId) {
+    const card = handCard(cardUid);
+    if (!card || !planning) return;
+    if (tutorial) {
+      if (!step || step.phase !== 'plan' || step.turn !== match.turn) return flash('Read the tip, then press Next.');
+      const ok = step.expect?.some((x) => x.defId === card.defId && x.tile === tile);
+      if (!ok) {
+        const want = step.expect?.find((x) => x.defId === card.defId);
+        return flash(want ? `Put ${moduleDef(card.defId).name} on tile ${want.tile}.` : `Follow the tip: ${step.expect?.map((x) => `${moduleDef(x.defId).name} → tile ${x.tile}`).join(', ')}.`);
+      }
+    }
+    if (!tileFree(tile)) return flash(isLocked(match, tile) ? 'That tile is frozen this turn.' : 'Tile occupied.');
+    const others = plan.filter((p) => p.cardUid !== cardUid && p.tile !== tile);
+    const cost = playCost(match, 'p1', others) + moduleDef(card.defId).cost;
+    if (cost > me.bandwidth) return flash(`Not enough Bandwidth (${moduleDef(card.defId).cost} needed, ${me.bandwidth - playCost(match, 'p1', others)} left).`);
+    const next = [...others, { cardUid, tile }];
+    setPlan(next);
+    audio.sfx('place');
+    setSelected(null);
+    setInspect({ kind: 'card', defId: card.defId });
+    if (card.defId === 'cryo-spike' && cryoTargets(tile, next).length) setCryoFor(cardUid);
+  }
+  function onTile(t: TileId) {
+    if (playback) return;
+    if (cryoFor) {
+      const pl = plan.find((p) => p.cardUid === cryoFor);
+      if (pl && cryoTargets(pl.tile).includes(t)) {
+        setPlan(plan.map((p) => (p.cardUid === cryoFor ? { ...p, target: t } : p)));
+        setCryoFor(null);
+        return;
+      }
+    }
+    if (selected) return place(selected, t);
+    const queued = plan.find((p) => p.tile === t);
+    if (queued) {
+      setPlan(plan.filter((p) => p !== queued));
+      if (cryoFor === queued.cardUid) setCryoFor(null);
+      return;
+    }
+    const u = unitAt(match, t);
+    setInspect(u ? { kind: 'unit', uid: u.uid } : null);
+  }
+
+  // ── Drag & drop (pointer events: mouse, touch and pen share one path) ──
+  const tileUnder = (x: number, y: number): TileId | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-tile]') as HTMLElement | null;
+    return el ? (Number(el.dataset.tile) as TileId) : null;
+  };
+  const onCardDown = (e: RPE, uid: string) => {
+    if (!planning) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { uid, x0: e.clientX, y0: e.clientY, active: false };
+  };
+  const onCardMove = (e: RPE) => {
+    const d = dragRef.current;
+    if (!d) return;
+    if (!d.active && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8) d.active = true;
+    if (d.active) { setDrag({ uid: d.uid, x: e.clientX, y: e.clientY }); setHoverTile(tileUnder(e.clientX, e.clientY)); }
+  };
+  const onCardUp = (e: RPE) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (d.active) {
+      const t = tileUnder(e.clientX, e.clientY);
+      setDrag(null); setHoverTile(null);
+      if (t) place(d.uid, t);
+    } else {
+      const c = handCard(d.uid);
+      setSelected(selected === d.uid ? null : d.uid);
+      audio.sfx('tap');
+      if (c) setInspect({ kind: 'card', defId: c.defId });
+    }
+  };
+
+  const planned = new Map(plan.map((p) => [p.tile, p]));
+  const plannedCards = new Set(plan.map((p) => p.cardUid));
+  const cryoSource = cryoFor ? plan.find((p) => p.cardUid === cryoFor) : null;
+  const cryoOpts = cryoSource ? cryoTargets(cryoSource.tile) : [];
+  const legalFor = selected || drag ? TILES.filter(tileFree) : [];
+  const coachTiles = coach?.phase === 'plan' ? (coach.expect ?? []).map((x) => x.tile) : [];
+  const coachCards = coach?.phase === 'plan' ? (coach.expect ?? []).map((x) => x.defId) : [];
+
+  const result = match.phase === 'ended' && !playback ? match.result : null;
+
+  // ── Bot moods ──
+  const diff = sc.p1 - sc.p2;
+  const myMood: Mood = result ? (result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'happy')
+    : ev ? eventMood(ev, 'p1')
+    : drag || selected ? 'think'
+    : diff >= 5 ? 'happy' : diff <= -5 ? 'worried' : 'idle';
+  const rivalMood: Mood = result ? (result.winner === 'p2' ? 'win' : result.winner === 'p1' ? 'lose' : 'happy')
+    : ev ? eventMood(ev, 'p2') : diff <= -5 ? 'happy' : diff >= 5 ? 'worried' : 'idle';
+  const seed = match.turn * 7 + (playback?.idx ?? 0);
+  const myLine = ev?.kind === 'fuse' && ev.owner === 'p1' ? `CHAIN-FUSE! ${ev.text.replace(/^You fuse /, '')}`
+    : ev?.kind === 'collide' && ev.owner === 'p1' ? 'Collision won. That tile is ours!'
+    : ev?.kind === 'collide' && ev.owner === 'p2' ? 'Bounced! They outbid us.'
+    : match.phase === 'overclock-response' ? 'Stakes are rising… steady, Operator.'
+    : botLine(myMood, seed);
+
+  // ── Adaptive music: arrangement follows the turn/stakes, harmony follows the score ──
+  const section: Section = result ? (result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'menu')
+    : match.turn >= 5 || match.stakes >= 4 ? 'final' : match.turn >= 3 || match.stakes >= 2 ? 'mid' : 'early';
+  useEffect(() => { audio.setSection(section); }, [section]);
+  useEffect(() => { audio.setEdge(diff >= 4 ? 'bright' : diff <= -4 ? 'dark' : 'core'); }, [diff]);
+  useEffect(() => () => audio.setSection('menu'), []);
+  useEffect(() => { if (result) audio.sfx(result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'blocked'); }, [result]);
+
+  // ── Power changes on the lit tiles, for floating numbers ──
+  const deltas = useMemo(() => {
+    const m = new Map<TileId, number>();
+    if (!playback || !ev?.frame) return m;
+    let prev: MatchState = playback.before;
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
+    for (const t of ev.tiles) {
+      const a = unitAt(prev, t), b = unitAt(view, t);
+      if (a && b && a.uid === b.uid) { const d = power(view, b) - power(prev, a); if (d) m.set(t, d); }
+    }
+    return m;
+  }, [playback, ev, view]);
+  const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
+  const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
+
+  const inspectInfo = useMemo(() => {
+    if (!inspect) return null;
+    if (inspect.kind === 'card') return { ...describeDef(inspect.defId), lines: null as null | { label: string; amount: number }[], owner: null as string | null };
+    const u = view.units[inspect.uid];
+    if (!u) return null;
+    const br = powerBreakdown(view, u);
+    return { ...describeDef(u.defId), lines: br.lines, owner: u.owner === 'p1' ? 'Yours' : 'Rival' };
+  }, [inspect, view]);
+
+  const byCost = (a: Card, b: Card) => moduleDef(a.defId).cost - moduleDef(b.defId).cost;
+
+  return (
+    <main ref={mainRef} className={`match lv-${section} ${playback ? 'resolving' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
+      <Backdrop level={section} />
+      <div className="col">
+        <div className="col-a">
+          <section className="bar rival" aria-label="Rival">
+            <div className="who">
+              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color="#ff3f86" mood={rivalMood} size={46} flip action={rivalAct} label={`Rival bot is ${rivalMood}`} />
+              <span className="tag p2">Rival</span>
+              <b>{RIGS[rival.rig].name}</b>
+              <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span>
+            </div>
+            <div className="score p2" key={`s2${sc.p2}`} aria-label="Rival Grid Power">{sc.p2}</div>
+          </section>
+
+          <section className="turnbar">
+            <span className="turn">Turn {Math.min(match.turn, 5)}/5</span>
+            <span className="pips" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
+            <div className="timer" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
+            <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
+            <button id="overclock" className={`oc ${coach?.overclock && match.stakes < 2 ? 'glow' : ''}`}
+              disabled={!planning || !canOverclock(match, 'p1') || (tutorial && !coach?.overclock)}
+              onClick={() => setMatch(overclock(match, 'p1'))} title="Double the stakes. Rival must accept or Disconnect.">
+              Overclock
+            </button>
+            <SoundToggles compact />
+            <button className="iconbtn" id="help" onClick={() => setSheet('help')} aria-label="How to play">?</button>
+          </section>
+
+          <section className="boardwrap">
+            <div className="board" ref={boardRef} role="grid" aria-label="Cyber-Grid">
+              {TILES.map((t) => {
+                const u = unitAt(view, t);
+                const q = !playback ? planned.get(t) : undefined;
+                const qd = q ? handCard(q.cardUid)?.defId : undefined;
+                const lit = ev?.tiles.includes(t);
+                const locked = view.tiles[t].lockedOnTurn !== null;
+                const target = plan.some((p) => p.target === t);
+                const cls = [
+                  'tile', u ? `has ${u.owner}` : '', u?.kind === 'fuse' ? 'fused' : '', q ? 'queued' : '',
+                  locked ? 'locked' : '', lit ? `lit ${ev?.kind}` : '', hoverTile === t ? 'hover' : '',
+                  legalFor.includes(t) ? 'legal' : '', cryoOpts.includes(t) ? 'cryo-opt' : '', target ? 'cryo-target' : '',
+                  inspect?.kind === 'unit' && u?.uid === inspect.uid ? 'inspected' : '',
+                  coachTiles.includes(t) && !q ? 'coach' : '',
+                ].join(' ');
+                return (
+                  <button key={t} data-tile={t} className={cls} onClick={() => onTile(t)}
+                    aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && u && setInspect({ kind: 'unit', uid: u.uid })}>
+                    <span className="tnum">{t}</span>
+                    {u && <span className="unit"><UnitFace s={view} u={u} /></span>}
+                    {!u && q && qd && <span className="qcard"><Glyph id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
+                    {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
+                    {lit && ev && (
+                      <span className={`tfx ${ev.kind} ${ev.owner ?? ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
+                        <i className="ring" /><i className="ring r2" />
+                        {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
+                          Array.from({ length: 8 }, (_, k) => <i key={k} className="shard" style={{ ['--a' as string]: `${k * 45 + 20}deg` }} />)}
+                        {deltas.has(t) && <b className={`float ${deltas.get(t)! > 0 ? 'up' : 'down'}`}>{deltas.get(t)! > 0 ? '+' : ''}{deltas.get(t)}</b>}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {ev?.kind === 'fuse' && ev.tiles.length > 1 && (
+                <svg className="beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`beam${playback?.idx}`}>
+                  <polyline pathLength={100} points={ev.tiles.map((t) => `${tileXY(t).x},${tileXY(t).y}`).join(' ')} />
+                  <polyline pathLength={100} className="core" points={ev.tiles.map((t) => `${tileXY(t).x},${tileXY(t).y}`).join(' ')} />
+                </svg>
+              )}
+            </div>
+            {ev && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
+            {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
+          </section>
+        </div>
+
+        <div className="col-b">
+          {coach && match.phase === 'planning' && (
+        <div className={`coach ${coach.phase}`} role="dialog" aria-labelledby="coach-title">
+          <span className="coach-step">Tutorial {stepIdx + 1}/{TUTORIAL_STEPS.length}</span>
+          <h2 id="coach-title">{coach.title}</h2>
+          <p>{coach.text}</p>
+          <div className="row">
+            <button className="linkbtn" onClick={props.onExit}>Skip tutorial</button>
+            {coach.phase === 'info'
+              ? <button className="primary" id="coach-next" onClick={() => setStepIdx((i) => i + 1)}>Next</button>
+              : <span className={`coach-status ${tutorialReady ? 'ok' : ''}`}>{tutorialReady ? 'Ready! Press Lock in.' : coach.overclock && plan.length === (coach.expect?.length ?? 0) && match.stakes < 2 ? 'Now press Overclock.' : 'Your move…'}</span>}
+          </div>
+        </div>
+      )}
+
+          <section className="dock" aria-label="Your bot">
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} color={props.bot.color} mood={myMood} size={74} action={myAct} label={`${props.bot.name} is ${myMood}`} />
+            <div className="dock-mid">
+              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span></div>
+              <div className="bubble" aria-live="polite">{myLine}</div>
+              <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
+                {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
+                <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
+              </span>
+            </div>
+            <div className="score p1" key={`s1${sc.p1}`} aria-label="Your Grid Power">{sc.p1}</div>
+          </section>
+
+          <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''}`} aria-live="polite">
+            {cryoFor ? (
+              <span className="cryo-ask">Tap a glowing tile to freeze it next turn. <button className="ghostbtn" onClick={() => setCryoFor(null)}>Random</button></span>
+            ) : inspectInfo ? (
+              <>
+                <b>{inspectInfo.name}</b>{inspectInfo.owner && <span className="dim"> · {inspectInfo.owner}</span>}
+                {inspectInfo.cost !== null && <span className="dim"> · cost {inspectInfo.cost}</span>}
+                <span className="dim"> · power {inspectInfo.power}</span>
+                <div>{inspectInfo.text}{inspectInfo.extra && <em> {inspectInfo.extra}.</em>}</div>
+                {inspectInfo.lines && (
+                  <div className="lines">{inspectInfo.lines.map((l, i) => (
+                    <span key={i} className={l.amount < 0 ? 'neg' : ''}>{i === 0 ? '' : l.amount >= 0 ? '+' : ''}{l.amount} {l.label}</span>
+                  ))}</div>
+                )}
+              </>
+            ) : (
+              <span className="dim">Drag a Module onto an open tile, or tap a card and then a tile. Tap anything to inspect it. Tap a queued card to take it back.</span>
+            )}
+          </section>
+
+          <section className="hand" aria-label="Your hand">
+            {me.hand.map((c, i) => (
+              <button key={c.uid} style={{ ['--i' as string]: i }} className={`card ${selected === c.uid ? 'sel' : ''} ${plannedCards.has(c.uid) ? 'used' : ''} ${moduleDef(c.defId).cost > bwLeft && !plannedCards.has(c.uid) ? 'pricey' : ''} ${coachCards.includes(c.defId) && !plannedCards.has(c.uid) ? 'coach' : ''}`}
+                onPointerDown={(e) => onCardDown(e, c.uid)} onPointerMove={onCardMove} onPointerUp={onCardUp}
+                onPointerCancel={() => { dragRef.current = null; setDrag(null); setHoverTile(null); }}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && setInspect({ kind: 'card', defId: c.defId })}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(selected === c.uid ? null : c.uid); setInspect({ kind: 'card', defId: c.defId }); } }}
+                disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${moduleDef(c.defId).cost}, power ${moduleDef(c.defId).power}`}>
+                <CardFace defId={c.defId} />
+              </button>
+            ))}
+            {!me.hand.length && <span className="dim">Hand empty</span>}
+          </section>
+
+          <section className="actions">
+            <button className="ghostbtn" id="deck" onClick={() => setSheet('deck')}>Deck {me.deck.length}</button>
+            {tutorial
+              ? <button className="ghostbtn" id="tut-exit" onClick={props.onExit}>Exit</button>
+              : <button className="ghostbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Disconnect</button>}
+            {playback ? (
+              <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
+            ) : (
+              <button className={`primary ${plan.length && planning ? 'armed' : ''}`} id="lock" onClick={lockIn} disabled={!planning || (tutorial && !tutorialReady)}>
+                Lock in{planning && !tutorial ? ` · ${Math.max(0, timeLeft)}s` : ''}
+              </button>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <aside className="side">
+        <h2>Last reveal</h2>
+        {lastLog.length ? (
+          <ol className="log">{lastLog.map((e, i) => <li key={i} className={`${e.kind} ${e.owner ?? ''}`}>{e.text}</li>)}</ol>
+        ) : <p className="dim">Both players lock in, then everything reveals at once: placement, On-Reveal, Chain-Fuse, then Ongoing.</p>}
+        <h2>Chain-Fuses</h2>
+        <ul className="fuses">
+          {(['omni-blade', 'zero-kelvin', 'rail-beam'] as const).map((f) => {
+            const d = describeDef(f);
+            return <li key={f}><Glyph id={f} size={22} /><span><b>{d.name}</b> {d.power}. {d.extra}. {d.text}</span></li>;
+          })}
+        </ul>
+      </aside>
+
+      {drag && handCard(drag.uid) && (
+        <div className="card dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><CardFace defId={handCard(drag.uid)!.defId} /></div>
+      )}
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      {turnFx !== null && !result && (
+        <div className={`turnfx ${turnFx >= 5 ? 'final' : ''}`} key={`t${turnFx}`} aria-hidden="true">
+          <span>{turnFx >= 5 ? 'Final turn' : `Turn ${turnFx}`}</span>
+          <small>{turnFx >= 5 ? 'Everything on the line' : turnFx === 1 ? 'Deploy your Modules' : 'Plan your moves'}</small>
+        </div>
+      )}
+      {ocFx && (
+        <div className={`ocfx ${ocFx.by}`} aria-hidden="true"><span>Overclock</span><b>{ocFx.stakes}x</b></div>
+      )}
+      {intro && (
+        <div className="vs" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
+          <div className="vs-side p1">
+            <Bot rig={props.bot.rig} color={props.bot.color} mood="idle" size={170} action={sigMove(props.bot.rig)} />
+            <b>{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
+          </div>
+          <div className="vs-mid"><span className="vs-x">VS</span><span className="vs-go">{tutorial ? 'Training' : 'Jack in!'}</span></div>
+          <div className="vs-side p2">
+            <Bot rig={rival.rig} color="#ff3f86" mood="idle" size={170} flip action={sigMove(rival.rig)} />
+            <b>Rival</b><span>{RIGS[rival.rig].name}</span>
+          </div>
+          <button type="button" className="linkbtn" id="intro-skip" onClick={() => setIntro(false)}>Tap to skip</button>
+        </div>
+      )}
+
+      {sheet === 'deck' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="dk-title" onClick={() => setSheet(null)}>
+          <div className="sheet wide" onClick={(e) => e.stopPropagation()}>
+            <h2 id="dk-title">Your cards</h2>
+            {([['In hand', me.hand], ['Still in deck (order hidden)', me.deck.slice().sort(byCost)], ['Discarded', me.discard]] as [string, Card[]][]).map(([label, list]) => (
+              <section key={label}>
+                <h3>{label} <span className="dim">{list.length}</span></h3>
+                <div className="minirow">{list.length ? list.map((c) => <span key={c.uid} className="card mini"><CardFace defId={c.defId} /></span>) : <span className="dim">None</span>}</div>
+              </section>
+            ))}
+            <div className="row"><button className="primary" onClick={() => setSheet(null)} autoFocus>Close</button></div>
+          </div>
+        </div>
+      )}
+
+      {sheet === 'help' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={() => setSheet(null)}>
+          <div className="sheet wide scrolly" onClick={(e) => e.stopPropagation()}>
+            <Guide />
+            <div className="row stick"><button className="primary" onClick={() => setSheet(null)} autoFocus>Back to the match</button></div>
+          </div>
+        </div>
+      )}
+
+      {match.phase === 'overclock-response' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="oc-title">
+          <div className="sheet">
+            {match.pendingRaiseBy === 'p2' ? (
+              <>
+                <h2 id="oc-title">Rival Overclocked</h2>
+                <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b> ({match.stakes * 2 * CRED_PER_STAKE} Cred). Accept, or Disconnect now and lose {match.stakes * CRED_PER_STAKE} Cred.</p>
+                <div className="row">
+                  <button className="ghostbtn" id="oc-decline" onClick={() => setMatch(answerOverclock(match, false))}>Disconnect</button>
+                  <button className="primary" id="oc-accept" onClick={() => setMatch(answerOverclock(match, true))}>Accept {match.stakes * 2}x</button>
+                </div>
+              </>
+            ) : (
+              <><h2 id="oc-title">Overclock sent</h2><p>Stakes {match.stakes}x → {match.stakes * 2}x. Waiting for the Rival to accept or Disconnect…</p></>
+            )}
+          </div>
+        </div>
+      )}
+
+      {sheet === 'quit' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="q-title">
+          <div className="sheet">
+            <h2 id="q-title">Disconnect?</h2>
+            <p>You retreat and lose {match.stakes * CRED_PER_STAKE} Cred at the current {match.stakes}x stakes.</p>
+            <div className="row">
+              <button className="ghostbtn" onClick={() => setSheet(null)}>Stay</button>
+              <button className="primary" id="q-yes" onClick={() => { setSheet(null); setMatch(disconnect(match, 'p1')); }}>Disconnect</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {result && (
+        <div className={`modal result ${result.winner === 'p1' ? 'w' : result.winner === 'p2' ? 'l' : 'd'}`} role="dialog" aria-modal="true" aria-labelledby="r-title">
+          <div className="rays" aria-hidden="true" />
+          <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
+            <div className="r-bot"><Bot rig={props.bot.rig} color={props.bot.color} mood={myMood} size={130} /></div>
+            <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
+            <p className="why">
+              {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
+                result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival disconnected.' : 'You disconnected.') :
+                result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : 'Final Grid Power after Turn 5.'}
+            </p>
+            <div className="final">
+              <span className="p1"><b>{result.scores.p1}</b>You</span>
+              <span className="vs">vs</span>
+              <span className="p2"><b>{result.scores.p2}</b>Rival</span>
+            </div>
+            {!tutorial && (
+              <p className="credline">
+                Stakes {result.stakes}x · {result.winner === 'draw' ? '±0' : `${result.winner === 'p1' ? '+' : '−'}${result.stakes * CRED_PER_STAKE}`} Cred · balance {props.cred}
+                {fuseCount.current > 0 && ` · ${fuseCount.current} fuse${fuseCount.current > 1 ? 's' : ''}`}
+              </p>
+            )}
+            <div className="row">
+              <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Rig-Link</button>
+              <button className="primary" id="rematch" onClick={props.onRematch} autoFocus>{tutorial ? 'Play a real match' : 'Rematch'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+

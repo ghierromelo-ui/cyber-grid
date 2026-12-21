@@ -1,0 +1,53 @@
+// Original line-art glyphs for every Module, fuse and rig. Pure SVG, no assets.
+import type { ReactElement } from 'react';
+import type { RigId } from '../engine';
+import { Bot } from './Bot';
+
+const P = (d: string) => <path d={d} />;
+const pulse = (n: number) => (
+  <>
+    <circle cx="9" cy="16" r="3" fill="currentColor" />
+    {[0, 1, 2].slice(0, n).map((i) => <path key={i} d={`M${14 + i * 5} ${8 - i * 2} Q ${20 + i * 5} 16 ${14 + i * 5} ${24 + i * 2}`} />)}
+  </>
+);
+
+const G: Record<string, ReactElement> = {
+  'edge-blade': <>{P('M7 25 L23 6 L26 9 L10 26 Z')}{P('M5 23 L11 29')}</>,
+  'arc-blade': <>{P('M6 26 Q7 8 27 5 Q15 13 12 26 Z')}{P('M4 24 L10 30')}</>,
+  'lance-blade': <>{P('M16 2 L21 12 H17.5 V30 H14.5 V12 H11 Z')}</>,
+  'volt-node': <>{P('M19 2 L8 18 H15 L13 30 L25 13 H17.5 Z')}</>,
+  'barrier-bit': <>{P('M16 3 L27 9.5 V22.5 L16 29 L5 22.5 V9.5 Z')}{P('M16 9 L21.5 12.2 V19.8 L16 23 L10.5 19.8 V12.2 Z')}</>,
+  'cryo-spike': <>{P('M16 3 V29 M4.7 9.5 L27.3 22.5 M4.7 22.5 L27.3 9.5 M12 5 L16 9 L20 5 M12 27 L16 23 L20 27')}</>,
+  'glitch-mine': <>{P('M5 5 H15 V15 H5 Z M17 17 H27 V27 H17 Z M19 5 H27 V11 M5 19 V27 H11')}</>,
+  'data-drain': <>{P('M4 6 H28 L18.5 17 V27 L13.5 30 V17 Z')}{P('M10 10 H22')}</>,
+  'pulse-1': pulse(1), 'pulse-2': pulse(2), 'pulse-3': pulse(3),
+  'hydro-node': <>{P('M16 3 C16 3 6 15 6 20.5 A10 10 0 0 0 26 20.5 C26 15 16 3 16 3 Z')}{P('M11 20 A5 5 0 0 0 16 25')}</>,
+  'packet-scout': <>{P('M3 16 Q16 4 29 16 Q16 28 3 16 Z')}<circle cx="16" cy="16" r="4.5" /></>,
+  'firewall-wall': <>{P('M4 6 H28 V26 H4 Z M4 12.7 H28 M4 19.3 H28 M12 6 V12.7 M22 6 V12.7 M8 12.7 V19.3 M18 12.7 V19.3 M12 19.3 V26 M22 19.3 V26')}</>,
+  'virus-bug': <><circle cx="16" cy="17" r="7" />{P('M16 10 V6 M9 14 L4 11 M9 20 L4 23 M23 14 L28 11 M23 20 L28 23 M12 7 L13.5 10 M20 7 L18.5 10')}</>,
+  'overclock-mod': <>{P('M5 22 A12 12 0 1 1 27 22')}{P('M16 20 L23 10')}<circle cx="16" cy="20" r="2" fill="currentColor" /></>,
+  'emp-pulse': <>{P('M16 2 L18.5 12 L28 8 L20.5 15.5 L30 20 L19.5 20 L22 30 L16 22 L10 30 L12.5 20 L2 20 L11.5 15.5 L4 8 L13.5 12 Z')}</>,
+  'mirror-node': <>{P('M15 4 V28 L4 28 Z')}{P('M17 4 V28 L28 28 Z')}</>,
+  'laser-turret': <>{P('M6 28 H26 L23 20 H9 Z')}{P('M11 20 A5 5 0 0 1 21 20')}{P('M16 15 L29 4')}</>,
+  'giga-core': <><circle cx="16" cy="16" r="9" /><circle cx="16" cy="16" r="4" fill="currentColor" />{P('M16 2 V6 M16 26 V30 M2 16 H6 M26 16 H30')}</>,
+  'omni-blade': <>{P('M5 27 L25 4 L28 7 L8 29 Z')}{P('M27 27 L7 4 L4 7 L24 29 Z')}<circle cx="16" cy="16" r="3" fill="currentColor" /></>,
+  'zero-kelvin': <>{P('M16 2 L28 9 V23 L16 30 L4 23 V9 Z')}{P('M16 8 V24 M9 12 L23 20 M9 20 L23 12')}</>,
+  'i-shield': <>{P('M16 3 L27 7 V16 Q27 25 16 29 Q5 25 5 16 V7 Z')}</>,
+  'i-chain': <>{P('M4 16 A6 6 0 0 1 10 10 H15 A6 6 0 0 1 15 22 H10 A6 6 0 0 1 4 16 Z M17 10 H22 A6 6 0 0 1 22 22 H17')}</>,
+  'i-off': <>{P('M16 3 V15 M9 7.5 A11 11 0 1 0 23 7.5')}</>,
+  'rail-beam': <>{P('M3 11 H29 M3 16 H29 M3 21 H29')}{P('M24 6 L29 11 M24 26 L29 21')}<circle cx="6" cy="16" r="3" fill="currentColor" /></>,
+};
+
+export function Glyph({ id, size = 28 }: { id: string; size?: number }) {
+  return (
+    <svg className="glyph" viewBox="0 0 32 32" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      {G[id] ?? <circle cx="16" cy="16" r="10" />}
+    </svg>
+  );
+}
+
+/** Rig portraits reuse the animated bots in their signature colours. */
+export function RigArt({ rig }: { rig: RigId }) {
+  return <span className="rigart"><Bot rig={rig} color={rig === 'striker' ? '#5ff0ff' : '#ff8a3d'} mood="idle" size={90} /></span>;
+}
