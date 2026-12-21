@@ -32,7 +32,7 @@ function RigPicker({ rig, setRig }: { rig: RigId; setRig: (r: RigId) => void }) 
     <div className="rigpick" role="radiogroup" aria-label="Bot frame">
       {(Object.keys(RIGS) as RigId[]).map((r) => (
         <button type="button" key={r} id={`rig-${r}`} role="radio" aria-checked={rig === r} className={`rigcard r-${r} ${rig === r ? 'on' : ''}`} onClick={() => setRig(r)}>
-          <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} /></span>
+          <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} pose="stand" /></span>
           <b>{RIGS[r].name}</b>
           <span>{RIG_INFO[r].title}</span>
           <small>{RIGS[r].style}</small>
@@ -160,6 +160,9 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
   const [about, setAbout] = useState(profile.about ?? '');
   const [confirm, setConfirm] = useState(false);
   const [shot, setShot] = useState(0);
+  const [acting, setActing] = useState(false);
+  // The move plays once, then the portrait settles back into its at-rest pose.
+  useEffect(() => { if (!acting) return; const id = setTimeout(() => setActing(false), 2300); return () => clearTimeout(id); }, [acting, shot]);
   const rig = profile.botRig;
   const info = RIG_INFO[rig];
   const fuse = rigFuse(rig);
@@ -168,13 +171,13 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
   const mine = profile.history.filter((h) => h.rig === rig);
   const rw = mine.filter((h) => h.outcome === 'win').length;
   const aboutDirty = tagline.trim() !== (profile.tagline ?? '') || about.trim() !== (profile.about ?? '');
-  const move = () => { setShot((n) => n + 1); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); };
+  const move = () => { setShot((n) => n + 1); setActing(true); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); };
   return (
     <div className="ptab">
       <section className={`dossier r-${rig}`}>
         <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
           <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
-          <Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} action={shot ? (rig === 'striker' ? 'fire' : 'draw') : null} />
+          <Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? (rig === 'striker' ? 'fire' : 'draw') : null} />
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
@@ -249,7 +252,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
           <label htmlFor="pf-bot">Bot name</label>
           <input id="pf-bot" value={bot} maxLength={12} onChange={(e) => setBot(e.target.value)} onBlur={() => bot.trim().length >= 2 && save({ ...profile, botName: bot.trim() })} />
           <span className="lbl">Frame</span>
-          <RigPicker rig={rig} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); audio.sfx(r === 'striker' ? 'fire' : 'slash'); }} />
+          <RigPicker rig={rig} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); setActing(true); audio.sfx(r === 'striker' ? 'fire' : 'slash'); }} />
         </div>
       </section>
 
@@ -291,6 +294,8 @@ export function Hub(props: {
 }) {
   const { profile, tab, setTab } = props;
   useEffect(() => { audio.setSection('menu'); }, []);
+  // Each tab opens at the top (and so does the hub right after onboarding).
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
   return (
     <div className="device">
       <Backdrop />

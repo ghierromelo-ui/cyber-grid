@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { RigId } from '../engine';
 import strikerArt from './assets/striker.webp';
 import aegisArt from './assets/aegis.webp';
+import aegisStand from './assets/aegis-stand.webp';
 import { RIG_COLOR } from './rigInfo';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
@@ -39,6 +40,7 @@ function Defs({ uid, color }: { uid: string; color: string }) {
   return (
     <defs>
       <radialGradient id={uid + 'r'}><stop offset="0" stopColor={color} stopOpacity=".38" /><stop offset=".6" stopColor={color} stopOpacity=".12" /><stop offset="1" stopColor={color} stopOpacity="0" /></radialGradient>
+      <radialGradient id={uid + 'w'}><stop offset="0" stopColor="#fff" stopOpacity="1" /><stop offset=".35" stopColor={tint(color, 0.7)} stopOpacity=".7" /><stop offset="1" stopColor={color} stopOpacity="0" /></radialGradient>
       <filter id={uid + 'f'} x="-60%" y="-60%" width="220%" height="220%">
         <feGaussianBlur stdDeviation="1.6" result="b" />
         <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
@@ -86,15 +88,20 @@ function Striker({ k, mood, color }: { k: Kit; mood: Mood; color: string }) {
 // blade tip (136.7, 94.5). The draw move ignites the blade: a flash at the hilt,
 // an energy surge racing to the tip, a lunge and a slash arc.
 const HILT = 'M76.7 68.7 L136.7 94.5';
-function Aegis({ k, color }: { k: Kit; color: string }) {
+function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={78} cy={92} rx={66} ry={66} fill={`url(#${k.u}r)`} />
+      {/* Standing pose (blade off), aligned to the battle pose: same height, feet and head line. */}
+      {pose === 'stand' && <image className="art stand" href={aegisStand} x={12.7} y={-10.9} width={132.2} height={176.3} />}
+      <g className="battlepose">
       <image className="art" href={aegisArt} x={8.8} y={-6.5} width={142.4} height={170} />
       <g className="bladefx" filter={k.glow} fill="none" strokeLinecap="round">
         <path className="edge" d={HILT} stroke={tint(color, 0.35)} strokeWidth={2.2} />
         <path className="surge" d={HILT} stroke="#fff" strokeWidth={4.5} pathLength={100} />
       </g>
+      </g>
+      {pose === 'stand' && <ellipse className="swapflash" cx={74} cy={74} rx={80} ry={92} fill={`url(#${k.u}w)`} />}
       <g className="drawflash" style={{ transformOrigin: '76.7px 68.7px' }}>
         <path d="M76.7 56 L80.5 65 L91 68.7 L80.5 72.5 L76.7 82 L73 72.5 L62 68.7 L73 65 Z" fill="#fff" stroke={k.E} strokeWidth={2} filter={k.glow} />
       </g>
@@ -105,18 +112,20 @@ function Aegis({ k, color }: { k: Kit; color: string }) {
 }
 
 export type BotAction = 'fire' | 'draw' | null;
+/** 'stand' shows a rig's at-rest art where one exists (AEGIS: blade off); the draw move swaps to battle pose. */
+export type Pose = 'battle' | 'stand';
 
-export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction }) {
+export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle' }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose }) {
   const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
   const up = mood === 'win' || mood === 'hype';
   return (
-    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`}>
+    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${pose}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`}>
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       <g className="bbody">
-        {rig === 'striker' ? <Striker k={k} mood={mood} color={color} /> : <Aegis k={k} color={color} />}
+        {rig === 'striker' ? <Striker k={k} mood={mood} color={color} /> : <Aegis k={k} color={color} pose={pose} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

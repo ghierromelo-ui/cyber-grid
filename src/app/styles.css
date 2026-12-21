@@ -726,3 +726,14 @@ h1,h2{margin:0;line-height:1.05}
 .about textarea{background:var(--paper);color:var(--card-ink);border:0}
 .ptab .p-edit{display:flex!important;flex-direction:column;align-items:stretch}
 .ptab .statgrid{display:grid}
+/* AEGIS stand pose → sword-draw swap */
+.bot.pose-stand .battlepose{opacity:0}
+.bot.pose-stand.act-draw .stand{animation:pose-out 2s linear both}
+.bot.pose-stand.act-draw .battlepose{animation:pose-in 2s linear both}
+.bot .swapflash{opacity:0;pointer-events:none}
+.bot.pose-stand.act-draw .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 2s ease-out both}
+@keyframes pose-out{0%,23%{opacity:1}27%,100%{opacity:0}}
+@keyframes pose-in{0%,23%{opacity:0}27%,100%{opacity:1}}
+@keyframes swapflash{0%,19%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(1)}36%,100%{opacity:0;transform:scale(1.25)}}
+.bot.pose-stand:not(.act-draw) .stand{animation:pose-back .45s ease-out}
+@keyframes pose-back{from{opacity:0}}
