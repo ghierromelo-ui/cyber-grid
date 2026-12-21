@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "timing-queue.schema.json",
+  "title": "Timing queue entry (delayed effect)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "owner",
+    "tile",
+    "ticks",
+    "power"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "mine",
+        "afterimage"
+      ]
+    },
+    "owner": {
+      "enum": [
+        "p1",
+        "p2"
+      ]
+    },
+    "tile": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9
+    },
+    "unit": {
+      "type": "string"
+    },
+    "ticks": {
+      "type": "integer"
+    },
+    "power": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

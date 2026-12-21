@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shop-item.schema.json",
+  "title": "Shop item (cosmetic or convenience; never stats)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "category",
+    "desc",
+    "price"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "rig",
+        "skin",
+        "foil",
+        "board",
+        "audio",
+        "profile",
+        "convenience"
+      ]
+    },
+    "desc": {
+      "type": "string"
+    },
+    "price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cred"
+      ],
+      "properties": {
+        "cred": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "premium": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "slot": {
+      "enum": [
+        "skin:striker",
+        "skin:aegis",
+        "skin:chrono",
+        "foil",
+        "board",
+        "sfx",
+        "haptics",
+        "emblem",
+        "banner",
+        "frame"
+      ]
+    },
+    "rig": {
+      "type": "string",
+      "enum": [
+        "striker",
+        "aegis",
+        "chrono"
+      ]
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "maxOwned": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "look": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "description": "Rigs are never sold for premium currency",
+      "if": {
+        "properties": {
+          "category": {
+            "const": "rig"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "rig"
+        ],
+        "properties": {
+          "price": {
+            "not": {
+              "required": [
+                "premium"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -7,39 +7,81 @@ import { Decks, DeckStats } from './Decks';
 import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
-import { ABOUT_MAX, TAGLINE_MAX, newProfile, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { activeMissions, claim, freshState } from './missions';
+import { ABOUT_MAX, TAGLINE_MAX, newProfile, rigsOf, walletOf, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { REPLAY_VERSION } from '../engine';
 import { ReplayViewer } from './Replay';
-import { RIG_INFO, rigFuse } from './rigInfo';
+import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
+import { Shop } from './Shop';
+import { itemById, looksOf } from './shop';
 
-export type Tab = 'home' | 'decks' | 'library' | 'guide' | 'profile';
+export type Tab = 'home' | 'decks' | 'library' | 'shop' | 'guide' | 'profile';
 
 const ICONS: Record<Tab, ReactElement> = {
   home: <path d="M4 14 L16 4 L28 14 V28 H20 V20 H12 V28 H4 Z" />,
   decks: <><rect x="5" y="8" width="14" height="19" rx="2" /><path d="M11 5 H25 A2 2 0 0 1 27 7 V24" /></>,
   library: <><rect x="4" y="5" width="7" height="22" rx="1" /><rect x="13" y="5" width="7" height="22" rx="1" /><path d="M22 7 L28 6 L30 26 L24 27 Z" /></>,
+  shop: <><path d="M5 11 H27 L25 27 H7 Z" /><path d="M11 11 V8 A5 5 0 0 1 21 8 V11" /></>,
   guide: <><circle cx="16" cy="16" r="12" /><path d="M12 12 A4 4 0 1 1 17 16 Q16 17 16 19 M16 23 V24" /></>,
   profile: <><circle cx="16" cy="11" r="6" /><path d="M5 28 Q16 14 27 28" /></>,
 };
-const LABELS: Record<Tab, string> = { home: 'Home', decks: 'Decks', library: 'Library', guide: 'Guide', profile: 'Profile' };
+const LABELS: Record<Tab, string> = { home: 'Home', decks: 'Decks', library: 'Library', shop: 'Shop', guide: 'Guide', profile: 'Profile' };
 
 export function SaveBadge({ mode, saving, status }: { mode: LinkMode; saving: boolean; status: string }) {
   if (status === 'error') return <span className="savebadge err">Save offline</span>;
   return <span className={`savebadge ${mode}`}>{mode === 'cloud' ? (saving ? 'Saving…' : 'Cloud save') : 'Guest · this device'}</span>;
 }
 
-/** Frame picker: two portrait cards with the bot art, name and play style. */
-function RigPicker({ rig, setRig }: { rig: RigId; setRig: (r: RigId) => void }) {
+/** Frame picker: portrait cards with the bot art, name and play style. Locked Rigs show their Cred price. */
+function RigPicker({ rig, setRig, owned }: { rig: RigId; setRig: (r: RigId) => void; owned: RigId[] }) {
   return (
     <div className="rigpick" role="radiogroup" aria-label="Bot frame">
-      {(Object.keys(RIGS) as RigId[]).map((r) => (
-        <button type="button" key={r} id={`rig-${r}`} role="radio" aria-checked={rig === r} className={`rigcard r-${r} ${rig === r ? 'on' : ''}`} onClick={() => setRig(r)}>
-          <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} pose="stand" /></span>
-          <b>{RIGS[r].name}</b>
-          <span>{RIG_INFO[r].title}</span>
-          <small>{RIGS[r].style}</small>
-        </button>
-      ))}
+      {(Object.keys(RIGS) as RigId[]).map((r) => {
+        const locked = !owned.includes(r);
+        return (
+          <button type="button" key={r} id={`rig-${r}`} role="radio" aria-checked={rig === r} aria-disabled={locked}
+            className={`rigcard r-${r} ${rig === r ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => !locked && setRig(r)}>
+            <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} pose="stand" /></span>
+            <b>{RIGS[r].name}</b>
+            <span>{RIG_INFO[r].title}</span>
+            <small>{locked ? `Unlock: ${itemById(`rig-${r}`)?.price.cred ?? '?'} Cred in the Shop` : RIGS[r].style}</small>
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+/** Daily + weekly missions with claim buttons. */
+function Missions({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
+  const now = new Date();
+  const rigs = rigsOf(profile);
+  const st = freshState(profile.missions, now);
+  const { daily, weekly } = activeMissions(now, rigs);
+  const row = (m: (typeof daily)[number]) => {
+    const prog = Math.min(m.goal, st.progress[m.id] ?? 0);
+    const claimed = st.claimed.includes(m.id);
+    const ready = prog >= m.goal && !claimed;
+    return (
+      <li key={m.id} className={`mission ${claimed ? 'claimed' : ready ? 'ready' : ''}`}>
+        <span className="m-text">{m.text}</span>
+        <span className="m-bar" aria-hidden="true"><i style={{ width: `${(prog / m.goal) * 100}%` }} /></span>
+        <span className="m-prog">{prog}/{m.goal}</span>
+        {claimed ? <span className="m-done">Claimed</span> : (
+          <button className={ready ? 'primary m-claim' : 'ghostbtn m-claim'} disabled={!ready} id={`claim-${m.id}`}
+            onClick={() => { const c = claim(profile.missions, m.id, new Date(), rigs); if (c.cred) { audio.sfx('buff'); save({ ...profile, missions: c.state, cred: profile.cred + c.cred }); } }}>
+            +{m.reward}
+          </button>
+        )}
+      </li>
+    );
+  };
+  return (
+    <section className="missions">
+      <div className="lib-head"><h3>Missions</h3><span className="dim">Earn Cred. Dailies reset at midnight, weeklies on Monday.</span></div>
+      <h4>Daily</h4><ul>{daily.map(row)}</ul>
+      <h4>Weekly</h4><ul>{weekly.map(row)}</ul>
+    </section>
   );
 }
 
@@ -52,21 +94,21 @@ export function Onboard({ mode, onCreate }: { mode: LinkMode; onCreate: (p: Prof
   // Each new frame pick (and Boot up) replays the rig's signature move.
   const [shot, setShot] = useState(0);
   const [booting, setBooting] = useState(false);
-  const pickRig = (r: RigId) => { setRig(r); setShot((n) => n + 1); audio.sfx(r === 'striker' ? 'fire' : 'slash'); };
+  const pickRig = (r: RigId) => { setRig(r); setShot((n) => n + 1); audio.sfx(SIG_SFX[r]); };
   const boot = () => {
     if (!ok || booting) return;
     setBooting(true);
     setShot((n) => n + 1);
-    audio.sfx('turn'); window.setTimeout(() => audio.sfx(rig === 'striker' ? 'fire' : 'slash'), 450);
+    audio.sfx('turn'); window.setTimeout(() => audio.sfx(SIG_SFX[rig]), 450);
     window.setTimeout(() => onCreate(newProfile(handle.trim(), bot.trim(), rig, tagline.trim())), 2000);
   };
   return (
     <main className="onboard">
       <Backdrop />
       <div className="ob-card">
-        <button type="button" className="ob-bot" aria-label="Show signature move" onClick={() => { setShot((n) => n + 1); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); }}>
-          <Bot key={`${rig}-${shot}`} rig={rig} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={150} action={rig === 'striker' ? 'fire' : 'draw'} />
-          {booting && <span className="boot-msg">{rig === 'striker' ? 'Cannon online!' : 'Blade online!'}</span>}
+        <button type="button" className="ob-bot" aria-label="Show signature move" onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
+          <Bot key={`${rig}-${shot}`} rig={rig} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={150} action={SIG_ACTION[rig]} />
+          {booting && <span className="boot-msg">{rig === 'striker' ? 'Cannon online!' : rig === 'aegis' ? 'Blade online!' : 'Clock online!'}</span>}
         </button>
         <form onSubmit={(e) => { e.preventDefault(); boot(); }}>
           <h1>Register your Rig-Link</h1>
@@ -76,7 +118,8 @@ export function Onboard({ mode, onCreate }: { mode: LinkMode; onCreate: (p: Prof
           <label htmlFor="ob-bot">Name your bot</label>
           <input id="ob-bot" value={bot} maxLength={12} placeholder="e.g. Volt" onChange={(e) => setBot(e.target.value)} />
           <span className="lbl">Choose your frame</span>
-          <RigPicker rig={rig} setRig={pickRig} />
+          <RigPicker rig={rig} setRig={pickRig} owned={['striker', 'aegis']} />
+          <span className="dim small">CHRONO-07 unlocks for free with Cred you earn by playing.</span>
           <label htmlFor="ob-tag">Your tagline <span className="dim">(optional)</span></label>
           <input id="ob-tag" value={tagline} maxLength={TAGLINE_MAX} placeholder="e.g. Fortune favours the overclocked." onChange={(e) => setTagline(e.target.value)} />
           <button className="primary" id="ob-create" disabled={!ok || booting} type="submit">{booting ? 'Booting…' : 'Boot up'}</button>
@@ -92,15 +135,16 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
   const mood = st.streak >= 2 ? 'hype' : st.streak <= -2 ? 'worried' : 'idle';
   const [shot, setShot] = useState(0);
   const greet = profile.tutorialDone ? botLine(mood, st.matches) : `Hi ${profile.handle}! I'm ${profile.botName}. Try the tutorial first?`;
+  const looks = looksOf(walletOf(profile), profile.botRig);
   return (
     <div className="home">
-      <section className="h-hero">
-        <button type="button" className="h-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(profile.botRig === 'striker' ? 'fire' : 'slash'); }}>
-          <Bot key={shot} rig={profile.botRig} mood={mood} size={170} action={profile.botRig === 'striker' ? 'fire' : 'draw'} />
+      <section className={`h-hero ${looks.banner ?? ''}`}>
+        <button type="button" className="h-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[profile.botRig]); }}>
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={shot} rig={profile.botRig} mood={mood} size={170} action={SIG_ACTION[profile.botRig]} skin={looks.skin} /></span>
         </button>
         <div className="h-text">
           <span className="dim">Operator</span>
-          <h2>{profile.handle}</h2>
+          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.handle}</h2>
           {profile.tagline && <q className="h-tag">{profile.tagline}</q>}
           <div className="bubble big">{greet}</div>
           <div className="h-cta">
@@ -115,6 +159,7 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
         <span><b>{st.streak > 0 ? `+${st.streak}` : st.streak}</b>Streak</span>
         <span><b>{st.fuses}</b>Fuses</span>
       </section>
+      <Missions profile={profile} save={save} />
       <section className="h-deck">
         <div className="lib-head">
           <h3>Active deck</h3>
@@ -145,13 +190,13 @@ function History({ list, profile }: { list: Profile['history']; profile: Profile
             <span className="dim">{RIGS[h.rig].name} vs {RIGS[h.rival].name}</span>
             <span className={h.cred >= 0 ? 'plus' : 'minus'}>{h.cred >= 0 ? '+' : '−'}{Math.abs(h.cred)}</span>
             <span className="dim when">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
-            {h.replay
+            {h.replay && h.replay.v === REPLAY_VERSION
               ? <button className="replaybtn" onClick={() => setView(h)} aria-label={`Replay ${h.outcome} ${h.you} to ${h.them}`}>▶ Replay</button>
-              : <span className="replaybtn none" title="Replays are kept for your 10 most recent matches">—</span>}
+              : <span className="replaybtn none" title={h.replay ? 'Recorded under older rules, so it cannot be replayed' : 'Replays are kept for your 10 most recent matches'}>—</span>}
           </li>
         ))}
       </ul>
-      {view?.replay && <ReplayViewer log={view.replay} myName={profile.botName} myRig={profile.botRig} onClose={() => setView(null)} />}
+      {view?.replay && <ReplayViewer log={view.replay} myName={profile.botName} myRig={view.replay.p1.rig} canExport={!!profile.owned?.['replay-export']} onClose={() => setView(null)} />}
     </>
   );
 }
@@ -179,17 +224,19 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
   const mine = profile.history.filter((h) => h.rig === rig);
   const rw = mine.filter((h) => h.outcome === 'win').length;
   const aboutDirty = tagline.trim() !== (profile.tagline ?? '') || about.trim() !== (profile.about ?? '');
-  const move = () => { setShot((n) => n + 1); setActing(true); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); };
+  const looks = looksOf(walletOf(profile), rig);
+  const owned = rigsOf(profile);
+  const move = () => { setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[rig]); };
   return (
     <div className="ptab">
-      <section className={`dossier r-${rig}`}>
+      <section className={`dossier r-${rig} ${looks.banner ?? ''}`}>
         <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
           <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
-          <Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? (rig === 'striker' ? 'fire' : 'draw') : null} />
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} /></span>
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
-          <h2 className="d-name">{profile.botName}</h2>
+          <h2 className="d-name">{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}</h2>
           <span className="dim">Operated by <b>{profile.handle}</b> · since {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
           {profile.tagline && <q className="d-tag">{profile.tagline}</q>}
           {profile.about && <p className="d-about">{profile.about}</p>}
@@ -222,6 +269,11 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
           <span className="p-kicker">Signature Modules</span>
           <div className="sigcards">{RIGS[rig].signature.map((id) => <span key={id} className="card mini"><CardFace defId={id} /></span>)}</div>
           <p className="dim">Chain-Fuse: <b>{fuse.name}</b> ({fuse.power} Power). {fuse.text}</p>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Counter-play</span>
+          <p>{RIGS[rig].counterPlay}</p>
+          <p className="dim">Hand limit {RIGS[rig].handLimit} · Bandwidth {RIGS[rig].baseBandwidth > 1 ? `at least ${RIGS[rig].baseBandwidth} every turn` : 'equal to the turn number'}.</p>
         </article>
         <article className="panel">
           <span className="p-kicker">Field notes</span>
@@ -260,7 +312,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
           <label htmlFor="pf-bot">Bot name</label>
           <input id="pf-bot" value={bot} maxLength={12} onChange={(e) => setBot(e.target.value)} onBlur={() => bot.trim().length >= 2 && save({ ...profile, botName: bot.trim() })} />
           <span className="lbl">Frame</span>
-          <RigPicker rig={rig} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); setActing(true); audio.sfx(r === 'striker' ? 'fire' : 'slash'); }} />
+          <RigPicker rig={rig} owned={owned} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]); }} />
         </div>
       </section>
 
@@ -269,6 +321,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
           <span key={k}><b>{v}</b>{k}</span>
         ))}
       </section>
+      <RigTelemetry profile={profile} />
       <section>
         <h3>Match history</h3>
         {profile.history.length ? <History list={profile.history} profile={profile} /> : <p className="dim">No matches yet.</p>}
@@ -296,6 +349,25 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
   );
 }
 
+/** Per-Rig match telemetry kept on this profile. */
+function RigTelemetry({ profile }: { profile: Profile }) {
+  const rows = (Object.keys(RIGS) as RigId[]).map((r) => [r, profile.rigStats?.[r]] as const).filter(([, v]) => v && v.matches);
+  return (
+    <section className="telemetry">
+      <h3>Rig telemetry</h3>
+      {rows.length ? (
+        <table>
+          <thead><tr><th>Rig</th><th>Matches</th><th>Win rate</th><th>Fuse rate</th><th>Stasis</th><th>Mines</th><th>Rewinds</th></tr></thead>
+          <tbody>{rows.map(([r, v]) => (
+            <tr key={r}><td>{RIGS[r].name}</td><td>{v!.matches}</td><td>{Math.round((v!.wins / v!.matches) * 100)}%</td>
+              <td>{Math.round((v!.fuseMatches / v!.matches) * 100)}%</td><td>{v!.stasis}</td><td>{v!.detonations}</td><td>{v!.rewinds}</td></tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="dim">Play a match to start tracking win rate, Chain-Fuse rate and time effects for each Rig.</p>}
+    </section>
+  );
+}
+
 export function Hub(props: {
   profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string;
   tab: Tab; setTab: (t: Tab) => void; onPlay: () => void; onTutorial: () => void;
@@ -318,6 +390,7 @@ export function Hub(props: {
         {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={setTab} />}
         {tab === 'decks' && <Decks profile={profile} save={props.save} />}
         {tab === 'library' && <Library active={profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0]} />}
+        {tab === 'shop' && <Shop profile={profile} save={props.save} />}
         {tab === 'guide' && <Guide onTutorial={props.onTutorial} />}
         {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} />}
       </div>

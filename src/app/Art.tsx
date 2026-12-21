@@ -41,6 +41,18 @@ const G: Record<string, ReactElement> = {
   'i-shield': <>{P('M16 3 L27 7 V16 Q27 25 16 29 Q5 25 5 16 V7 Z')}</>,
   'i-chain': <>{P('M4 16 A6 6 0 0 1 10 10 H15 A6 6 0 0 1 15 22 H10 A6 6 0 0 1 4 16 Z M17 10 H22 A6 6 0 0 1 22 22 H17')}</>,
   'i-off': <>{P('M16 3 V15 M9 7.5 A11 11 0 1 0 23 7.5')}</>,
+  'tick-lock': <><circle cx="16" cy="17" r="11" />{P('M16 10 V17 L21 20 M13 3 H19')}</>,
+  'phase-echo': <><circle cx="12" cy="16" r="7" /><circle cx="20" cy="16" r="7" strokeDasharray="3 3" /></>,
+  'hourglass-mine': <>{P('M8 4 H24 M8 28 H24 M10 4 Q10 13 16 16 Q22 13 22 4 M10 28 Q10 19 16 16 Q22 19 22 28')}{P('M13 25 H19')}</>,
+  'haste-bus': <>{P('M3 11 H17 M3 16 H21 M3 21 H17')}{P('M19 8 L29 16 L19 24')}</>,
+  'epoch-rewind': <>{P('M8 9 A10 10 0 1 1 6 18')}{P('M3 6 L8 9 L5 14')}{P('M16 10 V16 L12 19')}</>,
+  'sync-relay': <><circle cx="7" cy="16" r="4" /><circle cx="25" cy="16" r="4" />{P('M11 13 Q16 8 21 13 M11 19 Q16 24 21 19')}</>,
+  'flux-capacitor': <>{P('M16 4 V14 L6 24 M16 14 L26 24')}<circle cx="16" cy="14" r="3" fill="currentColor" />{P('M4 4 L9 6 M28 4 L23 6')}</>,
+  'cadence-blade': <>{P('M7 25 L23 6 L26 9 L10 26 Z')}{P('M24 22 A4 4 0 1 0 28 26 M26 22 V24 H28')}</>,
+  'paradox-edge': <>{P('M5 27 L21 6 L24 9 L8 29 Z')}{P('M11 27 L27 6 L30 9 L14 29 Z')}<circle cx="6" cy="8" r="3" /></>,
+  'i-stasis': <><circle cx="16" cy="16" r="12" />{P('M16 9 V16 L21 19')}</>,
+  'i-quick': <>{P('M19 2 L8 18 H15 L13 30 L25 13 H17.5 Z')}</>,
+  'i-echo': <>{P('M8 9 A10 10 0 1 1 6 18 M3 6 L8 9 L5 14')}</>,
   'rail-beam': <>{P('M3 11 H29 M3 16 H29 M3 21 H29')}{P('M24 6 L29 11 M24 26 L29 21')}<circle cx="6" cy="16" r="3" fill="currentColor" /></>,
 };
 

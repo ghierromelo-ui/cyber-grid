@@ -10,8 +10,9 @@ import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
-import { CRED_PER_STAKE } from './profile';
-import { RIG_INFO, RIVAL_COLOR } from './rigInfo';
+import { CRED, credFor } from './economy';
+import type { Looks } from './shop';
+import { RIG_INFO, RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
 
 const TURN_SECONDS = 30;
@@ -20,9 +21,10 @@ const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 const SFX: Partial<Record<GameEvent['kind'], Sfx>> = {
   place: 'place', collide: 'collide', bounce: 'debuff', reveal: 'deal', buff: 'buff', debuff: 'debuff', blocked: 'blocked',
   lock: 'freeze', disable: 'debuff', fuse: 'fuse', destroy: 'destroy', step: 'deal',
+  stasis: 'freeze', timer: 'tick', detonate: 'destroy', echo: 'buff', rewind: 'overclock',
 };
-const SHAKE: Partial<Record<GameEvent['kind'], number>> = { destroy: 7, fuse: 11, collide: 4, debuff: 3 };
-const sigMove = (rig: RigId): BotAction => (rig === 'striker' ? 'fire' : 'draw');
+const SHAKE: Partial<Record<GameEvent['kind'], number>> = { destroy: 7, fuse: 11, collide: 4, debuff: 3, detonate: 9, rewind: 12 };
+const sigMove = (rig: RigId): BotAction => SIG_ACTION[rig];
 /** Tile centre in % of the board, for beams drawn over it. */
 const tileXY = (t: TileId) => ({ x: (((t - 1) % 3) * 2 + 1) * (100 / 6), y: (Math.floor((t - 1) / 3) * 2 + 1) * (100 / 6) });
 
@@ -35,7 +37,8 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
   switch (e.kind) {
     case 'fuse': return mine ? 'hype' : 'worried';
     case 'destroy': return mine ? 'hurt' : 'hype';
-    case 'debuff': return mine ? 'hurt' : 'happy';
+    case 'debuff': case 'stasis': return mine ? 'hurt' : 'happy';
+    case 'detonate': case 'rewind': case 'echo': return mine ? 'hype' : 'worried';
     case 'buff': return mine ? 'happy' : 'worried';
     case 'blocked': return mine ? 'happy' : 'worried';
     case 'collide': return e.owner ? (mine ? 'happy' : 'hurt') : 'think';
@@ -46,12 +49,12 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
 }
 
 export interface MatchProps {
-  match: MatchState; setMatch: (m: MatchState) => void; cred: number;
+  match: MatchState; setMatch: (m: MatchState) => void; cred: number; streak: number; looks?: Looks;
   bot: { name: string; rig: RigId; tagline?: string };
   tutorial: boolean;
   /** Seed + loadouts for this match; moves are appended here as they happen. Null in the tutorial. */
   replay?: ReplayLog | null;
-  onFinish: (r: MatchResult, fuses: number, log?: ReplayLog) => void; onRematch: () => void; onExit: () => void;
+  onFinish: (r: MatchResult, fuses: number, log?: ReplayLog, tel?: MatchState['telemetry'], rival?: RigId) => void; onRematch: () => void; onExit: () => void;
 }
 
 export function MatchScreen(props: MatchProps) {
@@ -113,8 +116,8 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (!intro) return;
     audio.sfx('turn');
-    const a = setTimeout(() => audio.sfx(props.bot.rig === 'striker' ? 'fire' : 'slash'), 650);
-    const b = setTimeout(() => audio.sfx(rival.rig === 'striker' ? 'fire' : 'slash'), 1100);
+    const a = setTimeout(() => audio.sfx(SIG_SFX[props.bot.rig]), 650);
+    const b = setTimeout(() => audio.sfx(SIG_SFX[rival.rig]), 1100);
     const c = setTimeout(() => setIntro(false), reduced ? 600 : 2900);
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,12 +151,12 @@ export function MatchScreen(props: MatchProps) {
     const px = SHAKE[ev.kind];
     if (px) shake(px, ev.kind === 'fuse' ? 'main' : 'board');
     const attacker: PlayerId | null = !ev.owner ? null
-      : ev.kind === 'destroy' || ev.kind === 'debuff' || ev.kind === 'disable' ? opponent(ev.owner)
-      : ev.kind === 'fuse' || ev.kind === 'collide' ? ev.owner : null;
+      : ev.kind === 'destroy' || ev.kind === 'debuff' || ev.kind === 'disable' || ev.kind === 'stasis' ? opponent(ev.owner)
+      : ev.kind === 'fuse' || ev.kind === 'collide' || ev.kind === 'detonate' || ev.kind === 'rewind' ? ev.owner : null;
     if (attacker) {
       setActing((a) => ({ who: attacker, n: (a?.n ?? 0) + 1 }));
       const rig = attacker === 'p1' ? props.bot.rig : rival.rig;
-      setTimeout(() => audio.sfx(rig === 'striker' ? 'fire' : 'slash'), 380);
+      setTimeout(() => audio.sfx(SIG_SFX[rig]), 380);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ev]);
@@ -244,7 +247,7 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (match.phase === 'ended' && !playback && match.result && !finished.current) {
       finished.current = true;
-      props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions: [...moves.current] } : undefined);
+      props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions: [...moves.current] } : undefined, match.telemetry, match.players.p2.rig);
     }
   }, [match, playback, props]);
 
@@ -418,7 +421,7 @@ export function MatchScreen(props: MatchProps) {
           </section>
 
           <section className="boardwrap">
-            <div className="board" ref={boardRef} role="grid" aria-label="Cyber-Grid">
+            <div className={`board ${props.looks?.board ?? ''} oc${match.stakes}`} ref={boardRef} role="grid" aria-label="Cyber-Grid">
               {TILES.map((t) => {
                 const u = unitAt(view, t);
                 const q = !playback ? planned.get(t) : undefined;
@@ -480,7 +483,7 @@ export function MatchScreen(props: MatchProps) {
       )}
 
           <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
             <div className="dock-mid">
               <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span></div>
               <div className="bubble" aria-live="polite">{myLine}</div>
@@ -521,6 +524,7 @@ export function MatchScreen(props: MatchProps) {
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(selected === c.uid ? null : c.uid); setInspect({ kind: 'card', defId: c.defId }); } }}
                 disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${moduleDef(c.defId).cost}, power ${moduleDef(c.defId).power}`}>
                 <CardFace defId={c.defId} />
+                {c.echoed && <span className="echoed" title="Echoed: cannot Chain-Fuse">Echo</span>}
               </button>
             ))}
             {!me.hand.length && <span className="dim">Hand empty</span>}
@@ -549,7 +553,7 @@ export function MatchScreen(props: MatchProps) {
         ) : <p className="dim">Both players lock in, then everything reveals at once: placement, On-Reveal, Chain-Fuse, then Ongoing.</p>}
         <h2>Chain-Fuses</h2>
         <ul className="fuses">
-          {(['omni-blade', 'zero-kelvin', 'rail-beam'] as const).map((f) => {
+          {(['omni-blade', 'zero-kelvin', 'rail-beam', 'paradox-edge'] as const).map((f) => {
             const d = describeDef(f);
             return <li key={f}><Glyph id={f} size={22} /><span><b>{d.name}</b> {d.power}. {d.extra}. {d.text}</span></li>;
           })}
@@ -573,8 +577,8 @@ export function MatchScreen(props: MatchProps) {
       {intro && (
         <div className="vs-intro" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
           <div className="vs-side p1">
-            <Bot rig={props.bot.rig} mood="idle" size={170} action={sigMove(props.bot.rig)} />
-            <b>{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
+            <Bot rig={props.bot.rig} skin={props.looks?.skin} mood="idle" size={170} action={sigMove(props.bot.rig)} />
+            <b>{props.looks?.emblem && <span className="emblem">{props.looks.emblem}</span>}{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
             {props.bot.tagline && <q className="vs-tag">{props.bot.tagline}</q>}
           </div>
           <div className="vs-mid"><span className="vs-x">VS</span><span className="vs-go">{tutorial ? 'Training' : 'Jack in!'}</span></div>
@@ -617,7 +621,7 @@ export function MatchScreen(props: MatchProps) {
             {match.pendingRaiseBy === 'p2' ? (
               <>
                 <h2 id="oc-title">Rival Overclocked</h2>
-                <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b> ({match.stakes * 2 * CRED_PER_STAKE} Cred). Accept, or Disconnect now and lose {match.stakes * CRED_PER_STAKE} Cred.</p>
+                <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b>. A win would pay <b>+{CRED.complete + CRED.winPerStake * match.stakes * 2}</b> Cred, a loss would cost <b>{CRED.lossPerExtraStake * (match.stakes * 2 - 1) - CRED.complete}</b>. Or Disconnect now: you lose the match{match.stakes > 1 ? ` and ${CRED.lossPerExtraStake * (match.stakes - 1)} Cred` : ', no Cred lost'}.</p>
                 <div className="row">
                   <button className="ghostbtn" id="oc-decline" onClick={() => { rec({ t: 'ans', a: false }); setMatch(answerOverclock(match, false)); }}>Disconnect</button>
                   <button className="primary" id="oc-accept" onClick={() => { rec({ t: 'ans', a: true }); setMatch(answerOverclock(match, true)); }}>Accept {match.stakes * 2}x</button>
@@ -634,7 +638,7 @@ export function MatchScreen(props: MatchProps) {
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="q-title">
           <div className="sheet">
             <h2 id="q-title">Disconnect?</h2>
-            <p>You retreat and lose {match.stakes * CRED_PER_STAKE} Cred at the current {match.stakes}x stakes.</p>
+            <p>You retreat and the Rival wins{match.stakes > 1 ? `. At ${match.stakes}x you lose ${CRED.lossPerExtraStake * (match.stakes - 1)} Cred` : '. At 1x you lose no Cred, but earn none either'}.</p>
             <div className="row">
               <button className="ghostbtn" onClick={() => setSheet(null)}>Stay</button>
               <button className="primary" id="q-yes" onClick={() => { setSheet(null); rec({ t: 'dc', p: 'p1' }); setMatch(disconnect(match, 'p1')); }}>Disconnect</button>
@@ -647,7 +651,7 @@ export function MatchScreen(props: MatchProps) {
         <div className={`modal result ${result.winner === 'p1' ? 'w' : result.winner === 'p2' ? 'l' : 'd'}`} role="dialog" aria-modal="true" aria-labelledby="r-title">
           <div className="rays" aria-hidden="true" />
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
-            <div className="r-bot"><Bot rig={props.bot.rig} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
+            <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
@@ -659,12 +663,16 @@ export function MatchScreen(props: MatchProps) {
               <span className="vs">vs</span>
               <span className="p2"><b>{result.scores.p2}</b>Rival</span>
             </div>
-            {!tutorial && (
-              <p className="credline">
-                Stakes {result.stakes}x · {result.winner === 'draw' ? '±0' : `${result.winner === 'p1' ? '+' : '−'}${result.stakes * CRED_PER_STAKE}`} Cred · balance {props.cred}
-                {fuseCount.current > 0 && ` · ${fuseCount.current} fuse${fuseCount.current > 1 ? 's' : ''}`}
-              </p>
-            )}
+            {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your final turn.' : 'The Rival\'s Temporal Buffer rewound their final turn.'}</p>}
+            {!tutorial && (() => {
+              const c = credFor(result, 'p1', props.streak);
+              return (
+                <div className="credline">
+                  <span className="cl-lines">{c.lines.map((l) => <span key={l.label}>{l.label} <b className={l.amount < 0 ? 'minus' : 'plus'}>{l.amount >= 0 ? '+' : '−'}{Math.abs(l.amount)}</b></span>)}</span>
+                  <span>Stakes {result.stakes}x · <b>{c.total >= 0 ? '+' : '−'}{Math.abs(c.total)} Cred</b> · balance {props.cred}{fuseCount.current > 0 && ` · ${fuseCount.current} fuse${fuseCount.current > 1 ? 's' : ''}`}</span>
+                </div>
+              );
+            })()}
             <div className="row">
               <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Rig-Link</button>
               {props.replay && <button className="ghostbtn" id="review" onClick={() => setReview(true)}>Review grid</button>}

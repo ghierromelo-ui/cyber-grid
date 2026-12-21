@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     text: 'Lance-Blade gets +2 while an enemy is in its column. Play it on tile 3. If both players pick the same empty tile, the more expensive card takes it.',
     expect: [{ defId: 'lance-blade', tile: 3 }] },
   { turn: 3, phase: 'info', title: 'Collision won',
-    text: 'The Rival also went for tile 3, with a cost-1 card. Your cost-3 Lance won, and their card bounced back to their hand. Your Rig, STRIKER-01, also gives +1 whenever a Module has an adjacency bonus.' },
+    text: 'The Rival also went for tile 3, with a cost-1 card. Your cost-3 Lance won, and their card bounced back to their hand. Your Rig, STRIKER-01, has Adrenaline Bus: your first Chain-Fuse refunds 1 Bandwidth, and on the final turn Blades and Pulses next to a Blade get +1.' },
   { turn: 4, phase: 'plan', title: 'Chain-Fuse and Overclock',
     text: 'Edge, Arc and Lance in one line fuse into OMNI-BLADE. Place Edge-Blade on tile 1 to finish the row, and Volt-Node on tile 4 to boost your Pulse-1. You are ahead, so press Overclock to double the stakes.',
     expect: [{ defId: 'edge-blade', tile: 1 }, { defId: 'volt-node', tile: 4 }], overclock: true },

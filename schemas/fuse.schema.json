@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fuse.schema.json",
+  "title": "Chain-Fuse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "pieces",
+    "power",
+    "rig",
+    "keywords",
+    "onFuse",
+    "text"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "power": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rig": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "striker",
+            "aegis",
+            "chrono"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "keywords": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "indestructible",
+          "undebuffable"
+        ]
+      }
+    },
+    "onFuse": {
+      "enum": [
+        "omni",
+        "zero",
+        "rail",
+        "paradox"
+      ]
+    },
+    "text": {
+      "type": "string"
+    }
+  }
+}

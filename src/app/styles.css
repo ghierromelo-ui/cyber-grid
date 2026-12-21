@@ -834,3 +834,139 @@ h1,h2{margin:0;line-height:1.05}
 .qcard .cardpic{width:34px;height:34px;border-radius:6px;opacity:.85}
 .cardpic.id-omni-blade{object-position:74% 42%}
 .card .cardpic.id-omni-blade{object-position:60% 40%}
+
+/* ─── Expansion: CHRONO-07, time mechanics, missions, shop, cosmetics ─────────── */
+.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:400px){.tabs button{font-size:11.5px}.tabs svg{width:22px;height:22px}}
+.small{font-size:13px}
+
+/* locked Rigs */
+.rigcard.locked,.rigpick.locked{opacity:.55;filter:grayscale(.6);cursor:not-allowed;position:relative}
+.rigcard.locked::after{content:"🔒";position:absolute;top:6px;right:8px;font-size:16px}
+.rigcard.locked small{color:var(--gold)}
+.lockline{color:var(--gold);font-style:normal;font-size:13px}
+
+/* time badges on tiles */
+.b-stasis{color:#c3a6ff}.b-echo{color:#7fd8ff}.b-quick{color:var(--gold)}
+.tile .badges span{display:grid;place-items:center;background:rgba(6,8,40,.75);border-radius:6px;padding:1px}
+.timer-badge{position:absolute;left:4px;bottom:4px;z-index:3;font-weight:800;font-size:13px;line-height:1;padding:3px 6px;border-radius:8px;
+  background:#2a1d6e;color:#e6dcff;box-shadow:0 0 0 1.5px #c3a6ff}
+.timer-badge.hot{background:#ff3f86;color:#fff;box-shadow:0 0 10px #ff3f86;animation:tb-pulse .8s ease-in-out infinite alternate}
+@keyframes tb-pulse{to{transform:scale(1.12)}}
+.tfx.stasis .ring{border-color:#c3a6ff}.tfx.detonate .ring{border-color:#ffb347}.tfx.rewind .ring{border-color:#c3a6ff}
+.banner.stasis,.banner.rewind{background:#2a1d6e;color:#efe8ff}.banner.detonate{background:#5a1830;color:#ffe2b8}
+.banner.echo{background:#0f3b5a;color:#dff4ff}
+.hand .card .echoed{position:absolute;top:4px;right:4px;z-index:3;background:#0f3b5a;color:#bfe9ff;font-size:11px;font-weight:800;padding:2px 5px;border-radius:6px}
+.chips .timing.quick{background:var(--gold);color:var(--card-ink)}.chips .timing.delayed{background:#c3a6ff;color:var(--card-ink)}
+.chips.tags span{background:rgba(127,216,255,.12);color:#9fe3ff}
+
+/* deck editor copies */
+.pool .card .copies{position:absolute;top:4px;right:4px;z-index:3;background:var(--mint);color:var(--card-ink);font-weight:800;font-size:13px;padding:1px 6px;border-radius:8px}
+.pool .card .cap1{position:absolute;bottom:4px;left:4px;z-index:3;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;
+  background:var(--gold);color:var(--card-ink);font-size:11px;font-weight:800}
+
+/* missions */
+.missions{background:var(--panel);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.missions h4{margin:6px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#8d94e0}
+.missions ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mission{display:grid;grid-template-columns:minmax(0,1fr) 70px 38px 62px;gap:8px;align-items:center;font-size:15px}
+.mission.claimed{opacity:.55}.mission.ready .m-text{color:var(--mint);font-weight:700}
+.m-bar{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+.m-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mint),#7fd8ff);border-radius:4px}
+.m-bar.big{height:12px;margin:8px 0}
+.m-prog{font-size:13px;color:#aab0f0;text-align:right}
+.m-claim{min-height:36px;padding:0 8px;font-size:14px}
+.m-done{font-size:13px;color:#8d94e0;text-align:center}
+@media(max-width:420px){.mission{grid-template-columns:minmax(0,1fr) 34px 58px}.mission .m-bar{grid-column:1/-1;grid-row:2}}
+
+/* telemetry */
+.telemetry table{width:100%;border-collapse:collapse;font-size:14px}
+.telemetry th,.telemetry td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+.telemetry th:first-child,.telemetry td:first-child{text-align:left}
+.telemetry th{color:#8d94e0;font-weight:600}
+@media(max-width:420px){.telemetry th:nth-child(5),.telemetry td:nth-child(5),.telemetry th:nth-child(6),.telemetry td:nth-child(6){display:none}}
+
+/* shop */
+.shop{display:flex;flex-direction:column;gap:14px}
+.wallet{display:flex;gap:8px;align-items:center}
+.shards{font-weight:700;font-size:14px;padding:4px 10px;border-radius:12px;background:rgba(195,166,255,.15);color:#d9c9ff}
+.rigoffer{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;padding:16px;border-radius:20px;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(195,166,255,.28),transparent 60%),var(--ground);border:2px solid rgba(195,166,255,.5)}
+.rigoffer h3{font-size:28px;margin:2px 0 4px;color:#e6dcff}
+.rigoffer p{margin:4px 0}
+.rigoffer .row{align-items:center;flex-wrap:wrap}
+.ro-bot{display:grid;place-items:center}
+@media(max-width:480px){.rigoffer{grid-template-columns:minmax(0,1fr);text-align:center}.rigoffer .row{justify-content:center}}
+.owned-note{color:var(--mint);font-weight:700;font-size:14px}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.sitem{display:grid;grid-template-columns:82px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 10px;padding:10px;border-radius:16px;background:var(--panel);border:2px solid transparent}
+.sitem.equipped{border-color:var(--mint)}.sitem.locked{opacity:.6}
+.sitem > :first-child{grid-row:1/3;align-self:center}
+.si-text p{margin:2px 0 0;font-size:14px;color:#c3c8f5}
+.si-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.si-act button{min-height:38px;padding:0 12px;font-size:14px}
+.shardbtn{opacity:.75}
+.sp-bot,.sp-icon,.sp-card,.sp-prof,.sp-board{width:82px;height:82px;display:grid;place-items:center;border-radius:12px;background:var(--deep);overflow:hidden}
+.sp-icon{font-size:30px;color:#c3a6ff;font-weight:800}
+.sp-card .card.mini{width:58px}
+.sp-board{grid-template-columns:repeat(3,1fr);gap:3px;padding:6px;min-width:0}
+.sp-board i{display:block;border-radius:4px;background:rgba(255,255,255,.12)}
+.sp-board i.p1{background:var(--mint)}.sp-board i.p2{background:var(--pink)}
+.emblem{display:inline-block;margin-right:6px;color:var(--gold);text-shadow:0 0 10px rgba(255,225,77,.6)}
+.emblem.big{font-size:40px;margin:0}
+
+/* foils (your cards everywhere, and shop previews) */
+:is(body.foil-gold,.foil-gold) .card{box-shadow:0 0 0 3px #e8c35a,0 0 14px rgba(232,195,90,.55)}
+:is(body.foil-obsidian,.foil-obsidian) .card{box-shadow:0 0 0 3px #15112b,0 0 0 5px #8f6bff,0 0 14px rgba(143,107,255,.5)}
+:is(body.foil-prism,.foil-prism) .card{animation:prism 4s linear infinite}
+@keyframes prism{0%{box-shadow:0 0 0 3px #ff5ea8,0 0 14px #ff5ea8}25%{box-shadow:0 0 0 3px #ffe14d,0 0 14px #ffe14d}
+  50%{box-shadow:0 0 0 3px #3dffc5,0 0 14px #3dffc5}75%{box-shadow:0 0 0 3px #7fa2ff,0 0 14px #7fa2ff}100%{box-shadow:0 0 0 3px #ff5ea8,0 0 14px #ff5ea8}}
+@media(prefers-reduced-motion:reduce){:is(body.foil-prism,.foil-prism) .card{animation:none;box-shadow:0 0 0 3px #c3a6ff}}
+
+/* grid themes */
+.board.theme-hex{background-image:radial-gradient(circle at 50% 50%,rgba(127,216,255,.12) 0 22%,transparent 23%),
+  linear-gradient(60deg,rgba(127,216,255,.07) 25%,transparent 25% 75%,rgba(127,216,255,.07) 75%),
+  linear-gradient(-60deg,rgba(127,216,255,.07) 25%,transparent 25% 75%,rgba(127,216,255,.07) 75%);background-size:28px 48px}
+.board.theme-cryo{background:linear-gradient(160deg,#173a6e,#0b1d44);box-shadow:0 0 0 3px #9fe3ff,0 0 26px rgba(159,227,255,.45)}
+.board.theme-cryo .tile:not(.has){background:rgba(200,240,255,.08);backdrop-filter:blur(2px)}
+.board.theme-redline{box-shadow:0 0 0 3px #ff6a3d}
+.board.theme-redline.oc2,.board.theme-redline.oc4{box-shadow:0 0 0 3px #ff3f3f,0 0 30px rgba(255,63,63,.7);animation:redline 1.2s ease-in-out infinite alternate}
+@keyframes redline{to{box-shadow:0 0 0 3px #ff9a3d,0 0 44px rgba(255,90,40,.85)}}
+
+/* profile cosmetics */
+.banner-aurora{background:linear-gradient(120deg,rgba(61,255,197,.3),rgba(127,162,255,.25) 45%,rgba(255,94,168,.28)),var(--ground) !important}
+.banner-circuit{background:repeating-linear-gradient(90deg,rgba(127,216,255,.09) 0 2px,transparent 2px 22px),
+  repeating-linear-gradient(0deg,rgba(127,216,255,.09) 0 2px,transparent 2px 22px),var(--ground) !important}
+.portrait{display:inline-grid;place-items:center;border-radius:50%}
+.portrait.frame-gold{box-shadow:0 0 0 4px #e8c35a,0 0 22px rgba(232,195,90,.55);background:radial-gradient(circle,rgba(232,195,90,.15),transparent 70%)}
+
+/* result screen */
+.credline{display:flex;flex-direction:column;gap:4px;align-items:center}
+.cl-lines{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:14px;color:#c3c8f5}
+.cl-lines .plus{color:var(--mint)}.cl-lines .minus{color:var(--pink)}
+.rewound{color:#c3a6ff;font-weight:700;margin:2px 0}
+
+/* CHRONO-07 */
+.bot .cring{animation:c-spin 14s linear infinite}
+@keyframes c-spin{to{transform:rotate(360deg)}}
+.bot .chrono .sand.top{animation:c-sand 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+.bot .chrono .sand.bot{animation:c-sand2 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes c-sand{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.45)}}
+@keyframes c-sand2{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+.bot .chrono .cape{animation:c-cape 3.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes c-cape{to{transform:skewX(-4deg)}}
+.bot .warpfx{opacity:0}
+.bot.act-warp .warpfx{animation:w-show 1.9s linear both}
+.bot.act-warp .wring{transform-box:fill-box;transform-origin:50% 50%;animation:w-ring 1.2s ease-out both}
+.bot.act-warp .wring.w2{animation-delay:.25s}
+.bot.act-warp .wcrack{stroke-dasharray:120;animation:w-crack 1.5s ease-out both}
+.bot.act-warp .cring{animation:c-spin .5s linear 3}
+.bot.act-warp .spear{animation:w-spear 1.9s cubic-bezier(.3,1.3,.5,1) both}
+@keyframes w-show{0%,100%{opacity:0}8%,80%{opacity:1}}
+@keyframes w-ring{from{transform:scale(.2);opacity:1}to{transform:scale(3.2);opacity:0}}
+@keyframes w-crack{from{stroke-dashoffset:120}55%{stroke-dashoffset:0;opacity:1}to{stroke-dashoffset:0;opacity:0}}
+@keyframes w-spear{0%,100%{transform:rotate(0)}30%,60%{transform:rotate(-24deg)}}
+.bot.pose-win .chrono .spear.raised{transform:rotate(-20deg)}
+.bot.pose-lose .chrono .visor{opacity:.3}
+@media(prefers-reduced-motion:reduce){.bot .cring,.bot .chrono .sand,.bot .chrono .cape{animation:none}}
+.rigcard.r-chrono.on,.dossier.r-chrono{--rig:#c3a6ff}

@@ -11,8 +11,18 @@ import { RIVAL_COLOR } from './rigInfo';
 
 const DELAY: Record<ReplayStep['kind'], number> = { start: 1200, plays: 1700, event: 1000, end: 1500, stakes: 1500, result: 0 };
 
-export function ReplayViewer({ log, myName, myRig, startAtEnd = false, onClose }: {
-  log: ReplayLog; myName: string; myRig: RigId; startAtEnd?: boolean; onClose: () => void;
+/** Save a replay as a small JSON file (seed + loadouts + moves). */
+function exportReplay(log: ReplayLog) {
+  const blob = new Blob([JSON.stringify(log, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cyber-grid-replay-${log.seed}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+export function ReplayViewer({ log, myName, myRig, startAtEnd = false, canExport = false, onClose }: {
+  log: ReplayLog; myName: string; myRig: RigId; startAtEnd?: boolean; canExport?: boolean; onClose: () => void;
 }) {
   const steps = useMemo(() => { try { return buildReplay(log); } catch { return null; } }, [log]);
   const last = steps ? steps.length - 1 : 0;
@@ -71,6 +81,7 @@ export function ReplayViewer({ log, myName, myRig, startAtEnd = false, onClose }
       <div className="rp">
         <header className="rp-head">
           <h2 id="rp-title">Match replay</h2>
+          {canExport && <button className="iconbtn" id="rp-export" onClick={() => exportReplay(log)} aria-label="Download replay" title="Download replay">⇩</button>}
           <button className="iconbtn" id="rp-close" onClick={onClose} aria-label="Close replay">✕</button>
         </header>
 

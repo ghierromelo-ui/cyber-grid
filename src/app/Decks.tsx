@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, validateLoadout, type RigId } from '../engine';
+import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, validateLoadout, type RigId } from '../engine';
 import { Glyph, RigArt } from './Art';
 import { CardFace } from './CardView';
 import { CardDetail } from './Library';
-import { MAX_LOADOUTS, newLoadoutId, type Profile, type SavedLoadout } from './profile';
+import { maxLoadouts, newLoadoutId, rigsOf, type Profile, type SavedLoadout } from './profile';
 
 /** Cost curve + fuse readiness for a deck. */
 export function DeckStats({ l }: { l: SavedLoadout }) {
@@ -24,7 +24,7 @@ export function DeckStats({ l }: { l: SavedLoadout }) {
         <span><b>{pw}</b> total Power</span>
       </div>
       <ul className="ready">
-        {FUSES.map((f) => {
+        {FUSES.filter((f) => !f.rig || f.rig === l.rig).map((f) => {
           const ok = f.pieces.every((p) => ids.includes(p));
           return <li key={f.id} className={ok ? 'ok' : ''}><Glyph id={f.id} size={16} /> {f.name} {ok ? 'ready' : 'missing pieces'}</li>;
         })}
@@ -33,12 +33,19 @@ export function DeckStats({ l }: { l: SavedLoadout }) {
   );
 }
 
-function Editor({ initial, onSave, onCancel }: { initial: SavedLoadout; onSave: (l: SavedLoadout) => void; onCancel: () => void }) {
+function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; owned: RigId[]; onSave: (l: SavedLoadout) => void; onCancel: () => void }) {
   const [l, setL] = useState(initial);
   const [peek, setPeek] = useState<string | null>(null);
+  const slots = neutralSlots(l.rig);
   const err = validateLoadout(l) ?? (l.name.trim() ? null : 'Give the deck a name.');
-  const toggle = (id: string) =>
-    setL((x) => ({ ...x, neutrals: x.neutrals.includes(id) ? x.neutrals.filter((n) => n !== id) : x.neutrals.length < 8 ? [...x.neutrals, id] : x.neutrals }));
+  const copies = (id: string) => l.neutrals.filter((n) => n === id).length;
+  // Tap adds a copy (up to the card's cap and the open slots); tapping at the cap removes every copy.
+  const toggle = (id: string) => setL((x) => {
+    const n = x.neutrals.filter((v) => v === id).length;
+    const canAdd = n < moduleDef(id).copyCap && x.neutrals.length < neutralSlots(x.rig);
+    return { ...x, neutrals: canAdd ? [...x.neutrals, id] : x.neutrals.filter((v) => v !== id) };
+  });
+  const setRig = (r: RigId) => setL((x) => ({ ...x, rig: r, neutrals: x.neutrals.slice(0, neutralSlots(r)) }));
   return (
     <div className="editor">
       <div className="ed-head">
@@ -46,18 +53,21 @@ function Editor({ initial, onSave, onCancel }: { initial: SavedLoadout; onSave: 
         <input id="deck-name" value={l.name} maxLength={24} onChange={(e) => setL({ ...l, name: e.target.value })} />
       </div>
       <div className="ed-rigs">
-        {(Object.keys(RIGS) as RigId[]).map((r) => (
-          <button key={r} className={`rigpick ${l.rig === r ? 'on' : ''}`} aria-pressed={l.rig === r} onClick={() => setL({ ...l, rig: r })}>
-            <RigArt rig={r} /><span><b>{RIGS[r].name}</b><br />{RIGS[r].passiveName}: {RIGS[r].passiveText}</span>
-          </button>
-        ))}
+        {(Object.keys(RIGS) as RigId[]).map((r) => {
+          const locked = !owned.includes(r);
+          return (
+            <button key={r} className={`rigpick ${l.rig === r ? 'on' : ''} ${locked ? 'locked' : ''}`} aria-pressed={l.rig === r} disabled={locked} onClick={() => setRig(r)}>
+              <RigArt rig={r} /><span><b>{RIGS[r].name}</b>{locked && <em className="lockline"> · unlock in the Shop</em>}<br />{RIGS[r].passiveName}: {RIGS[r].passiveText}</span>
+            </button>
+          );
+        })}
       </div>
-      <h3>Locked by Rig <span className="dim">(4)</span></h3>
+      <h3>Locked by Rig <span className="dim">({RIGS[l.rig].signature.length})</span></h3>
       <div className="deckrow">
         {RIGS[l.rig].signature.map((s) => <button key={s} className="card locked" onClick={() => setPeek(s)}><CardFace defId={s} /></button>)}
       </div>
       <div className="ed-pickhead">
-        <h3>Your picks <span className={l.neutrals.length === 8 ? 'okc' : 'badc'}>{l.neutrals.length}/8</span></h3>
+        <h3>Your picks <span className={l.neutrals.length === slots ? 'okc' : 'badc'}>{l.neutrals.length}/{slots}</span> <span className="dim small">Up to 2 copies; high-impact cards 1.</span></h3>
         <div className="row">
           <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: PRESETS[l.rig] })}>Recommended</button>
           <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: [] })}>Clear</button>
@@ -66,8 +76,10 @@ function Editor({ initial, onSave, onCancel }: { initial: SavedLoadout; onSave: 
       <div className="pool">
         {MODULES.filter((m) => m.rig === null).map((m) => (
           <div key={m.id} className="poolitem">
-            <button className={`card ${l.neutrals.includes(m.id) ? 'picked' : 'unpicked'}`} aria-pressed={l.neutrals.includes(m.id)} onClick={() => toggle(m.id)} aria-label={`Toggle ${m.name}`}>
+            <button className={`card ${copies(m.id) ? 'picked' : 'unpicked'}`} aria-pressed={copies(m.id) > 0} onClick={() => toggle(m.id)} aria-label={`Toggle ${m.name}, ${copies(m.id)} of ${m.copyCap}`}>
               <CardFace defId={m.id} />
+              {copies(m.id) > 0 && <span className="copies">×{copies(m.id)}</span>}
+              {m.copyCap === 1 && <span className="cap1" title="Max 1 copy">1</span>}
             </button>
             <button className="info" onClick={() => setPeek(m.id)} aria-label={`${m.name} details`}>i</button>
           </div>
@@ -87,8 +99,10 @@ function Editor({ initial, onSave, onCancel }: { initial: SavedLoadout; onSave: 
 export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
   const [editing, setEditing] = useState<SavedLoadout | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const owned = rigsOf(profile);
+  const MAX_LOADOUTS = maxLoadouts(profile);
   if (editing) {
-    return <Editor initial={editing} onCancel={() => setEditing(null)} onSave={(l) => {
+    return <Editor initial={editing} owned={owned} onCancel={() => setEditing(null)} onSave={(l) => {
       const exists = profile.loadouts.some((x) => x.id === l.id);
       save({ ...profile, loadouts: exists ? profile.loadouts.map((x) => (x.id === l.id ? l : x)) : [...profile.loadouts, l], active: exists ? profile.active : l.id });
       setEditing(null);
@@ -99,7 +113,7 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
     <div className="decks">
       <div className="lib-head">
         <h2>Decks <span className="dim">{profile.loadouts.length}/{MAX_LOADOUTS}</span></h2>
-        <button className="primary" id="deck-new" disabled={full} onClick={() => setEditing({ id: newLoadoutId(), name: `Deck ${profile.loadouts.length + 1}`, rig: profile.botRig, neutrals: PRESETS[profile.botRig] })}>New deck</button>
+        <button className="primary" id="deck-new" disabled={full} onClick={() => setEditing({ id: newLoadoutId(), name: `Deck ${profile.loadouts.length + 1}`, rig: owned.includes(profile.botRig) ? profile.botRig : 'striker', neutrals: PRESETS[owned.includes(profile.botRig) ? profile.botRig : 'striker'] })}>New deck</button>
       </div>
       <div className="decklist">
         {profile.loadouts.map((l) => {

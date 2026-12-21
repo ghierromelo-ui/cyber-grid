@@ -2,8 +2,9 @@
 // Pure data. Effect behaviour lives in power.ts / resolve.ts keyed by effect id.
 import type { FuseDef, ModuleDef, RigDef, RigId } from './types';
 
-const M = (m: Omit<ModuleDef, 'tags' | 'fusePiece'> & Partial<Pick<ModuleDef, 'tags' | 'fusePiece'>>): ModuleDef => ({
-  tags: [], fusePiece: false, ...m,
+type Opt = 'tags' | 'fusePiece' | 'timing' | 'copyCap';
+const M = (m: Omit<ModuleDef, Opt> & Partial<Pick<ModuleDef, Opt>>): ModuleDef => ({
+  tags: [], fusePiece: false, timing: 'standard', copyCap: m.rig ? 1 : 2, ...m,
 });
 
 export const MODULES: ModuleDef[] = [
@@ -17,36 +18,62 @@ export const MODULES: ModuleDef[] = [
   M({ id: 'volt-node', name: 'Volt-Node', cost: 2, power: 2, rig: 'striker', tags: ['volt'], ongoing: 'volt',
     text: 'Ongoing: +2 Power to each adjacent friendly Module.' }),
   // Aegis-09 signatures
-  M({ id: 'barrier-bit', name: 'Barrier-Bit', cost: 1, power: 2, rig: 'aegis', fusePiece: true, ongoing: 'barrier',
+  M({ id: 'barrier-bit', name: 'Barrier-Bit', cost: 1, power: 2, rig: 'aegis', tags: ['shield'], fusePiece: true, ongoing: 'barrier', counterTag: 'EMP-Pulse',
     text: 'Ongoing: adjacent friendly Modules cannot be destroyed or debuffed.' }),
   M({ id: 'cryo-spike', name: 'Cryo-Spike', cost: 2, power: 3, rig: 'aegis', tags: ['cryo'], fusePiece: true, onReveal: 'cryo',
     text: 'On-Reveal: freeze 1 adjacent empty tile next turn. Nobody can play there.' }),
-  M({ id: 'glitch-mine', name: 'Glitch-Mine', cost: 3, power: 4, rig: 'aegis', fusePiece: true, ongoing: 'glitch',
+  M({ id: 'glitch-mine', name: 'Glitch-Mine', cost: 3, power: 4, rig: 'aegis', tags: ['trap'], fusePiece: true, ongoing: 'glitch', counterTag: 'EMP-Pulse',
     text: 'Ongoing: adjacent enemy Modules have -2 Power.' }),
-  M({ id: 'data-drain', name: 'Data-Drain', cost: 4, power: 5, rig: 'aegis', onReveal: 'drain',
+  M({ id: 'data-drain', name: 'Data-Drain', cost: 4, power: 5, rig: 'aegis', tags: ['data'], onReveal: 'drain', counterTag: 'Barrier-Bit',
     text: 'On-Reveal: steal 2 Power from the strongest adjacent enemy.' }),
   // Neutrals
   M({ id: 'pulse-1', name: 'Pulse-1', cost: 1, power: 2, rig: null, tags: ['pulse'], fusePiece: true, text: 'No effect. Reliable Turn 1 play.' }),
   M({ id: 'pulse-2', name: 'Pulse-2', cost: 2, power: 4, rig: null, tags: ['pulse'], fusePiece: true, text: 'No effect. Strong vanilla stats.' }),
   M({ id: 'pulse-3', name: 'Pulse-3', cost: 3, power: 6, rig: null, tags: ['pulse'], fusePiece: true, text: 'No effect. High raw power.' }),
-  M({ id: 'hydro-node', name: 'Hydro-Node', cost: 1, power: 1, rig: null, ongoing: 'hydro',
+  M({ id: 'hydro-node', name: 'Hydro-Node', cost: 1, power: 1, rig: null, tags: ['hydro'], ongoing: 'hydro',
     text: '+3 Power while next to any Volt or Cryo Module.' }),
-  M({ id: 'packet-scout', name: 'Packet-Scout', cost: 1, power: 1, rig: null, onReveal: 'scout',
+  M({ id: 'packet-scout', name: 'Packet-Scout', cost: 1, power: 1, rig: null, tags: ['data'], copyCap: 1, onReveal: 'scout',
     text: 'On-Reveal: draw 1 extra Module next turn.' }),
-  M({ id: 'firewall-wall', name: 'Firewall-Wall', cost: 2, power: 4, rig: null, ongoing: 'wall',
+  M({ id: 'firewall-wall', name: 'Firewall-Wall', cost: 2, power: 4, rig: null, tags: ['shield'], ongoing: 'wall',
     text: 'Ongoing: cannot be moved or destroyed.' }),
-  M({ id: 'virus-bug', name: 'Virus-Bug', cost: 2, power: 2, rig: null, onReveal: 'virus',
+  M({ id: 'virus-bug', name: 'Virus-Bug', cost: 2, power: 2, rig: null, tags: ['virus'], onReveal: 'virus', counterTag: 'Barrier-Bit',
     text: 'On-Reveal: -2 Power to a random enemy Module.' }),
-  M({ id: 'overclock-mod', name: 'Overclock-Mod', cost: 2, power: 1, rig: null, onReveal: 'ocmod',
+  M({ id: 'overclock-mod', name: 'Overclock-Mod', cost: 2, power: 1, rig: null, tags: ['overclock'], copyCap: 1, onReveal: 'ocmod',
     text: 'On-Reveal: +1 Bandwidth next turn.' }),
-  M({ id: 'emp-pulse', name: 'EMP-Pulse', cost: 3, power: 3, rig: null, onReveal: 'emp',
+  M({ id: 'emp-pulse', name: 'EMP-Pulse', cost: 3, power: 3, rig: null, tags: ['control'], copyCap: 1, onReveal: 'emp',
     text: 'On-Reveal: switch off the Ongoing effects of adjacent enemies for good.' }),
-  M({ id: 'mirror-node', name: 'Mirror-Node', cost: 3, power: 2, rig: null, ongoing: 'mirror',
+  M({ id: 'mirror-node', name: 'Mirror-Node', cost: 3, power: 2, rig: null, tags: ['combo'], ongoing: 'mirror',
     text: 'Copies the printed Power of the strongest adjacent friendly Module.' }),
-  M({ id: 'laser-turret', name: 'Laser-Turret', cost: 4, power: 6, rig: null, onReveal: 'laser',
+  M({ id: 'laser-turret', name: 'Laser-Turret', cost: 4, power: 6, rig: null, tags: ['laser'], copyCap: 1, onReveal: 'laser', counterTag: 'Tick-Lock',
     text: 'On-Reveal: -2 Power to the enemy on the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6).' }),
-  M({ id: 'giga-core', name: 'Giga-Core', cost: 5, power: 10, rig: null, ongoing: 'giga',
+  M({ id: 'giga-core', name: 'Giga-Core', cost: 5, power: 10, rig: null, tags: ['core'], copyCap: 1, ongoing: 'giga', counterTag: 'Hourglass-Mine',
     text: '-2 Power for each empty tile next to it. High-risk finisher.' }),
+  // CHRONO-07 signatures (time control)
+  M({ id: 'tick-lock', name: 'Tick-Lock', cost: 1, power: 2, rig: 'chrono', tags: ['time', 'control'], fusePiece: true, onReveal: 'ticklock', timing: 'quick',
+    counterTag: 'Barrier-Bit',
+    text: 'Quick. On-Reveal: the strongest enemy Module enters Stasis until the end of next turn: -1 Power, Ongoing off, no On-Reveal, cannot fuse.' }),
+  M({ id: 'phase-echo', name: 'Phase-Echo', cost: 2, power: 3, rig: 'chrono', tags: ['time', 'combo'], onReveal: 'echo',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: repeats the cheapest Module you landed last turn here, at 75% of its Power (rounded down), firing its On-Reveal again.' }),
+  M({ id: 'hourglass-mine', name: 'Hourglass-Mine', cost: 2, power: 0, rig: 'chrono', tags: ['time', 'trap'], ongoing: 'hourglass', timing: 'delayed',
+    counterTag: 'EMP-Pulse',
+    text: 'Trap with a 2-turn timer. At 0 it detonates: -3 Power to the strongest enemy in its row and in its column, and Slows them. Then it is spent.' }),
+  M({ id: 'haste-bus', name: 'Haste-Bus', cost: 1, power: 2, rig: 'chrono', tags: ['time', 'buff'], fusePiece: true, ongoing: 'haste',
+    counterTag: 'Arc-Blade',
+    text: 'Ongoing: adjacent friendly Modules are Quick (their On-Reveals go first). Adjacent friendly Time Modules get +1 Power.' }),
+  M({ id: 'epoch-rewind', name: 'Epoch-Rewind', cost: 3, power: 4, rig: 'chrono', tags: ['time', 'reset'], onReveal: 'rewind',
+    counterTag: 'Lance-Blade',
+    text: 'On-Reveal: up to 2 of your Modules played last turn (cost 3 or less) return to your hand, Echoed, and you get +1 Bandwidth next turn for each. Echoed cards cannot Chain-Fuse again.' }),
+  // Cross-rig combo neutrals
+  M({ id: 'sync-relay', name: 'Sync-Relay', cost: 2, power: 2, rig: null, tags: ['link', 'combo'], ongoing: 'sync',
+    counterTag: 'EMP-Pulse',
+    text: 'Ongoing: links with the strongest adjacent friendly Module that has a different tag. Both get +2 Power.' }),
+  M({ id: 'flux-capacitor', name: 'Flux-Capacitor', cost: 1, power: 1, rig: null, tags: ['overclock', 'risk'], copyCap: 1, ongoing: 'flux',
+    counterTag: 'Virus-Bug',
+    text: '+3 Power while the stakes are Overclocked. If they are not when Turn 5 starts, draw 1 extra Module.' }),
+  M({ id: 'cadence-blade', name: 'Cadence-Blade', cost: 2, power: 3, rig: null, tags: ['blade', 'tempo'], fusePiece: true, copyCap: 1, ongoing: 'cadence',
+    counterTag: 'Barrier-Bit',
+    text: '+2 Power once any enemy Module has been put in Stasis or Slowed this match.' }),
 ];
 
 export const FUSES: FuseDef[] = [
@@ -56,18 +83,28 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'zero', text: 'On-Fuse: -2 Power to every enemy on the board.' },
   { id: 'rail-beam', name: 'RAIL-BEAM', pieces: ['pulse-1', 'pulse-2', 'pulse-3'], power: 15, rig: null,
     keywords: ['indestructible', 'undebuffable'], onFuse: 'rail', text: 'Pure raw power. Cannot be debuffed or destroyed.' },
+  { id: 'paradox-edge', name: 'PARADOX-EDGE', pieces: ['tick-lock', 'haste-bus', 'cadence-blade'], power: 9, rig: 'chrono',
+    keywords: [], onFuse: 'paradox', text: 'On-Fuse: -5 Power to the strongest enemy in its row or column. A 5-Power afterimage strikes again at the end of next turn.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
   striker: {
-    id: 'striker', name: 'STRIKER-01', style: 'Aggro / Combo', passiveName: 'Overdrive Core',
-    passiveText: 'Your Modules get +1 extra Power while any adjacency bonus is active on them.',
-    signature: ['edge-blade', 'arc-blade', 'lance-blade', 'volt-node'],
+    id: 'striker', name: 'STRIKER-01', style: 'Aggro / Combo', passiveName: 'Adrenaline Bus',
+    passiveText: 'Your first Chain-Fuse each match refunds 1 Bandwidth next turn. On the final turn, your Blade and Pulse Modules next to a friendly Blade or Chain-Fuse get +1 Power.',
+    signature: ['edge-blade', 'arc-blade', 'lance-blade', 'volt-node'], handLimit: 7, baseBandwidth: 1,
+    counterPlay: 'Break up its lines early: Cryo-Spike the third tile, Glitch-Mine next to the Blades, or Tick-Lock a fuse piece.',
   },
   aegis: {
-    id: 'aegis', name: 'AEGIS-09', style: 'Control / Disruption', passiveName: 'Firewall Core',
-    passiveText: 'Your Modules in the middle row (tiles 4-5-6) get +1 Power and cannot be destroyed.',
-    signature: ['barrier-bit', 'cryo-spike', 'glitch-mine', 'data-drain'],
+    id: 'aegis', name: 'AEGIS-09', style: 'Control / Disruption', passiveName: 'Hardened Kernel',
+    passiveText: 'Debuffs on your Barrier and Node Modules are halved (rounded toward zero). The first enemy debuff, Stasis or Slow aimed at your Modules each match is blocked.',
+    signature: ['barrier-bit', 'cryo-spike', 'glitch-mine', 'data-drain'], handLimit: 7, baseBandwidth: 1,
+    counterPlay: 'EMP-Pulse switches off its Barrier and Glitch auras. Spend a cheap debuff first to burn the Kernel block.',
+  },
+  chrono: {
+    id: 'chrono', name: 'CHRONO-07', style: 'Time Control / Tempo', passiveName: 'Temporal Buffer',
+    passiveText: 'From Turn 3, your timers tick 1 extra each turn while the timed tile has a friendly neighbour, and Stasis on your Modules ends a turn sooner. Once per match, if you would lose the final scan on Power, rewind: your Modules destroyed on Turn 5 return at 1 Power and the stakes drop one step. Cannot save a tiebreaker loss.',
+    signature: ['tick-lock', 'phase-echo', 'hourglass-mine', 'haste-bus', 'epoch-rewind'], handLimit: 6, baseBandwidth: 2,
+    counterPlay: 'Close fast: burst Power and column cleaves before timers fire. EMP-Pulse defuses Hourglass-Mines and Haste-Bus.',
   },
 };
 
@@ -93,5 +130,11 @@ export function isFuseId(id: string) {
 /** Suggested 8-card neutral loadouts per rig (used as defaults and by the AI). */
 export const PRESETS: Record<RigId, string[]> = {
   striker: ['pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'],
-  aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'firewall-wall', 'emp-pulse', 'mirror-node', 'giga-core'],
+  aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'pulse-3', 'hydro-node', 'firewall-wall', 'emp-pulse', 'giga-core'],
+  chrono: ['pulse-2', 'pulse-3', 'cadence-blade', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
 };
+
+/** Neutral slots a rig's deck has (12 cards in all). */
+export const neutralSlots = (rig: RigId) => 12 - RIGS[rig].signature.length;
+/** Barrier and Node Modules, protected by AEGIS-09's Hardened Kernel. */
+export const isKernelModule = (id: string) => moduleDef(id).tags.includes('shield') || id.endsWith('-node');

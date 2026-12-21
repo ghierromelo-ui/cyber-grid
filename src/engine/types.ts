@@ -6,15 +6,21 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis';
-export type Tag = 'blade' | 'volt' | 'cryo' | 'pulse';
+export type RigId = 'striker' | 'aegis' | 'chrono';
+/** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
+export type Tag =
+  | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
+  | 'time' | 'control' | 'combo' | 'buff' | 'reset' | 'link' | 'overclock' | 'risk' | 'tempo';
 export type Keyword = 'indestructible' | 'undebuffable';
+/** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
+export type Timing = 'quick' | 'standard' | 'delayed';
 
 export type RevealEffect =
-  | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser';
+  | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind';
 export type OngoingEffect =
-  | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga';
-export type FuseEffect = 'omni' | 'zero' | 'rail';
+  | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
+  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox';
 
 export interface ModuleDef {
   id: string;
@@ -26,6 +32,12 @@ export interface ModuleDef {
   fusePiece: boolean;
   onReveal?: RevealEffect;
   ongoing?: OngoingEffect;
+  /** When the effect resolves (default 'standard'). */
+  timing: Timing;
+  /** Deckbuilding copy cap for neutral slots: 2, or 1 for high-impact tempo cards. */
+  copyCap: 1 | 2;
+  /** What answers this card, shown in the Library (balance + teaching aid). */
+  counterTag?: string;
   text: string;
 }
 
@@ -46,13 +58,22 @@ export interface RigDef {
   style: string;
   passiveName: string;
   passiveText: string;
-  signature: [string, string, string, string];
+  /** Rig-locked Modules. Neutral slots = DECK_SIZE - signature.length. */
+  signature: string[];
+  /** Cards drawn past this stay in the deck. */
+  handLimit: number;
+  /** Bandwidth floor per turn (Bandwidth = max(turn, this) + bonuses). */
+  baseBandwidth: number;
+  /** Counter-play note for the Library/Guide. */
+  counterPlay: string;
 }
 
 /** A card in a deck or hand. Phase 2: add serial number, finish, etc. */
 export interface Card {
   uid: string;
   defId: string;
+  /** Returned by Epoch-Rewind: cannot be part of a Chain-Fuse again. */
+  echoed?: boolean;
 }
 
 export interface PowerMod {
@@ -70,6 +91,31 @@ export interface Unit {
   placedTurn: number;
   permMods: PowerMod[]; // On-Reveal / On-Fuse deltas; persist for the match
   ongoingDisabled: boolean; // EMP-Pulse
+  /** In Stasis while match turn <= stasisUntil: Ongoing off, -1 Power, no On-Reveal, cannot fuse. */
+  stasisUntil?: number;
+  /** Echoed (returned by Epoch-Rewind and replayed): cannot Chain-Fuse. */
+  echoed?: boolean;
+  /** Phase-Echo: the Module it repeats (base Power = 75% of that Module's printed Power). */
+  echoOf?: string;
+}
+
+/** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
+export interface QueueEntry {
+  id: string;
+  kind: 'mine' | 'afterimage';
+  owner: PlayerId;
+  tile: TileId;
+  /** The unit that owns this timer (mines). Removed if that unit leaves the board. */
+  unit?: string;
+  ticks: number;
+  power: number;
+}
+
+export interface Telemetry {
+  fuses: Record<PlayerId, number>;
+  rewinds: Record<PlayerId, number>;
+  stasis: Record<PlayerId, number>;
+  detonations: Record<PlayerId, number>;
 }
 
 export interface Tile {
@@ -93,6 +139,15 @@ export interface PlayerState {
   bandwidth: number;
   bonusBandwidthNext: number;
   extraDrawNext: number;
+  /** Defs this player landed on the board last turn (Phase-Echo). */
+  lastPlaced?: string[];
+  /** One of this player's Modules has been put in Stasis or Slowed this match (Cadence-Blade). */
+  delayed?: boolean;
+  /** Slowed: next turn this player's On-Reveals resolve after the other player's. */
+  slowNext?: boolean;
+  /** Once-per-match flags. */
+  rewindUsed?: boolean;
+  kernelUsed?: boolean;
 }
 
 export interface MatchResult {
@@ -101,6 +156,8 @@ export interface MatchResult {
   scores: Record<PlayerId, number>;
   tiles: Record<PlayerId, number>;
   stakes: number;
+  /** CHRONO-07's Temporal Buffer rewound the final turn for this player. */
+  rewound?: PlayerId;
 }
 
 export interface MatchState {
@@ -115,13 +172,17 @@ export interface MatchState {
   units: Record<string, Unit>;
   players: Record<PlayerId, PlayerState>;
   result: MatchResult | null;
+  /** Delayed effects (Hourglass-Mine, Paradox-Edge afterimage). */
+  queue?: QueueEntry[];
+  telemetry?: Telemetry;
 }
 
 /** Visual/log events emitted by resolveTurn; the UI replays them as animation frames. */
 export interface GameEvent {
   kind:
     | 'step' | 'place' | 'collide' | 'bounce' | 'reveal' | 'buff' | 'debuff'
-    | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info';
+    | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info'
+    | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind';
   text: string;
   tiles: TileId[];
   owner?: PlayerId;
@@ -138,3 +199,4 @@ export const LINES: [TileId, TileId, TileId][] = [
 ];
 export const MAX_TURNS = 5;
 export const OPENING_HAND = 4;
+export const DECK_SIZE = 12;

@@ -5,7 +5,7 @@ import { CardFace } from './CardView';
 import { TIPS } from './tips';
 
 const FILTERS = [
-  { id: 'all', label: 'All' }, { id: 'striker', label: 'STRIKER' }, { id: 'aegis', label: 'AEGIS' },
+  { id: 'all', label: 'All' }, { id: 'striker', label: 'STRIKER' }, { id: 'aegis', label: 'AEGIS' }, { id: 'chrono', label: 'CHRONO' },
   { id: 'neutral', label: 'Neutral' }, { id: 'fuse', label: 'Fuse pieces' }, { id: 'fuses', label: 'Chain-Fuses' },
 ] as const;
 type F = (typeof FILTERS)[number]['id'];
@@ -28,13 +28,17 @@ export function CardDetail({ id, active, onClose }: { id: string; active?: Loado
               <span>{kind}</span>
               {m && <span>Cost {m.cost}</span>}
               <span>Power {m?.power ?? fuse!.power}</span>
+              {m && m.timing !== 'standard' && <span className={`timing ${m.timing}`}>{m.timing === 'quick' ? 'Quick' : 'Delayed'}</span>}
+              {m && !m.rig && <span>Max {m.copyCap} {m.copyCap === 1 ? 'copy' : 'copies'}</span>}
             </p>
+            {m && m.tags.length > 0 && <p className="chips tags">{m.tags.map((t) => <span key={t}>#{t}</span>)}</p>}
           </div>
         </div>
         <p className="dtext">{m?.text ?? fuse!.text}</p>
         {fuse && <p>Pieces: {fuse.pieces.map((p) => moduleDef(p).name).join(' + ')}, in any line.</p>}
         {inFuse && <p className="fuse-note"><Glyph id={inFuse.id} size={18} /><span>Piece of <b>{inFuse.name}</b> ({inFuse.pieces.map((p) => moduleDef(p).name).join(' + ')})</span></p>}
         <p className="tip"><b>Tip.</b> {TIPS[id]}</p>
+        {m?.counterTag && <p className="dim"><b>Countered by:</b> {m.counterTag}</p>}
         {m && active && <p className="dim">{inDeck ? 'In your active deck.' : m.rig && m.rig !== active.rig ? `Only for ${RIGS[m.rig].name} decks.` : 'Not in your active deck.'}</p>}
         <div className="row"><button className="primary" onClick={onClose} autoFocus>Close</button></div>
       </div>

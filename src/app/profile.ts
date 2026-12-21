@@ -5,15 +5,23 @@
 // Phase 2 swaps this module for real accounts + a public Net-Hub profile.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRESETS, type ReplayLog, type RigId } from '../engine';
+import type { CredLine, MatchSummary } from './economy';
+import { applyMatch, type MissionState } from './missions';
+import { unlockedRigs, type EquipSlot, type Wallet } from './shop';
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
   at: number; rig: RigId; rival: RigId; outcome: 'win' | 'loss' | 'draw'; reason: 'score' | 'disconnect';
   you: number; them: number; stakes: number; cred: number; fuses: number;
+  /** How the Cred was earned (result screen + history). */
+  credLines?: CredLine[];
+  rewound?: boolean;
   /** Seed + moves to rebuild the match (kept for the most recent REPLAYS_KEPT matches). */
   replay?: ReplayLog;
 }
 export interface Stats { matches: number; wins: number; losses: number; draws: number; streak: number; bestStreak: number; fuses: number }
+/** Match telemetry per Rig (local): win rate, Chain-Fuses, rewinds and time-effect usage. */
+export interface RigStat { matches: number; wins: number; fuses: number; fuseMatches: number; rewinds: number; stasis: number; detonations: number }
 export interface Profile {
   v: 1; handle: string; botName: string; botRig: RigId; cred: number; stats: Stats;
   /** About me: a short tagline and a longer bio, both optional. */
@@ -21,10 +29,20 @@ export interface Profile {
   /** Legacy (bots used to be recolourable). Kept so old saves still load. */
   botColor?: string;
   loadouts: SavedLoadout[]; active: string; history: HistoryEntry[]; tutorialDone: boolean; createdAt: number;
+  /** Shop entitlements. Free Rigs are implicit; everything else is listed here. */
+  owned?: Record<string, number>;
+  equipped?: Partial<Record<EquipSlot, string>>;
+  premium?: number;
+  missions?: MissionState;
+  rigStats?: Partial<Record<RigId, RigStat>>;
 }
 
+export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, premium: p.premium ?? 0, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
+export const withWallet = (p: Profile, w: Wallet): Profile => ({ ...p, cred: w.cred, premium: w.premium, owned: w.owned, equipped: w.equipped });
+export const rigsOf = (p: Profile) => unlockedRigs(walletOf(p));
+export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);
+
 export const MAX_LOADOUTS = 5;
-export const CRED_PER_STAKE = 10;
 export const TAGLINE_MAX = 60;
 export const ABOUT_MAX = 280;
 export const REPLAYS_KEPT = 10;
@@ -45,14 +63,23 @@ export function newProfile(handle: string, botName: string, rig: RigId, tagline 
 
 export const newLoadoutId = uid;
 
-export function recordMatch(p: Profile, h: HistoryEntry): Profile {
+export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now = new Date()): Profile {
   const st = { ...p.stats, matches: p.stats.matches + 1, fuses: p.stats.fuses + h.fuses };
   if (h.outcome === 'win') { st.wins++; st.streak = Math.max(1, st.streak + 1); }
   else if (h.outcome === 'loss') { st.losses++; st.streak = Math.min(-1, st.streak - 1); }
   else { st.draws++; st.streak = 0; }
   st.bestStreak = Math.max(st.bestStreak, st.streak);
   const history = [h, ...p.history].slice(0, 30).map((x, i) => (i < REPLAYS_KEPT || !x.replay ? x : { ...x, replay: undefined }));
-  return { ...p, cred: p.cred + h.cred, stats: st, history: JSON.parse(JSON.stringify(history)) };
+  const rigStats = { ...(p.rigStats ?? {}) };
+  if (sum) {
+    const r = rigStats[sum.rig] ?? { matches: 0, wins: 0, fuses: 0, fuseMatches: 0, rewinds: 0, stasis: 0, detonations: 0 };
+    rigStats[sum.rig] = {
+      matches: r.matches + 1, wins: r.wins + (sum.won ? 1 : 0), fuses: r.fuses + sum.fuses, fuseMatches: r.fuseMatches + (sum.fuses ? 1 : 0),
+      rewinds: r.rewinds + (sum.rewound ? 1 : 0), stasis: r.stasis + sum.stasis, detonations: r.detonations + sum.detonations,
+    };
+  }
+  const missions = sum ? applyMatch(p.missions, sum, now, rigsOf(p)) : p.missions;
+  return { ...p, cred: Math.max(0, p.cred + h.cred), stats: st, rigStats, missions, history: JSON.parse(JSON.stringify(history)) };
 }
 
 // ── Link to storage ──

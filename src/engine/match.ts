@@ -1,17 +1,23 @@
 // ─── Match setup, validation and the Overclock stakes flow ────────────────────
 import { isLocked } from './board';
-import { RIGS, moduleDef, NEUTRAL_IDS } from './content';
+import { RIGS, moduleDef, NEUTRAL_IDS, neutralSlots } from './content';
 import { shuffle } from './rng';
 import { scores, tileCounts } from './power';
 import type { Card, MatchState, Play, PlayerId, RigId, Tile, TileId } from './types';
 import { OPENING_HAND, TILES } from './types';
 
-export interface Loadout { rig: RigId; neutrals: string[] } // 8 neutral ids
+export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, copies allowed up to each card's copyCap
 
 export function validateLoadout(l: Loadout): string | null {
-  if (l.neutrals.length !== 8) return 'Pick exactly 8 neutral Modules.';
-  if (new Set(l.neutrals).size !== 8) return 'Each Module can only be picked once.';
+  const slots = neutralSlots(l.rig);
   if (l.neutrals.some((id) => !NEUTRAL_IDS.includes(id))) return 'Only neutral Modules can fill the open slots.';
+  if (l.neutrals.length !== slots) return `Pick exactly ${slots} neutral Modules.`;
+  const counts = new Map<string, number>();
+  for (const id of l.neutrals) counts.set(id, (counts.get(id) ?? 0) + 1);
+  for (const [id, n] of counts) {
+    const cap = moduleDef(id).copyCap;
+    if (n > cap) return `${moduleDef(id).name}: at most ${cap} ${cap === 1 ? 'copy' : 'copies'}.`;
+  }
   return null;
 }
 
@@ -24,10 +30,11 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
   const tiles = Object.fromEntries(TILES.map((id) => [id, { id, unit: null, lockedOnTurn: null } as Tile])) as Record<TileId, Tile>;
   const s: MatchState = {
     rng: seed >>> 0, uidCounter: 0, turn: 1, phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
-    tiles, units: {}, result: null,
+    tiles, units: {}, result: null, queue: [],
+    telemetry: { fuses: { p1: 0, p2: 0 }, rewinds: { p1: 0, p2: 0 }, stasis: { p1: 0, p2: 0 }, detonations: { p1: 0, p2: 0 } },
     players: {
-      p1: { id: 'p1', rig: p1.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0 },
-      p2: { id: 'p2', rig: p2.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0 },
+      p1: { id: 'p1', rig: p1.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0, lastPlaced: [] },
+      p2: { id: 'p2', rig: p2.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0, lastPlaced: [] },
     },
   };
   for (const [p, l] of [['p1', p1], ['p2', p2]] as [PlayerId, Loadout][]) {
@@ -35,13 +42,15 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
     const cards: Card[] = list.map((defId, i) => ({ uid: `${p}c${i}`, defId }));
     s.players[p].deck = fixedOrder ? cards : shuffle(s, cards);
     drawCards(s, p, OPENING_HAND);
+    s.players[p].bandwidth = RIGS[s.players[p].rig].baseBandwidth;
   }
   return s;
 }
 
 export function drawCards(s: MatchState, p: PlayerId, n: number) {
   const ps = s.players[p];
-  for (let i = 0; i < n && ps.deck.length; i++) ps.hand.push(ps.deck.shift()!);
+  const limit = RIGS[ps.rig].handLimit;
+  for (let i = 0; i < n && ps.deck.length && ps.hand.length < limit; i++) ps.hand.push(ps.deck.shift()!);
 }
 
 /** Returns an error string, or null if the set of plays is legal this turn. */

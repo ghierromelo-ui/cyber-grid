@@ -1,4 +1,4 @@
-import { fuseDef, isFuseId, isIndestructible, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
+import { fuseDef, inStasis, isFuseId, isIndestructible, isQuick, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
 import { CardPic, Glyph, hasCardArt } from './Art';
 
 export function CardFace({ defId, className = '' }: { defId: string; className?: string }) {
@@ -19,6 +19,9 @@ export function UnitFace({ s, u }: { s: MatchState; u: Unit }) {
   const base = printedPower(u);
   const shielded = isIndestructible(s, u) || isUndebuffable(s, u);
   const disabled = u.ongoingDisabled;
+  const stasis = inStasis(s, u);
+  const timer = (s.queue ?? []).find((q) => q.unit === u.uid || (q.kind === 'afterimage' && q.tile === u.tile));
+  const quick = u.kind === 'module' && isQuick(s, u);
   return (
     <>
       <span className={`uglyph ${hasCardArt(u.defId) ? 'pic' : ''}`}><CardPic id={u.defId} size={26} /></span>
@@ -27,7 +30,11 @@ export function UnitFace({ s, u }: { s: MatchState; u: Unit }) {
       <span className="badges">
         {shielded && <span title="Protected"><Glyph id="i-shield" size={14} /></span>}
         {disabled && <span title="Ongoing effect disabled"><Glyph id="i-off" size={14} /></span>}
+        {stasis && <span className="b-stasis" title={`Stasis until the end of turn ${u.stasisUntil}`}><Glyph id="i-stasis" size={14} /></span>}
+        {(u.echoed || u.echoOf) && <span className="b-echo" title={u.echoOf ? `Echo of ${moduleDef(u.echoOf).name}` : 'Echoed: cannot Chain-Fuse'}><Glyph id="i-echo" size={14} /></span>}
+        {quick && <span className="b-quick" title="Quick: its On-Reveal goes first"><Glyph id="i-quick" size={14} /></span>}
       </span>
+      {timer && <span className={`timer-badge ${timer.ticks <= 1 ? 'hot' : ''}`} title={`${timer.kind === 'mine' ? 'Detonates' : 'Afterimage strikes'} in ${timer.ticks} tick${timer.ticks > 1 ? 's' : ''}`}>⧗{timer.ticks}</span>}
       {u.kind === 'fuse' && <span className="fusetag">FUSE</span>}
     </>
   );
@@ -39,5 +46,6 @@ export function describeDef(defId: string) {
     return { name: f.name, cost: null as number | null, power: f.power, text: f.text, extra: `Fuse of ${f.pieces.map((x) => moduleDef(x).name).join(' + ')}` };
   }
   const d = moduleDef(defId);
-  return { name: d.name, cost: d.cost as number | null, power: d.power, text: d.text, extra: d.fusePiece ? 'Chain-Fuse piece' : '' };
+  const timing = d.timing === 'quick' ? 'Quick' : d.timing === 'delayed' ? 'Delayed' : '';
+  return { name: d.name, cost: d.cost as number | null, power: d.power, text: d.text, extra: [d.fusePiece ? 'Chain-Fuse piece' : '', timing].filter(Boolean).join(' · ') };
 }

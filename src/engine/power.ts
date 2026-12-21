@@ -1,17 +1,19 @@
 // ─── Power is derived, never stored ───────────────────────────────────────────
-// power = base (or Mirror copy) + permanent mods + ongoing auras + rig passive.
+// power = base (or Mirror/Echo copy) + permanent mods + ongoing auras + rig passive.
 // Ongoing effects are recomputed on every read, so a buff can never "stick"
 // after its source leaves the board.
 import { emptyAdjacent, enemyNeighbours, friendlyNeighbours, neighbours, column, unitsOf, opponent } from './board';
-import { fuseDef, isFuseId, moduleDef } from './content';
-import type { MatchState, ModuleDef, Unit } from './types';
-import { MIDDLE_ROW } from './types';
+import { fuseDef, isFuseId, isKernelModule, moduleDef } from './content';
+import type { MatchState, ModuleDef, Tag, Unit } from './types';
 
 export function unitName(u: Unit) {
-  return isFuseId(u.defId) ? fuseDef(u.defId).name : moduleDef(u.defId).name;
+  if (isFuseId(u.defId)) return fuseDef(u.defId).name;
+  return u.echoOf ? `${moduleDef(u.defId).name} (${moduleDef(u.echoOf).name})` : moduleDef(u.defId).name;
 }
 export function printedPower(u: Unit) {
-  return isFuseId(u.defId) ? fuseDef(u.defId).power : moduleDef(u.defId).power;
+  if (isFuseId(u.defId)) return fuseDef(u.defId).power;
+  if (u.echoOf) return Math.floor(moduleDef(u.echoOf).power * 0.75);
+  return moduleDef(u.defId).power;
 }
 export function unitCost(u: Unit) {
   return isFuseId(u.defId) ? 0 : moduleDef(u.defId).cost;
@@ -19,14 +21,26 @@ export function unitCost(u: Unit) {
 function mdef(u: Unit): ModuleDef | null {
   return u.kind === 'module' ? moduleDef(u.defId) : null;
 }
-/** Is this unit's Ongoing effect live? (EMP turns it off permanently.) */
-export function ongoingOf(u: Unit) {
+const tagsOf = (u: Unit): Tag[] => mdef(u)?.tags ?? [];
+
+/** Stasis lasts while the match turn is at or before stasisUntil. */
+export const inStasis = (s: MatchState, u: Unit) => u.stasisUntil != null && s.turn <= u.stasisUntil;
+
+/** Is this unit's Ongoing effect live? (EMP turns it off for good; Stasis for a while.) */
+export function ongoingOf(u: Unit, s?: MatchState) {
   const d = mdef(u);
-  return d && !u.ongoingDisabled ? d.ongoing : undefined;
+  if (!d || u.ongoingDisabled || (s && inStasis(s, u))) return undefined;
+  return d.ongoing;
+}
+
+/** Quick: its On-Reveal resolves before standard ones (printed, or next to a live Haste-Bus). */
+export function isQuick(s: MatchState, u: Unit) {
+  if (mdef(u)?.timing === 'quick') return true;
+  return friendlyNeighbours(s, u).some((n) => ongoingOf(n, s) === 'haste');
 }
 
 function barrierAdjacent(s: MatchState, u: Unit) {
-  return friendlyNeighbours(s, u).some((n) => ongoingOf(n) === 'barrier');
+  return friendlyNeighbours(s, u).some((n) => ongoingOf(n, s) === 'barrier');
 }
 
 export function isUndebuffable(s: MatchState, u: Unit) {
@@ -36,10 +50,23 @@ export function isUndebuffable(s: MatchState, u: Unit) {
 
 export function isIndestructible(s: MatchState, u: Unit) {
   if (u.kind === 'fuse' && fuseDef(u.defId).keywords.includes('indestructible')) return true;
-  if (ongoingOf(u) === 'wall') return true;
-  if (s.players[u.owner].rig === 'aegis' && MIDDLE_ROW.includes(u.tile)) return true;
+  if (ongoingOf(u, s) === 'wall') return true;
+  if (s.players[u.owner].rig === 'aegis' && u.kind === 'module' && isKernelModule(u.defId)) return true; // Hardened Kernel
   return barrierAdjacent(s, u);
 }
+
+/** Sync-Relay's partner: the strongest adjacent friendly Module sharing none of its tags. */
+export function syncPartner(s: MatchState, relay: Unit): Unit | null {
+  const own = tagsOf(relay);
+  const cands = friendlyNeighbours(s, relay).filter((n) => {
+    const t = tagsOf(n);
+    return t.length > 0 && !t.some((x) => own.includes(x));
+  });
+  cands.sort((a, b) => printedPower(b) - printedPower(a) || a.tile - b.tile);
+  return cands[0] ?? null;
+}
+
+const BUS_TAGS: Tag[] = ['blade', 'pulse'];
 
 export interface PowerLine { label: string; amount: number }
 export interface PowerBreakdown { total: number; lines: PowerLine[] }
@@ -47,44 +74,45 @@ export interface PowerBreakdown { total: number; lines: PowerLine[] }
 /**
  * Full power calculation with a human-readable breakdown (used by tooltips).
  * opts.ignoreOngoingNegatives is used by the destruction check: ongoing
- * debuffs (Glitch-Mine, Giga-Core) can push a unit to 0 but never destroy it.
+ * debuffs (Glitch-Mine, Giga-Core, Stasis) can push a unit to 0 but never destroy it.
  */
 export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNegatives?: boolean } = {}): PowerBreakdown {
   const lines: PowerLine[] = [];
-  const og = ongoingOf(u);
-  let base = printedPower(u);
-  let gotBonus = false;
+  const og = ongoingOf(u, s);
+  const base = printedPower(u);
 
   if (og === 'mirror') {
     const friends = friendlyNeighbours(s, u).filter((n) => n.defId !== 'mirror-node');
-    if (friends.length) {
-      const best = Math.max(...friends.map(printedPower));
-      base = best;
-      gotBonus = best > printedPower(u);
-      lines.push({ label: `Base (mirrored)`, amount: best });
-    } else lines.push({ label: 'Base', amount: base });
-  } else lines.push({ label: 'Base', amount: base });
+    if (friends.length) lines.push({ label: `Base (mirrored)`, amount: Math.max(...friends.map(printedPower)) });
+    else lines.push({ label: 'Base', amount: base });
+  } else lines.push({ label: u.echoOf ? `Base (echo of ${moduleDef(u.echoOf).name})` : 'Base', amount: base });
 
   for (const m of u.permMods) lines.push({ label: m.source, amount: m.amount });
 
-  if (og === 'edge' && friendlyNeighbours(s, u).some((n) => mdef(n)?.tags.includes('blade'))) {
-    lines.push({ label: 'Blade link', amount: 1 }); gotBonus = true;
+  if (og === 'edge' && friendlyNeighbours(s, u).some((n) => tagsOf(n).includes('blade'))) lines.push({ label: 'Blade link', amount: 1 });
+  if (og === 'lance' && unitsOf(s, opponent(u.owner)).some((e) => column(e.tile) === column(u.tile))) lines.push({ label: 'Enemy in column', amount: 2 });
+  if (og === 'hydro' && neighbours(s, u).some((n) => tagsOf(n).some((t) => t === 'volt' || t === 'cryo'))) lines.push({ label: 'Hydro reaction', amount: 3 });
+  if (og === 'flux' && s.stakes > 1) lines.push({ label: 'Overclocked', amount: 3 });
+  if (og === 'cadence' && s.players[opponent(u.owner)].delayed) lines.push({ label: 'Enemy delayed', amount: 2 });
+  if (og === 'sync' && syncPartner(s, u)) lines.push({ label: 'Sync link', amount: 2 });
+
+  const fr = friendlyNeighbours(s, u);
+  const volts = fr.filter((n) => ongoingOf(n, s) === 'volt').length;
+  if (volts) lines.push({ label: `Volt-Node aura${volts > 1 ? ` ×${volts}` : ''}`, amount: 2 * volts });
+  if (tagsOf(u).includes('time')) {
+    const buses = fr.filter((n) => ongoingOf(n, s) === 'haste').length;
+    if (buses) lines.push({ label: `Haste-Bus${buses > 1 ? ` ×${buses}` : ''}`, amount: buses });
   }
-  if (og === 'lance' && unitsOf(s, opponent(u.owner)).some((e) => column(e.tile) === column(u.tile))) {
-    lines.push({ label: 'Enemy in column', amount: 2 }); gotBonus = true;
-  }
-  if (og === 'hydro' && neighbours(s, u).some((n) => mdef(n)?.tags.some((t) => t === 'volt' || t === 'cryo'))) {
-    lines.push({ label: 'Hydro reaction', amount: 3 }); gotBonus = true;
-  }
-  const volts = friendlyNeighbours(s, u).filter((n) => ongoingOf(n) === 'volt').length;
-  if (volts) { lines.push({ label: `Volt-Node aura${volts > 1 ? ` ×${volts}` : ''}`, amount: 2 * volts }); gotBonus = true; }
+  const relays = fr.filter((n) => ongoingOf(n, s) === 'sync' && syncPartner(s, n)?.uid === u.uid).length;
+  if (relays) lines.push({ label: `Sync link${relays > 1 ? ` ×${relays}` : ''}`, amount: 2 * relays });
 
   const rig = s.players[u.owner].rig;
-  if (rig === 'striker' && gotBonus) lines.push({ label: 'Overdrive Core', amount: 1 });
-  if (rig === 'aegis' && MIDDLE_ROW.includes(u.tile)) lines.push({ label: 'Firewall Core', amount: 1 });
+  if (rig === 'striker' && s.turn >= 5 && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
+    lines.push({ label: 'Adrenaline Bus', amount: 1 });
+  }
 
   if (!opts.ignoreOngoingNegatives) {
-    const glitches = enemyNeighbours(s, u).filter((n) => ongoingOf(n) === 'glitch').length;
+    const glitches = enemyNeighbours(s, u).filter((n) => ongoingOf(n, s) === 'glitch').length;
     if (glitches) {
       if (isUndebuffable(s, u)) lines.push({ label: 'Glitch-Mine (blocked)', amount: 0 });
       else lines.push({ label: `Glitch-Mine${glitches > 1 ? ` ×${glitches}` : ''}`, amount: -2 * glitches });
@@ -93,6 +121,7 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
       const empty = emptyAdjacent(s, u.tile).length;
       if (empty) lines.push({ label: `${empty} empty neighbour${empty > 1 ? 's' : ''}`, amount: -2 * empty });
     }
+    if (inStasis(s, u)) lines.push({ label: 'Stasis', amount: -1 });
   }
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { total, lines };

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wallet.schema.json",
+  "title": "Player entitlements (Cred, premium balance, owned and equipped items)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cred",
+    "premium",
+    "owned",
+    "equipped"
+  ],
+  "properties": {
+    "cred": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "premium": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "owned": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "equipped": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "pending": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

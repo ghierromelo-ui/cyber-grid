@@ -67,19 +67,28 @@ describe('effects', () => {
     expect(unitAt(state, 2)).not.toBeNull();
     expect(pw(state, 2)).toBe(0);
   });
-  it('AEGIS middle row: +1 and indestructible', () => {
+  it('AEGIS Hardened Kernel: first debuff blocked, then Node debuffs halved', () => {
     const s = fresh('striker', 'aegis');
-    put(s, 'p2', 'packet-scout', 4); // 1 + 1 = 2
-    expect(pw(s, 4)).toBe(2);
-    const { state } = run(s, [['arc-blade', 1], ['arc-blade', 5]]);
-    expect(unitAt(state, 4)).not.toBeNull();
+    put(s, 'p2', 'pulse-2', 4);
+    put(s, 'p2', 'hydro-node', 2);
+    const { state } = run(s, [['arc-blade', 1]]); // hits 2 (first: blocked) and 4
+    expect(pw(state, 2)).toBe(1);
+    expect(pw(state, 4)).toBe(3);
+    expect(state.players.p2.kernelUsed).toBe(true);
+    const after = run(state, [['laser-turret', 8]]).state; // -2 on Hydro-Node at 2 → halved to -1
+    expect(pw(after, 2)).toBe(0); // 1 - 1 (halved from -2)
+    expect(unitAt(after, 2)).not.toBeNull(); // Kernel: Barrier/Node Modules cannot be destroyed
   });
-  it('STRIKER Overdrive: +1 once even with two bonuses', () => {
+  it('STRIKER Adrenaline Bus: Blade/Pulse next to a friendly Blade +1 on the final turn', () => {
     const s = fresh('striker', 'aegis');
     put(s, 'p1', 'edge-blade', 5);
-    put(s, 'p1', 'arc-blade', 4);
-    put(s, 'p1', 'volt-node', 6);
-    expect(pw(s, 5)).toBe(2 + 1 + 2 + 1);
+    put(s, 'p1', 'pulse-1', 4);
+    expect(pw(s, 4)).toBe(2);
+    s.turn = 4;
+    expect(pw(s, 4)).toBe(2);
+    s.turn = 5;
+    expect(pw(s, 4)).toBe(3); // Pulse next to a Blade
+    expect(pw(s, 5)).toBe(2); // the Blade itself has no Blade or fuse beside it
   });
   it('Cryo lock blocks the next turn only', () => {
     const s = fresh('striker', 'aegis');
@@ -92,9 +101,9 @@ describe('effects', () => {
   it('Giga-Core penalty and EMP turning it off', () => {
     const s = fresh();
     put(s, 'p2', 'giga-core', 5);
-    expect(pw(s, 5)).toBe(10 - 8 + 1); // +1 AEGIS middle row
+    expect(pw(s, 5)).toBe(10 - 8);
     const { state } = run(s, [['emp-pulse', 2]]);
-    expect(pw(state, 5)).toBe(11); // EMP removed the ongoing penalty
+    expect(pw(state, 5)).toBe(10); // EMP removed the ongoing penalty
   });
   it('Laser-Turret hits the mirrored tile', () => {
     const s = fresh('striker', 'striker');
@@ -114,7 +123,7 @@ describe('effects', () => {
     const s = fresh('striker', 'striker');
     put(s, 'p1', 'mirror-node', 1);
     put(s, 'p1', 'pulse-3', 2);
-    expect(pw(s, 1)).toBe(6 + 1); // +1 Overdrive since it's a bonus
+    expect(pw(s, 1)).toBe(6);
   });
 });
 

@@ -25,13 +25,13 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
       <section>
         <h3>Each turn</h3>
         <ol className="steps">
-          <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1, 2, 3, 4, then 5. Unspent Bandwidth is lost.</li>
+          <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1, 2, 3, 4, then 5 (CHRONO-07 always has at least 2). Unspent Bandwidth is lost.</li>
           <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card and then a tile. The hex on a card is its cost, the yellow number its Power.</li>
           <li><b>Lock in.</b> Both players choose in secret. You have 30 seconds.</li>
           <li><b>Reveal.</b> Everything resolves at once, in this order:</li>
         </ol>
         <div className="order">
-          {['Placement & collisions', 'On-Reveal effects', 'Chain-Fuses', 'Ongoing effects'].map((s, i) => <span key={s}><b>{i + 1}</b>{s}</span>)}
+          {['Placement & collisions', 'On-Reveal (Quick first)', 'Chain-Fuses', 'Timers', 'Ongoing effects'].map((s, i) => <span key={s}><b>{i + 1}</b>{s}</span>)}
         </div>
       </section>
 
@@ -59,6 +59,7 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
             <li><Glyph id="omni-blade" size={20} /> <b>OMNI-BLADE</b> 14: Edge + Arc + Lance-Blade</li>
             <li><Glyph id="zero-kelvin" size={20} /> <b>ZERO-KELVIN</b> 10: Cryo-Spike + Barrier-Bit + Glitch-Mine</li>
             <li><Glyph id="rail-beam" size={20} /> <b>RAIL-BEAM</b> 15: Pulse-1 + Pulse-2 + Pulse-3</li>
+            <li><Glyph id="paradox-edge" size={20} /> <b>PARADOX-EDGE</b> 9: Tick-Lock + Haste-Bus + Cadence-Blade. Strikes now and again next turn.</li>
           </ul>
         </div>
         <Mini cells={{ 1: 'p1', 5: 'f', 9: 'p1' }} labels={{ 1: '1', 5: '2', 9: '3' }} />
@@ -66,19 +67,36 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
 
       <section>
         <h3>Destroyed and protected</h3>
-        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall, RAIL-BEAM and AEGIS's middle row protect against this. A shield icon marks protected units.</p>
+        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall, RAIL-BEAM and AEGIS-09's Barrier and Node Modules protect against this. A shield icon marks protected units.</p>
+      </section>
+
+      <section className="timeguide">
+        <h3>Time mechanics</h3>
+        <ul className="tips">
+          <li><Glyph id="i-stasis" size={16} /> <b>Stasis.</b> A Module in Stasis has -1 Power, its Ongoing effect is off, its On-Reveal is skipped and it cannot be part of a Chain-Fuse. It lasts until the end of the next turn.</li>
+          <li><Glyph id="i-quick" size={16} /> <b>Quick.</b> Quick On-Reveals resolve before all others. Tick-Lock is always Quick; Haste-Bus makes its neighbours Quick.</li>
+          <li><b>Slow.</b> Hourglass-Mine Slows the Modules it hits: next turn, that player's On-Reveals resolve last.</li>
+          <li><b>⧗ Timers.</b> Delayed effects (Hourglass-Mine, PARADOX-EDGE's afterimage) show a timer. It ticks down by 1 at the end of each turn and fires at 0.</li>
+          <li><Glyph id="i-echo" size={16} /> <b>Echo.</b> Phase-Echo repeats last turn's cheapest Module. Cards returned by Epoch-Rewind are Echoed and cannot Chain-Fuse again.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>Deckbuilding</h3>
+        <p>A deck is 12 cards: your Rig's signature Modules plus neutral picks (8 for STRIKER and AEGIS, 7 for CHRONO). You may run up to 2 copies of a neutral Module, or 1 of a high-impact card (marked 1 in the deck editor).</p>
       </section>
 
       <section>
         <h3>Rigs</h3>
         <div className="rig-rows">
-          {Object.values(RIGS).map((r) => <p key={r.id}><b>{r.name}</b> · {r.passiveName}: {r.passiveText}</p>)}
+          {Object.values(RIGS).map((r) => <p key={r.id}><b>{r.name}</b> · {r.passiveName}: {r.passiveText} <span className="dim">Counter: {r.counterPlay}</span></p>)}
         </div>
       </section>
 
       <section>
         <h3>Overclock and Cred</h3>
-        <p>Any time before Turn 5 resolves, either player can hit <b>Overclock</b> to double the stakes (1x → 2x → 4x). The other player must accept or <b>Disconnect</b>. Disconnecting loses the match at the old stakes. After someone raises, only the other player can raise next. Each stake level is worth 10 Cred.</p>
+        <p>Any time before Turn 5 resolves, either player can hit <b>Overclock</b> to double the stakes (1x → 2x → 4x). The other player must accept or <b>Disconnect</b>. Disconnecting loses the match at the old stakes. After someone raises, only the other player can raise next.</p>
+        <p><b>Cred</b> is earned by playing, never bought: +10 for finishing a match, +20 × stakes for a win, a bonus for win streaks, and more from daily and weekly missions. A 1x loss costs nothing; Overclocked losses cost 10 per extra stake level. Spend Cred in the Shop on new Rigs and cosmetics.</p>
       </section>
 
       <section>

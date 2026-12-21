@@ -307,9 +307,46 @@ class Engine {
     this.src(t, dur + 0.05).connect(f).connect(g); g.connect(this.fx); g.connect(this.verb);
   }
 
+  /** Cosmetic sound pack ('core' or the shop's 'retro' chiptune set) and phone haptics. */
+  private pack: 'core' | 'retro' = 'core';
+  private haptics = false;
+  setPack(p: 'core' | 'retro') { this.pack = p; }
+  setHaptics(on: boolean) { this.haptics = on; }
+  private buzz(name: Sfx) {
+    if (!this.haptics || typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
+    const pat: Partial<Record<Sfx, number[]>> = { lock: [18], fuse: [30, 40, 60], destroy: [45], overclock: [20, 30, 20, 30, 60], win: [40, 60, 40, 60, 120], collide: [15] };
+    if (pat[name]) try { navigator.vibrate(pat[name]!); } catch { /* unsupported */ }
+  }
+  private retro(name: Sfx, t: number) {
+    const sq = (n: number[], gap: number, dur: number, v = 0.09) => n.forEach((m, i) => this.tone(t + i * gap, 'square', midi(m), midi(m), dur, v));
+    switch (name) {
+      case 'tap': sq([96], 0, 0.03, 0.06); break;
+      case 'deal': sq([84, 91], 0.03, 0.03, 0.05); break;
+      case 'place': sq([72, 79], 0.04, 0.05); break;
+      case 'lock': sq([79, 84, 91], 0.05, 0.05); break;
+      case 'turn': sq([67, 74, 79, 86], 0.06, 0.06, 0.07); break;
+      case 'reveal': sq([60, 67, 72, 79, 84], 0.04, 0.05); break;
+      case 'buff': sq([84, 88, 91, 96], 0.04, 0.05, 0.07); break;
+      case 'debuff': sq([79, 74, 67, 60], 0.05, 0.06); break;
+      case 'blocked': sq([91, 91], 0.08, 0.05, 0.07); break;
+      case 'freeze': sq([96, 100, 103], 0.05, 0.08, 0.05); break;
+      case 'destroy': this.noiseHit(t, 'lowpass', 3000, 200, 0.3, 0.5); sq([55, 48], 0.07, 0.1); break;
+      case 'collide': sq([72, 66], 0.03, 0.06); break;
+      case 'fuse': sq([60, 64, 67, 72, 76, 79, 84], 0.05, 0.07); break;
+      case 'overclock': sq([84, 79, 84, 79, 91], 0.08, 0.07); break;
+      case 'tick': sq([100], 0, 0.02, 0.05); break;
+      case 'fire': sq([96, 84, 72], 0.03, 0.04); break;
+      case 'slash': sq([91, 98], 0.03, 0.06, 0.07); break;
+      case 'win': sq([72, 76, 79, 84, 88, 91, 96], 0.08, 0.09); break;
+      case 'lose': sq([67, 63, 60, 55], 0.16, 0.14); break;
+    }
+  }
+
   sfx(name: Sfx) {
+    this.buzz(name);
     if (!this.ctx || !settings.sfx) return;
     const t = this.ctx.currentTime + 0.01;
+    if (this.pack === 'retro') return this.retro(name, t);
     switch (name) {
       case 'tap': this.tone(t, 'sine', 1400, 1100, 0.05, 0.15); break;
       case 'deal': this.noiseHit(t, 'bandpass', 2500, 5000, 0.08, 0.15); break;

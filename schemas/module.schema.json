@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "module.schema.json",
+  "title": "Module (deck card)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "cost",
+    "power",
+    "rig",
+    "tags",
+    "fusePiece",
+    "timing",
+    "copyCap",
+    "text"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cost": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "power": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "rig": {
+      "description": "rigAffinity: the Rig whose deck locks this card in, or null for neutral",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "striker",
+            "aegis",
+            "chrono"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "blade",
+          "volt",
+          "cryo",
+          "pulse",
+          "hydro",
+          "shield",
+          "trap",
+          "virus",
+          "data",
+          "laser",
+          "core",
+          "time",
+          "control",
+          "combo",
+          "buff",
+          "reset",
+          "link",
+          "overclock",
+          "risk",
+          "tempo"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "fusePiece": {
+      "type": "boolean"
+    },
+    "onReveal": {
+      "enum": [
+        "arc",
+        "cryo",
+        "drain",
+        "scout",
+        "virus",
+        "ocmod",
+        "emp",
+        "laser",
+        "ticklock",
+        "echo",
+        "rewind"
+      ]
+    },
+    "ongoing": {
+      "enum": [
+        "edge",
+        "lance",
+        "volt",
+        "barrier",
+        "glitch",
+        "hydro",
+        "wall",
+        "mirror",
+        "giga",
+        "hourglass",
+        "haste",
+        "sync",
+        "flux",
+        "cadence"
+      ]
+    },
+    "timing": {
+      "enum": [
+        "quick",
+        "standard",
+        "delayed"
+      ]
+    },
+    "copyCap": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "counterTag": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
