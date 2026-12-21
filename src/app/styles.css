@@ -742,3 +742,8 @@ h1,h2{margin:0;line-height:1.05}
 .bot.pose-stand.act-fire .battlepose{animation:pose-in 1.9s linear both}
 .bot.pose-stand.act-fire .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
 .bot.pose-stand:not(.act-fire):not(.act-draw) .stand{animation:pose-back .45s ease-out}
+
+/* Victory pose: shown after a won battle in place of the fighting pose */
+.bot.pose-win .battlepose{display:none}
+.bot .art.victory{transform-box:fill-box;transform-origin:50% 100%;animation:win-in .6s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes win-in{0%{opacity:0;transform:translateY(8px) scale(.92)}100%{opacity:1;transform:none}}

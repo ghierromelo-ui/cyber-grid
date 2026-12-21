@@ -387,7 +387,7 @@ export function MatchScreen(props: MatchProps) {
         <div className="col-a">
           <section className="bar rival" aria-label="Rival">
             <div className="who">
-              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={46} flip action={rivalAct} label={`Rival bot is ${rivalMood}`} />
+              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={46} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : 'battle'} label={`Rival bot is ${rivalMood}`} />
               <span className="tag p2">Rival</span>
               <b>{RIGS[rival.rig].name}</b>
               <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span>
@@ -472,7 +472,7 @@ export function MatchScreen(props: MatchProps) {
       )}
 
           <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} mood={myMood} size={74} action={myAct} label={`${props.bot.name} is ${myMood}`} />
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
             <div className="dock-mid">
               <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span></div>
               <div className="bubble" aria-live="polite">{myLine}</div>
@@ -639,7 +639,7 @@ export function MatchScreen(props: MatchProps) {
         <div className={`modal result ${result.winner === 'p1' ? 'w' : result.winner === 'p2' ? 'l' : 'd'}`} role="dialog" aria-modal="true" aria-labelledby="r-title">
           <div className="rays" aria-hidden="true" />
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
-            <div className="r-bot"><Bot rig={props.bot.rig} mood={myMood} size={130} /></div>
+            <div className="r-bot"><Bot rig={props.bot.rig} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : 'battle'} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
