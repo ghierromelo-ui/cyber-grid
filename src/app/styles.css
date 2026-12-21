@@ -813,9 +813,21 @@ h1,h2{margin:0;line-height:1.05}
 .card:has(.art.pic) .cname{position:relative;z-index:1;margin-top:auto;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
 .card:has(.art.pic) .cost,.card:has(.art.pic) .pow,.card:has(.art.pic) .chain{z-index:2}
 .card:has(.art.pic) .chain{color:#fff;filter:drop-shadow(0 1px 2px #000)}
-.uglyph.pic{width:44cqmin;height:44cqmin;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 3px 8px rgba(0,0,0,.35);flex:none}
-@container (max-height:118px){.uglyph.pic{display:block;width:36cqmin;height:36cqmin}}
-@container (max-height:80px){.uglyph.pic{display:none}}
+/* Grid tiles with art: the picture fills the tile; an owner-coloured band carries name + Power */
+.tile:has(.uglyph.pic) .unit{position:absolute;inset:0;justify-content:flex-end;padding:0 3px 5px;gap:0}
+.uglyph.pic,.tile .uglyph.pic{display:block;position:absolute;inset:0;width:auto;height:auto;border-radius:9px;overflow:hidden;z-index:0}
+.uglyph.pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,var(--band) 68%)}
+.tile.has.p1:has(.uglyph.pic){--band:rgba(22,200,150,.94);background:#12a983;color:#05213a}
+.tile.has.p2:has(.uglyph.pic){--band:rgba(214,30,104,.94);background:#a8124f;color:#fff}
+.tile:has(.uglyph.pic) .uname,.tile:has(.uglyph.pic) .upow{position:relative;z-index:1}
+.tile:has(.uglyph.pic) .uname{font-size:clamp(10px,13cqmin,14px)}
+.tile:has(.uglyph.pic) .upow{font-size:clamp(18px,24cqmin,32px)}
+.tile.has.p1:has(.uglyph.pic) .uname,.tile.has.p1:has(.uglyph.pic) .upow{text-shadow:0 0 6px rgba(160,255,230,.8)}
+.tile.has.p2:has(.uglyph.pic) .uname,.tile.has.p2:has(.uglyph.pic) .upow{text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.tile:has(.uglyph.pic) .tnum{z-index:2;color:#fff;text-shadow:0 1px 2px #000}
+.tile:has(.uglyph.pic) .badges{z-index:2;color:#fff;filter:drop-shadow(0 1px 2px #000)}
+.tile:has(.uglyph.pic) .fusetag{z-index:2;top:4px;bottom:auto;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+@container (max-height:60px){.tile:has(.uglyph.pic) .uname{display:none}}
 .fusebig:has(.cardpic){padding:6px;justify-content:flex-start;overflow:hidden}
 .fusebig .cardpic{border-radius:10px;height:auto;aspect-ratio:1}
 .fusecard .cardpic{width:64px;height:64px;border-radius:10px;flex:none;box-shadow:0 0 0 2px var(--gold)}
