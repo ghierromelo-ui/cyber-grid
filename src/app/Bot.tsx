@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 // ─── Your bot: an animated companion that reacts to the battle ───────────────
 import type { RigId } from '../engine';
+import strikerArt from './assets/striker.webp';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
 
@@ -58,6 +59,7 @@ function Defs({ uid, color }: { uid: string; color: string }) {
       {lin('c', [[0, '#ffffff'], [0.4, '#b9c4e6'], [1, '#4a5478']])}
       {lin('v', [[0, '#1d2c78'], [0.55, '#070b2a'], [1, '#0c1450']], 0, 1)}
       {lin('e', [[0, '#ffffff'], [0.3, tint(color, 0.6)], [1, tint(color, 0.1)]])}
+      <radialGradient id={uid + 'r'}><stop offset="0" stopColor={color} stopOpacity=".38" /><stop offset=".6" stopColor={color} stopOpacity=".12" /><stop offset="1" stopColor={color} stopOpacity="0" /></radialGradient>
       <filter id={uid + 'f'} x="-60%" y="-60%" width="220%" height="220%">
         <feGaussianBlur stdDeviation="1.6" result="b" />
         <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
@@ -182,57 +184,35 @@ function Gauntlet({ k, right }: { k: Kit; right?: boolean }) {
   );
 }
 
-// ── STRIKER-01: beetle-frame gunner ──
-function Striker({ k, mood, up }: { k: Kit; mood: Mood; up: boolean }) {
+// ── STRIKER-01: the player's own character art, brought to life ──
+// The illustration is mirrored so STRIKER faces into the fight; live layers on
+// top carry the bot colour (aura, eyes, energy) and the signature cannon shot.
+// Measured points in the mirrored viewBox: drill tip (163, 39), eye (56, 56).
+function Striker({ k, mood, color }: { k: Kit; mood: Mood; color: string }) {
+  const eye = mood === 'lose' ? 0.25 : mood === 'worried' ? 0.55 : 1;
   return (
     <>
-      {/* elytra wing-shells */}
-      <g className="wings">
-        <P d="M64 46 Q38 34 26 56 Q20 82 36 102 L50 90 L57 62 Z" f={k.A} />
-        <P d={mir('M64 46 Q38 34 26 56 Q20 82 36 102 L50 90 L57 62 Z')} f={k.AD} />
-        <Seam k={k} d="M29 59 Q25 80 37 97" w={2} /><Seam k={k} d={mir('M29 59 Q25 80 37 97')} w={2} />
-        <Spec d="M30 54 Q38 42 54 45" />
+      <ellipse className="aura" cx={84} cy={92} rx={74} ry={62} fill={`url(#${k.u}r)`} />
+      <g transform="translate(160 0) scale(-1 1)">
+        <image className="art" href={strikerArt} x={-6} y={-3} width={172} height={172} />
       </g>
-      <Legs k={k} />
-      <Torso k={k} rig="striker" />
-      <g className={`arm al ${up ? 'up' : ''}`} style={{ transformOrigin: '52px 50px' }}>
-        <Gauntlet k={k} />
-        <Shoulder k={k} rig="striker" />
+      <g transform="translate(-0.8 -3.1)"><g className={`eyefx e-${mood}`} filter={k.glow} opacity={eye}>
+        <path d="M53.6 58.4 L60.6 57.2 L59.4 60.6 L54.6 60.4 Z" fill={k.E} />
+        <circle cx={57.6} cy={58.8} r={1.1} fill="#fff" />
+      </g></g>
+      <g transform="translate(0 -4.7)">
+      <g className="crackle" fill="none" stroke={tint(color, 0.45)} strokeWidth={1.4} strokeLinejoin="round" filter={k.glow}>
+        <path d="M150 36 L155 40 L153 44 L159 47" />
+        <path d="M152 52 L157 49 L156 54 L162 53" />
       </g>
-      <g className={`arm ar cannon ${up ? 'up' : ''}`} style={{ transformOrigin: '108px 50px' }}>
-        <P d="M98 78 L122 78 L124 112 L118 118 L104 118 L98 112 Z" f={k.AD} />
-        <path d="M98 78 L108 78 L107 118 L104 118 L98 112 Z" fill="#fff" opacity=".14" />
-        <P d="M97.5 85 L122.5 85 L122.8 90.5 L97.5 90.5 Z" f={k.G} />
-        <P d="M98 103 L123.5 103 L123.8 108.5 L98.3 108.5 Z" f={k.G} />
-        <Seam k={k} d="M103 93 L103.6 101" w={2} /><Seam k={k} d="M118 93 L118.6 101" w={2} />
-        <ellipse className="o" cx={111} cy={118} rx={8} ry={3.4} fill="#070a24" />
-        <ellipse className="muzzle" cx={111} cy={118} rx={4.4} ry={1.8} fill={k.E} filter={k.glow} />
-        <g className="flash" style={{ transformOrigin: '111px 125px' }}>
-          <path d="M111 114 L115 121 L126 119 L117 126 L123 136 L111 130 L99 136 L105 126 L96 119 L107 121 Z" fill="#fff6c4" stroke={k.E} strokeWidth={2} filter={k.glow} />
-        </g>
-        <Shoulder k={k} right rig="striker" />
-        <P d="M108 38 L116 36 L118 42 L110 44 Z" f={k.C} />
-      </g>
-      <g className="bhead">
-        <Pair d="M57.5 18 L64 13 L66.5 30 L60 32.5 Z" f={k.G} />
-        <Pair d="M64 14 L54 3 L67 10 Z" f={k.G} />
-        <P d="M62 22 Q62 4 80 3 Q98 4 98 22 L96 34 L88 40 L72 40 L64 34 Z" f={k.A} />
-        <path d="M80 3 Q98 4 98 22 L96 34 L88 40 L80 40 Z" fill="#000" opacity=".2" />
-        <P d="M74.5 13 C71.5 3 75 -4 84 -6 C80.5 -1 80.5 3 82 6.5 C86 2 92.5 -0.5 99 0.5 C93 5 89 10 86.5 14.5 Z" f={k.G} />
-        <Spec d="M76 11 C74 4 77 -1.5 82 -3.8" w={1.2} />
-        <P d="M65 16.5 L95 16.5 L93 27.5 L67 27.5 Z" f={k.V} />
-        <Eyes mood={mood} k={k} />
-        <path d="M67 17.6 L82 17.6 L80.5 19.2 L67.2 19.2 Z" fill="#fff" opacity=".28" />
-        <P d="M69 28.5 L91 28.5 L88 37.5 L72 37.5 Z" f={k.C} />
-        <path d="M74 31.5 H86 M75 34.5 H85" stroke="#2a3150" strokeWidth={1.3} />
-        <Spec d="M64.5 14 Q68 6.5 78 5" />
-        <Rim />
-        {mood === 'hurt' && <path className="hurtflash" d="M62 22 Q62 4 80 3 Q98 4 98 22 L96 34 L88 40 L72 40 L64 34 Z" fill="#ff3f86" />}
+      <g className="flash" style={{ transformOrigin: '163px 44px' }}>
+        <path d="M163 33 L167 40 L178 38 L170 45 L176 55 L164 49 L153 56 L158 46 L150 40 L160 40 Z" fill="#fff6c4" stroke={k.E} strokeWidth={2} filter={k.glow} />
       </g>
       <g className="shot">
-        <path d="M128 47 L170 43 L170 51 Z" fill={k.E} opacity=".5" filter={k.glow} />
-        <ellipse cx={176} cy={47} rx={15} ry={7.5} fill={k.E} stroke="#fff" strokeWidth={2} filter={k.glow} />
-        <ellipse cx={178} cy={47} rx={7} ry={3.2} fill="#fff" />
+        <path d="M150 41 L176 38 L176 50 Z" fill={k.E} opacity=".5" filter={k.glow} />
+        <ellipse cx={182} cy={44} rx={15} ry={7.5} fill={k.E} stroke="#fff" strokeWidth={2} filter={k.glow} />
+        <ellipse cx={184} cy={44} rx={7} ry={3.2} fill="#fff" />
+      </g>
       </g>
     </>
   );
@@ -296,7 +276,7 @@ export function Bot({ rig, color, mood, size = 120, flip = false, label, action 
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       <g className="bbody">
-        {rig === 'striker' ? <Striker k={k} mood={mood} up={up} /> : <Aegis k={k} mood={mood} up={up} />}
+        {rig === 'striker' ? <Striker k={k} mood={mood} color={color} /> : <Aegis k={k} mood={mood} up={up} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

@@ -638,3 +638,16 @@ h1,h2{margin:0;line-height:1.05}
 @media(max-height:540px){.result .sheet{margin-top:0;padding-top:12px;padding-bottom:12px}.r-bot .bot{width:72px;height:auto}.result .sheet h2{font-size:34px!important;margin:4px 0}.result .why{margin:4px 0}}
 .dev-top .iconbtn.snd{width:36px;height:36px;border-radius:10px}
 @media(max-width:520px){.dev-top{gap:8px}.dev-top .who{display:none}.dev-top .sound{margin-left:auto}}
+/* STRIKER-01 illustrated art layers */
+.bot .art{transition:filter .3s}
+.bot .aura{animation:b-core 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}
+.bot .eyefx{animation:b-spark 1.8s ease-in-out infinite alternate}
+.bot .eyefx.e-hype,.bot .eyefx.e-win{animation-duration:.3s}
+.bot .eyefx.e-hurt{animation:flick .12s steps(2) 8}
+.bot .crackle{animation:flick .16s steps(2) infinite;opacity:.8}
+.bot.m-hurt .art{animation:art-hurt .5s ease-out 2}
+.bot.m-lose .art{filter:saturate(.45) brightness(.75)}
+.bot.m-hype .art,.bot.m-win .art{filter:brightness(1.12) saturate(1.15)}
+.bot.act-fire .crackle{animation-duration:.06s;stroke-width:2.4}
+@keyframes flick{50%{opacity:.15}}
+@keyframes art-hurt{0%{filter:brightness(2) sepia(1) saturate(6) hue-rotate(-40deg)}100%{filter:none}}
