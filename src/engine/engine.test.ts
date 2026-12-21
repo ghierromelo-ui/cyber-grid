@@ -221,3 +221,39 @@ describe('tutorial script', () => {
     expect(s.result!.winner).toBe('p1');
   });
 });
+
+import { buildReplay, newReplayLog, replayFinal } from './replay';
+describe('replays', () => {
+  it('rebuild a logged match exactly, overclocks included', () => {
+    for (const seed of [7, 99, 2024]) {
+      const p1 = { rig: 'striker' as const, neutrals: PRESETS.striker };
+      const p2 = { rig: 'aegis' as const, neutrals: PRESETS.aegis };
+      let s = createMatch(seed, p1, p2);
+      const log = newReplayLog(seed, p1, p2);
+      while (s.phase !== 'ended') {
+        if (s.turn === 2 && canOverclock(s, 'p1')) {
+          s = overclock(s, 'p1'); log.actions.push({ t: 'oc', p: 'p1' });
+          s = answerOverclock(s, true); log.actions.push({ t: 'ans', a: true });
+        }
+        const plays = { p1: chooseMoves(s, 'p1', { samples: 30 }), p2: chooseMoves(s, 'p2', { samples: 30 }) };
+        log.actions.push({ t: 'turn', ...plays });
+        s = resolveTurn(s, plays).state;
+      }
+      const copy = JSON.parse(JSON.stringify(log));
+      expect(replayFinal(copy).result).toEqual(s.result);
+      const steps = buildReplay(copy);
+      expect(steps[0].kind).toBe('start');
+      expect(steps.at(-1)!.kind).toBe('result');
+      expect(steps.filter((x) => x.kind === 'end')).toHaveLength(5);
+      expect(steps.some((x) => x.kind === 'stakes')).toBe(true);
+    }
+  });
+  it('handles a disconnect', () => {
+    const p1 = { rig: 'aegis' as const, neutrals: PRESETS.aegis };
+    const p2 = { rig: 'striker' as const, neutrals: PRESETS.striker };
+    const log = newReplayLog(5, p1, p2);
+    log.actions.push({ t: 'dc', p: 'p1' });
+    const st = buildReplay(log);
+    expect(st.at(-1)!.state.result!.winner).toBe('p2');
+  });
+});

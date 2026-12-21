@@ -4,12 +4,14 @@
 // Otherwise: a guest profile in this browser's localStorage.
 // Phase 2 swaps this module for real accounts + a public Net-Hub profile.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PRESETS, type RigId } from '../engine';
+import { PRESETS, type ReplayLog, type RigId } from '../engine';
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
   at: number; rig: RigId; rival: RigId; outcome: 'win' | 'loss' | 'draw'; reason: 'score' | 'disconnect';
   you: number; them: number; stakes: number; cred: number; fuses: number;
+  /** Seed + moves to rebuild the match (kept for the most recent REPLAYS_KEPT matches). */
+  replay?: ReplayLog;
 }
 export interface Stats { matches: number; wins: number; losses: number; draws: number; streak: number; bestStreak: number; fuses: number }
 export interface Profile {
@@ -25,6 +27,7 @@ export const MAX_LOADOUTS = 5;
 export const CRED_PER_STAKE = 10;
 export const TAGLINE_MAX = 60;
 export const ABOUT_MAX = 280;
+export const REPLAYS_KEPT = 10;
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -48,7 +51,8 @@ export function recordMatch(p: Profile, h: HistoryEntry): Profile {
   else if (h.outcome === 'loss') { st.losses++; st.streak = Math.min(-1, st.streak - 1); }
   else { st.draws++; st.streak = 0; }
   st.bestStreak = Math.max(st.bestStreak, st.streak);
-  return { ...p, cred: p.cred + h.cred, stats: st, history: [h, ...p.history].slice(0, 30) };
+  const history = [h, ...p.history].slice(0, 30).map((x, i) => (i < REPLAYS_KEPT || !x.replay ? x : { ...x, replay: undefined }));
+  return { ...p, cred: p.cred + h.cred, stats: st, history: JSON.parse(JSON.stringify(history)) };
 }
 
 // ── Link to storage ──

@@ -4,9 +4,11 @@ import type { RigId } from '../engine';
 import strikerArt from './assets/striker.webp';
 import strikerStand from './assets/striker-stand.webp';
 import strikerWin from './assets/striker-win.webp';
+import strikerLose from './assets/striker-lose.webp';
 import aegisArt from './assets/aegis.webp';
 import aegisStand from './assets/aegis-stand.webp';
 import aegisWin from './assets/aegis-win.webp';
+import aegisLose from './assets/aegis-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
@@ -62,6 +64,7 @@ function Striker({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={84} cy={92} rx={74} ry={62} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <g transform={MIRROR}><image className="art defeat" href={strikerLose} x={-6} y={5.7} width={172} height={172} /></g>}
       {pose === 'win' && <g transform={MIRROR}><image className="art victory" href={strikerWin} x={-6} y={-3} width={172} height={172} /></g>}
       {pose === 'stand' && <g transform={MIRROR}><image className="art stand" href={strikerStand} x={-6} y={-3} width={172} height={172} /></g>}
       <g className="battlepose">
@@ -98,6 +101,7 @@ function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
     <>
       <ellipse className="aura" cx={78} cy={92} rx={66} ry={66} fill={`url(#${k.u}r)`} />
       {/* Standing pose (blade off), aligned to the battle pose: same height, feet and head line. */}
+      {pose === 'lose' && <image className="art defeat" href={aegisLose} x={14.2} y={0.3} width={131.5} height={175.3} />}
       {pose === 'win' && <image className="art victory" href={aegisWin} x={10} y={-6.5} width={142.4} height={170} />}
       {pose === 'stand' && <image className="art stand" href={aegisStand} x={12.7} y={-10.9} width={132.2} height={176.3} />}
       <g className="battlepose">
@@ -119,7 +123,7 @@ function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
 
 export type BotAction = 'fire' | 'draw' | null;
 /** 'stand' shows a rig's at-rest art where one exists (AEGIS: blade off); the draw move swaps to battle pose. */
-export type Pose = 'battle' | 'stand' | 'win';
+export type Pose = 'battle' | 'stand' | 'win' | 'lose';
 
 export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle' }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose }) {
   const color = c ?? RIG_COLOR[rig];

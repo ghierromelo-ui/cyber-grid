@@ -7,7 +7,8 @@ import { Decks, DeckStats } from './Decks';
 import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
-import { ABOUT_MAX, TAGLINE_MAX, newProfile, type LinkMode, type Profile } from './profile';
+import { ABOUT_MAX, TAGLINE_MAX, newProfile, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { ReplayViewer } from './Replay';
 import { RIG_INFO, rigFuse } from './rigInfo';
 
 export type Tab = 'home' | 'decks' | 'library' | 'guide' | 'profile';
@@ -126,25 +127,32 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
       </section>
       <section className="h-hist">
         <h3>Recent matches</h3>
-        {profile.history.length ? <History list={profile.history.slice(0, 5)} /> : <p className="dim">No matches yet. Your results will show up here.</p>}
+        {profile.history.length ? <History list={profile.history.slice(0, 5)} profile={profile} /> : <p className="dim">No matches yet. Your results will show up here.</p>}
       </section>
     </div>
   );
 }
 
-function History({ list }: { list: Profile['history'] }) {
+function History({ list, profile }: { list: Profile['history']; profile: Profile }) {
+  const [view, setView] = useState<HistoryEntry | null>(null);
   return (
-    <ul className="hist">
-      {list.map((h, i) => (
-        <li key={i} className={h.outcome}>
-          <b>{h.outcome === 'win' ? 'Win' : h.outcome === 'loss' ? 'Loss' : 'Draw'}</b>
-          <span>{h.reason === 'disconnect' ? 'Disconnect' : `${h.you}–${h.them}`}</span>
-          <span className="dim">{RIGS[h.rig].name} vs {RIGS[h.rival].name}</span>
-          <span className={h.cred >= 0 ? 'plus' : 'minus'}>{h.cred >= 0 ? '+' : '−'}{Math.abs(h.cred)}</span>
-          <span className="dim when">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="hist">
+        {list.map((h, i) => (
+          <li key={i} className={h.outcome}>
+            <b>{h.outcome === 'win' ? 'Win' : h.outcome === 'loss' ? 'Loss' : 'Draw'}</b>
+            <span>{h.reason === 'disconnect' ? 'Disconnect' : `${h.you}–${h.them}`}</span>
+            <span className="dim">{RIGS[h.rig].name} vs {RIGS[h.rival].name}</span>
+            <span className={h.cred >= 0 ? 'plus' : 'minus'}>{h.cred >= 0 ? '+' : '−'}{Math.abs(h.cred)}</span>
+            <span className="dim when">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+            {h.replay
+              ? <button className="replaybtn" onClick={() => setView(h)} aria-label={`Replay ${h.outcome} ${h.you} to ${h.them}`}>▶ Replay</button>
+              : <span className="replaybtn none" title="Replays are kept for your 10 most recent matches">—</span>}
+          </li>
+        ))}
+      </ul>
+      {view?.replay && <ReplayViewer log={view.replay} myName={profile.botName} myRig={profile.botRig} onClose={() => setView(null)} />}
+    </>
   );
 }
 
@@ -263,7 +271,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
       </section>
       <section>
         <h3>Match history</h3>
-        {profile.history.length ? <History list={profile.history} /> : <p className="dim">No matches yet.</p>}
+        {profile.history.length ? <History list={profile.history} profile={profile} /> : <p className="dim">No matches yet.</p>}
       </section>
       <section className="p-save">
         <h3>Saving</h3>

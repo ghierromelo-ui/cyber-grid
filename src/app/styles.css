@@ -744,6 +744,63 @@ h1,h2{margin:0;line-height:1.05}
 .bot.pose-stand:not(.act-fire):not(.act-draw) .stand{animation:pose-back .45s ease-out}
 
 /* Victory pose: shown after a won battle in place of the fighting pose */
-.bot.pose-win .battlepose{display:none}
+.bot.pose-win .battlepose,.bot.pose-lose .battlepose{display:none}
+.bot .art.defeat{animation:lose-in .7s ease-out both}
+@keyframes lose-in{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
 .bot .art.victory{transform-box:fill-box;transform-origin:50% 100%;animation:win-in .6s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes win-in{0%{opacity:0;transform:translateY(8px) scale(.92)}100%{opacity:1;transform:none}}
+.bot.m-lose .art.defeat{filter:saturate(.8) brightness(.9)}
+
+/* ── Match history: replay buttons ── */
+.hist li{grid-template-columns:52px 70px minmax(0,1fr) 50px auto auto}
+.replaybtn{min-height:34px;padding:0 10px;border-radius:10px;border:2px solid var(--mint);color:var(--mint);font-weight:700;font-size:13px;white-space:nowrap}
+.replaybtn:hover{background:rgba(61,255,197,.14)}
+.replaybtn.none{border:0;color:var(--dim);text-align:center}
+@media(max-width:480px){.hist li{grid-template-columns:40px 54px minmax(0,1fr) 40px auto;font-size:14px;gap:6px}}
+
+/* ── Replay viewer ── */
+.modal.replay{z-index:70;padding:0;place-items:stretch;background:linear-gradient(180deg,#070b4a,#03052a);overflow-y:auto}
+.rp{width:100%;max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.rp-head{display:flex;align-items:center;justify-content:space-between}
+.rp-head h2{margin:0;font-size:24px;letter-spacing:.02em}
+.rp-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center;background:var(--panel);border-radius:var(--r);padding:6px 10px}
+.rp-side{display:flex;align-items:center;gap:4px}
+.rp-side .bot{flex:none}
+.rp-side span{flex:1}
+.rp-side.p2{justify-content:flex-end;text-align:right}
+.rp-side span{display:flex;flex-direction:column;line-height:1.15;overflow:hidden}
+.rp-side b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-side small{color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-side .score{font-style:normal;font-size:30px;flex:none}
+.rp-side .score.p1{color:var(--mint)}.rp-side .score.p2{color:var(--pink)}
+.rp-mid{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:13px;color:var(--dim)}
+.replay .board{width:min(100%,400px,44dvh)}
+.tile.queued.rq-p2{border-color:var(--pink);color:#ffb3cf;background:rgba(255,63,134,.12)}
+.rp-text{margin:0;min-height:48px;padding:10px 12px;border-radius:12px;background:var(--panel);border-left:4px solid var(--line);font-weight:600}
+.rp-text.p1{border-left-color:var(--mint)}.rp-text.p2{border-left-color:var(--pink)}
+.rp-text.fuse{border-left-color:var(--gold)}.rp-text.result{border-left-color:var(--gold);color:var(--gold)}
+.rp-text.stakes{border-left-color:#b07cff}
+.rp-plays{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+.rp-plays>span{display:flex;flex-direction:column;gap:2px;background:rgba(8,13,82,.6);border-radius:10px;padding:6px 10px}
+.rp-plays b{font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.rp-plays .p1 b{color:var(--mint)}.rp-plays .p2 b{color:var(--pink)}
+.rp-plays i{font-style:normal}
+.rp-inspect{background:var(--panel);border-radius:12px;padding:8px 12px;font-size:14px}
+.rp-inspect .lines{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.rp-inspect .neg{color:#ff8fb6}
+.rp-turns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.rp-turns .chip{min-height:34px;padding:0 12px}
+.rp-scrub{accent-color:var(--mint);background:none;min-height:28px;padding:0}
+.rp-ctrl{display:flex;gap:8px;justify-content:center;align-items:center}
+.rp-ctrl .primary{min-width:150px}
+.rp-ctrl .iconbtn:disabled{opacity:.35}
+.rp-hint{margin:0;text-align:center;font-size:13px}
+@media(min-width:900px){.replay .board{width:min(100%,400px,50dvh)}}
+/* Replay on landscape phones: grid on the left, story and controls on the right */
+@media (orientation:landscape) and (max-height:560px){
+  .rp{max-width:900px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-content:start}
+  .rp>*{grid-column:2}
+  .rp>.rp-board{grid-column:1;grid-row:1 / span 9;align-self:start}
+  .replay .board{width:min(86dvh,400px)}
+  .rp-text{min-height:0}
+}
