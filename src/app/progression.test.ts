@@ -8,7 +8,7 @@ import queueSchema from '../../schemas/timing-queue.schema.json';
 import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
 import { credFor } from './economy';
-import { activeMissions, applyMatch, claim, isOffMeta, weekKey } from './missions';
+import { EVENTS, activeEvent, activeMissions, applyMatch, claim, isOffMeta, weekKey } from './missions';
 import { CATALOG, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
@@ -25,12 +25,14 @@ describe('schemas', () => {
     for (const r of Object.values(RIGS)) expect(check(rigSchema, r), r.id).toBeNull();
     for (const i of CATALOG) expect(check(itemSchema, i), i.id).toBeNull();
   });
-  it('a premium-priced Rig is rejected by the schema', () => {
+  it('the schema rejects real-money prices, unpriced Rigs and orphan event items', () => {
     expect(check(itemSchema, { ...itemById('rig-chrono')!, price: { cred: 600, premium: 99 } })).not.toBeNull();
+    expect(check(itemSchema, { ...itemById('rig-chrono')!, price: null })).not.toBeNull();
+    expect(check(itemSchema, { ...itemById('foil-gold')!, price: null })).not.toBeNull();
   });
   it('queue entries and wallets conform', () => {
     expect(check(queueSchema, { id: 'q1', kind: 'mine', owner: 'p1', tile: 5, unit: 'u1', ticks: 2, power: 4 })).toBeNull();
-    expect(check(walletSchema, { cred: 10, premium: 0, owned: { 'foil-gold': 1 }, equipped: { foil: 'foil-gold' } })).toBeNull();
+    expect(check(walletSchema, { cred: 10, owned: { 'foil-gold': 1 }, equipped: { foil: 'foil-gold' } })).toBeNull();
   });
   it('every fuse piece and signature exists; signatures + slots make 12 cards', () => {
     const ids = new Set(MODULES.map((m) => m.id));
@@ -43,9 +45,15 @@ describe('schemas', () => {
 });
 
 describe('non-pay-to-win guarantees', () => {
-  it('every item can be bought with Cred; Rigs are Cred-only', () => {
-    for (const i of CATALOG) expect(i.price.cred).toBeGreaterThan(0);
-    for (const i of CATALOG.filter((x) => x.category === 'rig')) expect(i.price.premium).toBeUndefined();
+  it('free to play: every item is earned with Cred or from an event, never real money', () => {
+    for (const i of CATALOG) {
+      if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price)).toEqual(['cred']); }
+      else { expect(i.source).toBe('event'); expect(EVENTS.some((e) => e.id === i.event && e.tiers.some((t) => t.item === i.id))).toBe(true); }
+    }
+    for (const i of CATALOG.filter((x) => x.category === 'rig')) expect(i.price?.cred).toBeGreaterThan(0);
+  });
+  it('every event reward exists and is event-only', () => {
+    for (const e of EVENTS) for (const t of e.tiers) if (t.item) expect(itemById(t.item)?.source).toBe('event');
   });
   it('no shop item touches match rules', () => {
     const cats = new Set(CATALOG.map((i) => i.category));
@@ -97,45 +105,64 @@ describe('missions', () => {
   });
 });
 
+describe('weekly events', () => {
+  it('one event a week, rotating through every event, tiers reset next week', () => {
+    const mondays = [0, 1, 2, 3].map((k) => new Date(2026, 11, 21 + 7 * k));
+    const ids = mondays.map((d) => activeEvent(d).id);
+    expect(new Set(ids.slice(0, 3)).size).toBe(3);
+    expect(ids[3]).toBe(ids[0]);
+    expect(activeEvent(new Date(2026, 11, 27)).id).toBe(ids[0]); // Sunday: same week
+    const now = mondays[0], ev = activeEvent(now);
+    const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 2, fuses: 2, stasis: 0, detonations: 0, rewound: false, offMeta: true };
+    let st = applyMatch(undefined, sum, now, ['striker', 'aegis']);
+    for (let i = 0; i < 6; i++) st = applyMatch(st, sum, now, ['striker', 'aegis']);
+    const last = ev.tiers[ev.tiers.length - 1];
+    const c = claim(st, last.id, now, ['striker', 'aegis']);
+    expect(c.cred).toBe(last.reward);
+    expect(c.item).toBe(last.item);
+    expect(applyMatch(c.state, { ...sum, won: false, finished: false, fuses: 0 }, mondays[1], ['striker', 'aegis']).claimed).toHaveLength(0);
+  });
+});
+
 describe('shop entitlement state machine', () => {
-  const w0: Wallet = { cred: 700, premium: 0, owned: {}, equipped: {} };
+  const w0: Wallet = { cred: 700, owned: {}, equipped: {} };
   it('CHRONO-07 unlocks with Cred; its skins are locked until then', () => {
     const skin = itemById('skin-chrono-ember')!;
     expect(ownsRig(w0, 'chrono')).toBe(false);
     expect(entitlement(w0, skin)).toBe('locked');
-    expect(shopReduce(w0, { type: 'buy', id: skin.id, currency: 'cred' }).ok).toBe(false);
-    const a = shopReduce(w0, { type: 'buy', id: 'rig-chrono', currency: 'cred' });
+    expect(shopReduce(w0, { type: 'buy', id: skin.id }).ok).toBe(false);
+    const a = shopReduce(w0, { type: 'buy', id: 'rig-chrono' });
     expect(a.ok).toBe(true);
     expect(a.wallet.cred).toBe(100);
     expect(unlockedRigs(a.wallet)).toEqual(['striker', 'aegis', 'chrono']);
     expect(entitlement(a.wallet, skin)).toBe('available');
-    expect(shopReduce(a.wallet, { type: 'buy', id: skin.id, currency: 'cred' }).error).toMatch(/more Cred/);
+    expect(shopReduce(a.wallet, { type: 'buy', id: skin.id }).error).toMatch(/more Cred/);
   });
   it('cosmetics: buy → equipped (empty slot), equip/unequip, no double buy', () => {
-    const a = shopReduce(w0, { type: 'buy', id: 'foil-gold', currency: 'cred' }).wallet;
+    const a = shopReduce(w0, { type: 'buy', id: 'foil-gold' }).wallet;
     expect(entitlement(a, itemById('foil-gold')!)).toBe('equipped');
-    const b = shopReduce(a, { type: 'buy', id: 'foil-obsidian', currency: 'cred' }).wallet;
+    const b = shopReduce(a, { type: 'buy', id: 'foil-obsidian' }).wallet;
     expect(b.equipped.foil).toBe('foil-gold'); // buying does not swap an equipped look
     const c = shopReduce(b, { type: 'equip', id: 'foil-obsidian' }).wallet;
     expect(c.equipped.foil).toBe('foil-obsidian');
     expect(entitlement(c, itemById('foil-gold')!)).toBe('owned');
-    expect(shopReduce(c, { type: 'buy', id: 'foil-gold', currency: 'cred' }).ok).toBe(false);
+    expect(shopReduce(c, { type: 'buy', id: 'foil-gold' }).ok).toBe(false);
     expect(shopReduce(c, { type: 'unequip', slot: 'foil' }).wallet.equipped.foil).toBeUndefined();
   });
-  it('premium goes pending, then paid or failed; Cred-only items refuse premium', () => {
-    const p = shopReduce(w0, { type: 'buy', id: 'foil-prism', currency: 'premium' });
-    expect(p.startPremium).toBe('foil-prism');
-    expect(entitlement(p.wallet, itemById('foil-prism')!)).toBe('pending');
-    expect(shopReduce(p.wallet, { type: 'failed', id: 'foil-prism' }).wallet.pending).toBeNull();
-    const paid = shopReduce(p.wallet, { type: 'paid', id: 'foil-prism' }).wallet;
-    expect(paid.owned['foil-prism']).toBe(1);
-    expect(paid.cred).toBe(700);
-    expect(shopReduce(w0, { type: 'buy', id: 'rig-chrono', currency: 'premium' }).error).toMatch(/Cred only/);
+  it('event rewards cannot be bought; a grant unlocks and equips them', () => {
+    const banner = itemById('banner-rift')!;
+    expect(entitlement(w0, banner)).toBe('locked');
+    expect(shopReduce(w0, { type: 'buy', id: banner.id }).error).toMatch(/Event reward/);
+    expect(shopReduce(w0, { type: 'equip', id: banner.id }).ok).toBe(false);
+    const g = shopReduce(w0, { type: 'grant', id: banner.id }).wallet;
+    expect(g.cred).toBe(700);
+    expect(entitlement(g, banner)).toBe('equipped');
+    expect(shopReduce(g, { type: 'grant', id: banner.id }).wallet.owned[banner.id]).toBe(1); // no duplicates
   });
   it('stackable deck slots stop at their cap', () => {
     let w: Wallet = { ...w0, cred: 1000 };
-    for (let i = 0; i < 3; i++) w = shopReduce(w, { type: 'buy', id: 'deck-slot', currency: 'cred' }).wallet;
+    for (let i = 0; i < 3; i++) w = shopReduce(w, { type: 'buy', id: 'deck-slot' }).wallet;
     expect(w.owned['deck-slot']).toBe(3);
-    expect(shopReduce(w, { type: 'buy', id: 'deck-slot', currency: 'cred' }).ok).toBe(false);
+    expect(shopReduce(w, { type: 'buy', id: 'deck-slot' }).ok).toBe(false);
   });
 });

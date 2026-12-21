@@ -8,12 +8,12 @@ import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
 import { activeMissions, claim, freshState } from './missions';
-import { ABOUT_MAX, TAGLINE_MAX, newProfile, rigsOf, walletOf, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { ABOUT_MAX, TAGLINE_MAX, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { REPLAY_VERSION } from '../engine';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop } from './Shop';
-import { itemById, looksOf } from './shop';
+import { itemById, looksOf, shopReduce } from './shop';
 
 export type Tab = 'home' | 'decks' | 'library' | 'shop' | 'guide' | 'profile';
 
@@ -44,7 +44,7 @@ function RigPicker({ rig, setRig, owned }: { rig: RigId; setRig: (r: RigId) => v
             <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} pose="stand" /></span>
             <b>{RIGS[r].name}</b>
             <span>{RIG_INFO[r].title}</span>
-            <small>{locked ? `Unlock: ${itemById(`rig-${r}`)?.price.cred ?? '?'} Cred in the Shop` : RIGS[r].style}</small>
+            <small>{locked ? `Unlock: ${itemById(`rig-${r}`)?.price?.cred ?? '?'} Cred in the Shop` : RIGS[r].style}</small>
           </button>
         );
       })}
@@ -52,24 +52,32 @@ function RigPicker({ rig, setRig, owned }: { rig: RigId; setRig: (r: RigId) => v
   );
 }
 
-/** Daily + weekly missions with claim buttons. */
+/** Daily + weekly missions and this week's event, with claim buttons. */
 function Missions({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
   const now = new Date();
   const rigs = rigsOf(profile);
   const st = freshState(profile.missions, now);
-  const { daily, weekly } = activeMissions(now, rigs);
+  const { daily, weekly, event } = activeMissions(now, rigs);
+  const days = 7 - ((now.getDay() + 6) % 7);
   const row = (m: (typeof daily)[number]) => {
     const prog = Math.min(m.goal, st.progress[m.id] ?? 0);
     const claimed = st.claimed.includes(m.id);
     const ready = prog >= m.goal && !claimed;
     return (
       <li key={m.id} className={`mission ${claimed ? 'claimed' : ready ? 'ready' : ''}`}>
-        <span className="m-text">{m.text}</span>
+        <span className="m-text">{m.text}{m.item && <em className="m-item"> + {itemById(m.item)?.name}</em>}</span>
         <span className="m-bar" aria-hidden="true"><i style={{ width: `${(prog / m.goal) * 100}%` }} /></span>
         <span className="m-prog">{prog}/{m.goal}</span>
         {claimed ? <span className="m-done">Claimed</span> : (
           <button className={ready ? 'primary m-claim' : 'ghostbtn m-claim'} disabled={!ready} id={`claim-${m.id}`}
-            onClick={() => { const c = claim(profile.missions, m.id, new Date(), rigs); if (c.cred) { audio.sfx('buff'); save({ ...profile, missions: c.state, cred: profile.cred + c.cred }); } }}>
+            onClick={() => {
+              const c = claim(profile.missions, m.id, new Date(), rigs);
+              if (!c.cred) return;
+              audio.sfx('buff');
+              let p: Profile = { ...profile, missions: c.state, cred: profile.cred + c.cred };
+              if (c.item) p = withWallet(p, shopReduce(walletOf(p), { type: 'grant', id: c.item }).wallet);
+              save(p);
+            }}>
             +{m.reward}
           </button>
         )}
@@ -78,9 +86,14 @@ function Missions({ profile, save }: { profile: Profile; save: (p: Profile) => v
   };
   return (
     <section className="missions">
-      <div className="lib-head"><h3>Missions</h3><span className="dim">Earn Cred. Dailies reset at midnight, weeklies on Monday.</span></div>
+      <div className="lib-head"><h3>Missions</h3><span className="dim">Earn Cred. Dailies reset at midnight; weeklies and events on Monday.</span></div>
       <h4>Daily</h4><ul>{daily.map(row)}</ul>
       <h4>Weekly</h4><ul>{weekly.map(row)}</ul>
+      <div className="event" id="event">
+        <h4>Event · {event.name} <span className="ev-left">{days === 1 ? 'last day' : `${days} days left`}</span></h4>
+        <p className="dim small">{event.blurb} The final reward is event-only.</p>
+        <ul>{event.tiers.map(row)}</ul>
+      </div>
     </section>
   );
 }
@@ -140,7 +153,7 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
     <div className="home">
       <section className={`h-hero ${looks.banner ?? ''}`}>
         <button type="button" className="h-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[profile.botRig]); }}>
-          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={shot} rig={profile.botRig} mood={mood} size={170} action={SIG_ACTION[profile.botRig]} skin={looks.skin} /></span>
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={shot} rig={profile.botRig} mood={mood} size={170} pose="hero" action={SIG_ACTION[profile.botRig]} skin={looks.skin} /></span>
         </button>
         <div className="h-text">
           <span className="dim">Operator</span>

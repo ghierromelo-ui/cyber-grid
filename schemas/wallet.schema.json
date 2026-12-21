@@ -1,21 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "wallet.schema.json",
-  "title": "Player entitlements (Cred, premium balance, owned and equipped items)",
+  "title": "Player entitlements (Cred, owned and equipped items). Free to play: no premium balance.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "cred",
-    "premium",
     "owned",
     "equipped"
   ],
   "properties": {
     "cred": {
-      "type": "integer",
-      "minimum": 0
-    },
-    "premium": {
       "type": "integer",
       "minimum": 0
     },
@@ -31,12 +26,6 @@
       "additionalProperties": {
         "type": "string"
       }
-    },
-    "pending": {
-      "type": [
-        "string",
-        "null"
-      ]
     }
   }
 }

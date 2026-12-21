@@ -1,15 +1,16 @@
-// ─── Shop tab: Cred unlocks + cosmetics. Never stats, never random. ──────────
+// ─── Shop tab: free to play. Cred unlocks + cosmetics, event exclusives. ─────
 import { useEffect, useState } from 'react';
 import { PRESETS, RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
 import { CardFace } from './CardView';
+import { EVENTS } from './missions';
 import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from './profile';
-import { CATALOG, entitlement, shopReduce, webProvider, type ShopCategory, type ShopItem } from './shop';
+import { CATALOG, entitlement, shopReduce, type ShopCategory, type ShopItem } from './shop';
 
-const CATS: { id: ShopCategory | 'all'; label: string }[] = [
+const CATS: { id: ShopCategory | 'all' | 'event'; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grid themes' },
-  { id: 'audio', label: 'Audio & haptics' }, { id: 'profile', label: 'Profile' }, { id: 'convenience', label: 'Convenience' },
+  { id: 'audio', label: 'Audio & haptics' }, { id: 'profile', label: 'Profile' }, { id: 'convenience', label: 'Convenience' }, { id: 'event', label: 'Event rewards' },
 ];
 
 function Preview({ item }: { item: ShopItem }) {
@@ -24,12 +25,13 @@ function Preview({ item }: { item: ShopItem }) {
 }
 
 export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
-  const [cat, setCat] = useState<ShopCategory | 'all'>('all');
+  const [cat, setCat] = useState<ShopCategory | 'all' | 'event'>('all');
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
   const w = walletOf(profile);
   const rigItem = CATALOG.find((i) => i.id === 'rig-chrono')!;
   const rigState = entitlement(w, rigItem);
+  const rigCost = rigItem.price!.cred;
 
   const apply = (p: Profile, item: ShopItem) => {
     // Unlocking a Rig also hands you its starter deck (if you have a free deck slot).
@@ -38,19 +40,9 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     }
     return p;
   };
-  const buy = (item: ShopItem, currency: 'cred' | 'premium') => {
-    const t = shopReduce(w, { type: 'buy', id: item.id, currency });
+  const buy = (item: ShopItem) => {
+    const t = shopReduce(w, { type: 'buy', id: item.id });
     if (!t.ok) { setMsg(t.error ?? 'Could not buy that.'); audio.sfx('blocked'); return; }
-    if (t.startPremium) {
-      // Premium checkout goes through the platform provider. The web build has none, so it settles as unavailable.
-      save(withWallet(profile, t.wallet));
-      void webProvider.purchase(item.id).then((r) => {
-        const done = shopReduce(t.wallet, r === 'paid' ? { type: 'paid', id: item.id } : { type: 'failed', id: item.id });
-        save(withWallet(profile, done.wallet));
-        setMsg(r === 'paid' ? `${item.name} unlocked.` : 'Shards checkout arrives with the App Store build. Everything here can be earned with Cred.');
-      });
-      return;
-    }
     audio.sfx('buff');
     setMsg(item.category === 'rig' ? `${item.name} unlocked! Its starter deck is in Decks.` : `${item.name} is yours.`);
     save(apply(withWallet(profile, t.wallet), item));
@@ -61,20 +53,19 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     if (t.ok) { audio.sfx('tap'); save(withWallet(profile, t.wallet)); }
   };
 
-  const list = CATALOG.filter((i) => i.category !== 'rig' && (cat === 'all' || i.category === cat));
+  const list = CATALOG.filter((i) => i.category !== 'rig' && (cat === 'all' || (cat === 'event' ? i.source === 'event' : i.category === cat)));
   return (
     <div className="shop">
       <div className="lib-head">
         <h2>Shop</h2>
         <div className="wallet">
           <span className="credpill">{profile.cred} Cred</span>
-          <span className="shards" title="Optional premium currency, App Store build only">{profile.premium ?? 0} Shards</span>
         </div>
       </div>
-      <p className="dim small">Cosmetics and convenience only: nothing here changes Power, Bandwidth, cards or rules. Every Rig is free to unlock with Cred, and nothing is random.</p>
+      <p className="dim small">Free to play: everything is earned in matches, missions and events. Items are cosmetic or convenience only, never Power, Bandwidth, cards or rules, and nothing is random.</p>
 
       <section className={`rigoffer ${rigState}`}>
-        <span className="ro-bot"><Bot rig="chrono" mood={rigState === 'available' ? 'idle' : 'happy'} size={120} pose="stand" /></span>
+        <span className="ro-bot"><Bot rig="chrono" mood={rigState === "available" ? "idle" : "happy"} size={120} pose="hero" /></span>
         <div>
           <span className="p-kicker">New Rig · {RIGS.chrono.style}</span>
           <h3>{RIGS.chrono.name}</h3>
@@ -82,10 +73,10 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
           <p className="dim"><b>{RIGS.chrono.passiveName}:</b> {RIGS.chrono.passiveText}</p>
           {rigState === 'available' ? (
             <>
-              <span className="m-bar big" aria-label={`${Math.min(profile.cred, rigItem.price.cred)} of ${rigItem.price.cred} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / rigItem.price.cred) * 100)}%` }} /></span>
+              <span className="m-bar big" aria-label={`${Math.min(profile.cred, rigCost)} of ${rigCost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / rigCost) * 100)}%` }} /></span>
               <div className="row">
-                <button className="primary" id="buy-rig-chrono" disabled={profile.cred < rigItem.price.cred} onClick={() => buy(rigItem, 'cred')}>Unlock · {rigItem.price.cred} Cred</button>
-                <span className="dim">{profile.cred >= rigItem.price.cred ? 'Ready to unlock.' : `${rigItem.price.cred - profile.cred} Cred to go: win matches and clear missions.`}</span>
+                <button className="primary" id="buy-rig-chrono" disabled={profile.cred < rigCost} onClick={() => buy(rigItem)}>Unlock · {rigCost} Cred</button>
+                <span className="dim">{profile.cred >= rigCost ? 'Ready to unlock.' : `${rigCost - profile.cred} Cred to go: win matches and clear missions.`}</span>
               </div>
             </>
           ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Decks.</p>}
@@ -100,7 +91,7 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
           const st = entitlement(w, item);
           const count = w.owned[item.id] ?? 0;
           return (
-            <article key={item.id} className={`sitem ${st}`} id={`item-${item.id}`}>
+            <article key={item.id} className={`sitem ${st} ${item.source === 'event' ? 'ev' : ''}`} id={`item-${item.id}`}>
               <Preview item={item} />
               <div className="si-text">
                 <b>{item.name}</b>
@@ -108,14 +99,11 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
                 <p>{item.desc}</p>
               </div>
               <div className="si-act">
-                {st === 'locked' && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
-                {st === 'available' && (
-                  <>
-                    <button className="primary" disabled={profile.cred < item.price.cred} onClick={() => buy(item, 'cred')}>{item.price.cred} Cred{item.maxOwned && count ? ` (${count}/${item.maxOwned})` : ''}</button>
-                    {item.price.premium != null && <button className="ghostbtn shardbtn" onClick={() => buy(item, 'premium')} title="App Store build only">{item.price.premium} Shards</button>}
-                  </>
+                {st === 'locked' && !item.price && <span className="lockline">Event reward · {EVENTS.find((e) => e.id === item.event)?.name ?? 'weekly event'}</span>}
+                {st === 'locked' && item.price && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
+                {st === 'available' && item.price && (
+                  <button className="primary" disabled={profile.cred < item.price.cred} onClick={() => buy(item)}>{item.price.cred} Cred{item.maxOwned && count ? ` (${count}/${item.maxOwned})` : ''}</button>
                 )}
-                {st === 'pending' && <span className="dim">Checking out…</span>}
                 {(st === 'owned' || st === 'equipped') && item.slot && (
                   <button className={st === 'equipped' ? 'primary' : 'ghostbtn'} aria-pressed={st === 'equipped'} onClick={() => equip(item)}>{st === 'equipped' ? 'Equipped' : 'Equip'}</button>
                 )}

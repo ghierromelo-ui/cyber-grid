@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "shop-item.schema.json",
-  "title": "Shop item (cosmetic or convenience; never stats)",
+  "title": "Shop item (cosmetic or convenience; never stats). Free to play: Cred only, or event-earned.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -34,21 +34,25 @@
       "type": "string"
     },
     "price": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "cred"
-      ],
-      "properties": {
-        "cred": {
-          "type": "integer",
-          "minimum": 1
+      "description": "Cred price, or null for event-only rewards. There is no real-money currency.",
+      "oneOf": [
+        {
+          "type": "null"
         },
-        "premium": {
-          "type": "integer",
-          "minimum": 1
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cred"
+          ],
+          "properties": {
+            "cred": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
-      }
+      ]
     },
     "slot": {
       "enum": [
@@ -86,11 +90,21 @@
     },
     "look": {
       "type": "string"
+    },
+    "source": {
+      "enum": [
+        "shop",
+        "event"
+      ]
+    },
+    "event": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     }
   },
   "allOf": [
     {
-      "description": "Rigs are never sold for premium currency",
+      "description": "Rigs are always unlockable with Cred",
       "if": {
         "properties": {
           "category": {
@@ -104,11 +118,28 @@
         ],
         "properties": {
           "price": {
-            "not": {
-              "required": [
-                "premium"
-              ]
-            }
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "description": "Items without a price must name the event that grants them",
+      "if": {
+        "properties": {
+          "price": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "source",
+          "event"
+        ],
+        "properties": {
+          "source": {
+            "const": "event"
           }
         }
       }

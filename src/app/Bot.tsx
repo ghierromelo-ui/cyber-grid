@@ -9,6 +9,11 @@ import aegisArt from './assets/aegis.webp';
 import aegisStand from './assets/aegis-stand.webp';
 import aegisWin from './assets/aegis-win.webp';
 import aegisLose from './assets/aegis-lose.webp';
+import chronoMain from './assets/chrono-main.webp';
+import chronoStand from './assets/chrono-stand.webp';
+import chronoFight from './assets/chrono-fight.webp';
+import chronoWin from './assets/chrono-win.webp';
+import chronoLose from './assets/chrono-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
@@ -31,7 +36,7 @@ export function botLine(mood: Mood, seed: number) {
 
 
 // ─── Art kit ─────────────────────────────────────────────────────────────────
-// Both rigs use the player's own illustrations. Live SVG layers on top carry
+// Every rig uses the player's own illustrations. Live SVG layers on top carry
 // the bot colour (aura, energy, glow) and the signature-move effects.
 function rgb(hex: string) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 /** Blend a colour toward white (t>0) or black (t<0). */
@@ -122,76 +127,29 @@ function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
 }
 
 
-// ── CHRONO-07: original vector design (time-control tactician) ──
-// A clock-ring halo, hourglass core and clock-hand spear. Placeholder until
-// illustrated art is supplied; poses follow the same battle/stand/win/lose set.
+// ── CHRONO-07: the player's own character art, brought to life ──
+// Faces right as drawn. Five illustrations: main (back view, used for the Home
+// hero and the shop), profile stand, battle stance, victory and defeat.
+// Measured point in the viewBox: the spinning compass in the battle pose (141, 62).
 function Chrono({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
-  const u = k.u;
-  const steel = `url(#${u}cs)`, dark = `url(#${u}cd)`, E = k.E;
-  const ticks = Array.from({ length: 12 }, (_, i) => i * 30);
-  const down = pose === 'lose';
   return (
     <>
-      <defs>
-        <linearGradient id={u + 'cs'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e9ecff" /><stop offset=".45" stopColor="#8d94c9" /><stop offset="1" stopColor="#3a3f73" /></linearGradient>
-        <linearGradient id={u + 'cd'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b2f78" /><stop offset="1" stopColor="#140f33" /></linearGradient>
-        <linearGradient id={u + 'cg'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor={color} /></linearGradient>
-      </defs>
-      <g className={`chrono ${down ? 'c-down' : ''}`} transform={down ? 'translate(0 18) rotate(-6 80 120)' : undefined}>
-        {/* clock-ring halo */}
-        <g className="cring" style={{ transformOrigin: '80px 52px' }} opacity={down ? 0.35 : 1}>
-          <circle cx="80" cy="52" r="46" fill="none" stroke={color} strokeOpacity=".35" strokeWidth="1.5" />
-          <circle cx="80" cy="52" r="40" fill="none" stroke={E} strokeWidth="2.5" strokeDasharray="5 9" filter={k.glow} />
-          {ticks.map((a) => <rect key={a} x="79" y="3" width="2" height={a % 90 ? 5 : 9} fill={E} transform={`rotate(${a} 80 52)`} />)}
-        </g>
-        {/* time-ribbon cape */}
-        <path className="cape" d="M58 64 Q40 110 30 150 L52 140 L58 152 L70 112 Z" fill={dark} stroke="#7d6bd8" strokeWidth="1.2" />
-        <path className="cape c2" d="M102 64 Q120 110 132 150 L110 141 L104 153 L92 112 Z" fill={dark} stroke="#7d6bd8" strokeWidth="1.2" />
-        {/* legs */}
-        <path d="M66 112 L60 150 L70 156 L76 116 Z" fill={steel} stroke="#1b1840" strokeWidth="1.5" />
-        <path d="M94 112 L100 150 L90 156 L84 116 Z" fill={steel} stroke="#1b1840" strokeWidth="1.5" />
-        <path d="M58 150 H74 L72 158 H56 Z M86 150 H102 L104 158 H88 Z" fill={dark} stroke="#1b1840" strokeWidth="1.2" />
-        <path d="M66 130 L73 132 M94 130 L87 132" stroke={E} strokeWidth="2" filter={k.glow} />
-        {/* waist + torso */}
-        <path d="M64 104 H96 L92 118 H68 Z" fill={dark} stroke="#1b1840" strokeWidth="1.5" />
-        <path d="M56 66 Q80 58 104 66 L98 106 H62 Z" fill={steel} stroke="#1b1840" strokeWidth="1.8" />
-        <path d="M62 70 Q80 64 98 70 L95 100 H65 Z" fill={dark} />
-        {/* hourglass core */}
-        <g className="core" filter={k.glow}>
-          <path d="M72 72 H88 L82 85 L88 98 H72 L78 85 Z" fill="none" stroke={E} strokeWidth="2.2" strokeLinejoin="round" />
-          <path className="sand top" d="M74.5 74 H85.5 L80 82 Z" fill={`url(#${u}cg)`} />
-          <path className="sand bot" d="M75 96 H85 L80 90 Z" fill={`url(#${u}cg)`} />
-          <line className="stream" x1="80" y1="82" x2="80" y2="92" stroke="#fff" strokeWidth="1.2" />
-        </g>
-        {/* shoulders with gear notches */}
-        <path d="M44 62 Q48 52 60 54 L64 70 Q54 76 46 72 Z" fill={steel} stroke="#1b1840" strokeWidth="1.6" />
-        <path d="M116 62 Q112 52 100 54 L96 70 Q106 76 114 72 Z" fill={steel} stroke="#1b1840" strokeWidth="1.6" />
-        <path d="M47 60 L52 58 M50 66 L55 64 M113 60 L108 58 M110 66 L105 64" stroke={E} strokeWidth="1.6" filter={k.glow} />
-        {/* off arm */}
-        <path d="M48 72 L42 96 L50 100 L56 76 Z" fill={steel} stroke="#1b1840" strokeWidth="1.4" />
-        <circle cx="45" cy="100" r="4.5" fill={dark} stroke={E} strokeWidth="1.4" />
-        {/* spear arm + clock-hand spear */}
-        <g className={`spear ${pose === 'win' ? 'raised' : ''}`} style={{ transformOrigin: '112px 74px' }}>
-          <path d="M112 72 L120 94 L113 98 L106 76 Z" fill={steel} stroke="#1b1840" strokeWidth="1.4" />
-          <line x1="117" y1="146" x2="125" y2="22" stroke="#c9ccef" strokeWidth="3" strokeLinecap="round" />
-          <path d="M125 8 L131 26 L125 22 L119 26 Z" fill={E} stroke="#fff" strokeWidth="1" filter={k.glow} />
-          <circle cx="124" cy="40" r="5" fill="none" stroke={E} strokeWidth="1.8" />
-          <circle cx="118" cy="97" r="4.5" fill={dark} stroke={E} strokeWidth="1.4" />
-        </g>
-        {/* head: helmet, visor, hourglass horns */}
-        <g className="chead">
-          <path d="M66 36 Q80 26 94 36 L96 52 Q80 62 64 52 Z" fill={steel} stroke="#1b1840" strokeWidth="1.8" />
-          <path d="M66 32 L60 18 L70 28 Z M94 32 L100 18 L90 28 Z" fill={steel} stroke="#1b1840" strokeWidth="1.2" />
-          <path d="M70 44 H90 L87 49 H73 Z" fill="#0b0920" />
-          <path className="visor" d="M71 45.5 H89 L87 47.8 H73 Z" fill={E} filter={k.glow} />
-          <path d="M80 30 V38" stroke={E} strokeWidth="1.8" filter={k.glow} />
-        </g>
+      <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <image className="art defeat" href={chronoLose} x={21.7} y={3.1} width={115.2} height={172.8} />}
+      {pose === 'win' && <image className="art victory" href={chronoWin} x={19.1} y={-9.8} width={115.2} height={172.8} />}
+      {pose === 'stand' && <image className="art stand" href={chronoStand} x={19.1} y={-9.8} width={115.2} height={172.8} />}
+      {pose === 'hero' && <image className="art stand" href={chronoMain} x={22.9} y={-7.2} width={112.8} height={169.2} />}
+      <g className="battlepose">
+        <image className="art" href={chronoFight} x={-39.3} y={17.9} width={220.5} height={147} />
+        <circle className="compassglow" cx={141} cy={62} r={9} fill="none" stroke={k.E} strokeWidth={1.6} filter={k.glow} />
       </g>
-      {/* signature move: time fracture */}
+      {(pose === 'stand' || pose === 'hero') && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Epoch Fracture, a time ring bursting from the compass */}
       <g className="warpfx" aria-hidden="true">
-        <circle className="wring" cx="80" cy="70" r="20" fill="none" stroke={E} strokeWidth="3" filter={k.glow} />
-        <circle className="wring w2" cx="80" cy="70" r="20" fill="none" stroke="#fff" strokeWidth="1.5" />
-        <path className="wcrack" d="M80 70 L96 58 L104 62 L118 48 M80 70 L70 86 L58 88 L48 102 M80 70 L100 84 L112 82" stroke="#fff" strokeWidth="2" fill="none" filter={k.glow} />
+        <circle className="wring" cx={141} cy={62} r={14} fill="none" stroke={k.E} strokeWidth={3} filter={k.glow} />
+        <circle className="wring w2" cx={141} cy={62} r={14} fill="none" stroke="#fff" strokeWidth={1.5} />
+        <path className="wcrack" d="M141 62 L128 48 L120 52 L106 38 M141 62 L126 76 L114 74 L102 88 M141 62 L152 80 L150 94" stroke="#fff" strokeWidth={2} fill="none" filter={k.glow} />
+        <path className="wcrack" d="M141 62 L150 44 L158 40" stroke={tint(color, 0.4)} strokeWidth={2} fill="none" filter={k.glow} />
       </g>
     </>
   );
@@ -199,19 +157,21 @@ function Chrono({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
 
 export type BotAction = 'fire' | 'draw' | 'warp' | null;
 /** 'stand' shows a rig's at-rest art where one exists (AEGIS: blade off); the draw move swaps to battle pose. */
-export type Pose = 'battle' | 'stand' | 'win' | 'lose';
+export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
 export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose; skin?: string }) {
   const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
+  // 'hero' is CHRONO's main illustration; the other rigs show their battle art there.
+  const p: Pose = pose === 'hero' && rig !== 'chrono' ? 'battle' : pose;
   const up = mood === 'win' || mood === 'hype';
   return (
-    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${pose}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} style={skin ? { filter: skin } : undefined}>
+    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p === 'hero' ? 'stand pose-hero' : p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} style={skin ? { filter: skin } : undefined}>
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       <g className="bbody">
-        {rig === 'striker' ? <Striker k={k} color={color} pose={pose} /> : rig === 'aegis' ? <Aegis k={k} color={color} pose={pose} /> : <Chrono k={k} color={color} pose={pose} />}
+        {rig === 'striker' ? <Striker k={k} color={color} pose={p} /> : rig === 'aegis' ? <Aegis k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

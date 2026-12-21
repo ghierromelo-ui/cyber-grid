@@ -32,13 +32,12 @@ export interface Profile {
   /** Shop entitlements. Free Rigs are implicit; everything else is listed here. */
   owned?: Record<string, number>;
   equipped?: Partial<Record<EquipSlot, string>>;
-  premium?: number;
   missions?: MissionState;
   rigStats?: Partial<Record<RigId, RigStat>>;
 }
 
-export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, premium: p.premium ?? 0, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
-export const withWallet = (p: Profile, w: Wallet): Profile => ({ ...p, cred: w.cred, premium: w.premium, owned: w.owned, equipped: w.equipped });
+export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
+export const withWallet = (p: Profile, w: Wallet): Profile => ({ ...p, cred: w.cred, owned: w.owned, equipped: w.equipped });
 export const rigsOf = (p: Profile) => unlockedRigs(walletOf(p));
 export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);
 

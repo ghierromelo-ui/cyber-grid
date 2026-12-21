@@ -741,7 +741,6 @@ h1,h2{margin:0;line-height:1.05}
 .bot.pose-stand.act-fire .stand{animation:pose-out 1.9s linear both}
 .bot.pose-stand.act-fire .battlepose{animation:pose-in 1.9s linear both}
 .bot.pose-stand.act-fire .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
-.bot.pose-stand:not(.act-fire):not(.act-draw) .stand{animation:pose-back .45s ease-out}
 
 /* Victory pose: shown after a won battle in place of the fighting pose */
 .bot.pose-win .battlepose,.bot.pose-lose .battlepose{display:none}
@@ -889,7 +888,6 @@ h1,h2{margin:0;line-height:1.05}
 /* shop */
 .shop{display:flex;flex-direction:column;gap:14px}
 .wallet{display:flex;gap:8px;align-items:center}
-.shards{font-weight:700;font-size:14px;padding:4px 10px;border-radius:12px;background:rgba(195,166,255,.15);color:#d9c9ff}
 .rigoffer{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;padding:16px;border-radius:20px;
   background:radial-gradient(120% 140% at 0% 0%,rgba(195,166,255,.28),transparent 60%),var(--ground);border:2px solid rgba(195,166,255,.5)}
 .rigoffer h3{font-size:28px;margin:2px 0 4px;color:#e6dcff}
@@ -905,7 +903,6 @@ h1,h2{margin:0;line-height:1.05}
 .si-text p{margin:2px 0 0;font-size:14px;color:#c3c8f5}
 .si-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .si-act button{min-height:38px;padding:0 12px;font-size:14px}
-.shardbtn{opacity:.75}
 .sp-bot,.sp-icon,.sp-card,.sp-prof,.sp-board{width:82px;height:82px;display:grid;place-items:center;border-radius:12px;background:var(--deep);overflow:hidden}
 .sp-icon{font-size:30px;color:#c3a6ff;font-weight:800}
 .sp-card .card.mini{width:58px}
@@ -947,26 +944,39 @@ h1,h2{margin:0;line-height:1.05}
 .rewound{color:#c3a6ff;font-weight:700;margin:2px 0}
 
 /* CHRONO-07 */
-.bot .cring{animation:c-spin 14s linear infinite}
-@keyframes c-spin{to{transform:rotate(360deg)}}
-.bot .chrono .sand.top{animation:c-sand 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
-.bot .chrono .sand.bot{animation:c-sand2 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
-@keyframes c-sand{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.45)}}
-@keyframes c-sand2{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
-.bot .chrono .cape{animation:c-cape 3.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
-@keyframes c-cape{to{transform:skewX(-4deg)}}
+.bot .compassglow{transform-box:fill-box;transform-origin:50% 50%;animation:c-compass 2.4s ease-in-out infinite;opacity:.7}
+@keyframes c-compass{0%,100%{transform:scale(.85);opacity:.35}50%{transform:scale(1.15);opacity:.85}}
 .bot .warpfx{opacity:0}
 .bot.act-warp .warpfx{animation:w-show 1.9s linear both}
 .bot.act-warp .wring{transform-box:fill-box;transform-origin:50% 50%;animation:w-ring 1.2s ease-out both}
 .bot.act-warp .wring.w2{animation-delay:.25s}
-.bot.act-warp .wcrack{stroke-dasharray:120;animation:w-crack 1.5s ease-out both}
-.bot.act-warp .cring{animation:c-spin .5s linear 3}
-.bot.act-warp .spear{animation:w-spear 1.9s cubic-bezier(.3,1.3,.5,1) both}
+.bot.act-warp .wcrack{stroke-dasharray:120;animation:w-crack 1.5s ease-out .2s both}
+.bot.act-warp .bbody{animation:w-lunge 1.9s cubic-bezier(.3,1.2,.5,1) both}
+.bot.act-warp .compassglow{animation:w-spin 1.9s ease-out both}
 @keyframes w-show{0%,100%{opacity:0}8%,80%{opacity:1}}
-@keyframes w-ring{from{transform:scale(.2);opacity:1}to{transform:scale(3.2);opacity:0}}
+@keyframes w-ring{from{transform:scale(.2);opacity:1}to{transform:scale(4);opacity:0}}
 @keyframes w-crack{from{stroke-dashoffset:120}55%{stroke-dashoffset:0;opacity:1}to{stroke-dashoffset:0;opacity:0}}
-@keyframes w-spear{0%,100%{transform:rotate(0)}30%,60%{transform:rotate(-24deg)}}
-.bot.pose-win .chrono .spear.raised{transform:rotate(-20deg)}
-.bot.pose-lose .chrono .visor{opacity:.3}
-@media(prefers-reduced-motion:reduce){.bot .cring,.bot .chrono .sand,.bot .chrono .cape{animation:none}}
+@keyframes w-lunge{0%,100%{transform:none}30%,60%{transform:translateX(3px)}}
+@keyframes w-spin{0%{transform:scale(1);opacity:.7}30%{transform:scale(2.2);opacity:1}100%{transform:scale(1);opacity:.7}}
+.bot.pose-stand.act-warp .stand{animation:pose-out 1.9s linear both}
+.bot.pose-stand.act-warp .battlepose{animation:pose-in 1.9s linear both}
+.bot.pose-stand.act-warp .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
+.bot.pose-stand:not(.act-fire):not(.act-draw):not(.act-warp) .stand{animation:pose-back .45s ease-out}
+@media(prefers-reduced-motion:reduce){.bot .compassglow{animation:none}}
 .rigcard.r-chrono.on,.dossier.r-chrono{--rig:#c3a6ff}
+
+/* weekly events (free to play: event-only rewards) */
+.event{margin-top:8px;padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(195,166,255,.18),rgba(61,255,197,.08));border:1.5px solid rgba(195,166,255,.45)}
+.event h4{margin:0;color:#e6dcff;display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.event .ev-left{font-size:12px;color:var(--gold);letter-spacing:.04em}
+.event p{margin:4px 0 8px}
+.m-item{font-style:normal;color:#c3a6ff;font-weight:700}
+.sitem.ev{border-color:rgba(195,166,255,.45)}
+.sitem.ev.locked{opacity:.8}
+.banner-rift{background:radial-gradient(60% 80% at 70% 40%,rgba(195,166,255,.45),transparent 60%),
+  linear-gradient(115deg,transparent 46%,rgba(255,255,255,.55) 49%,rgba(195,166,255,.9) 50%,transparent 53%),var(--ground) !important}
+.board.theme-nebula{background:radial-gradient(circle at 20% 30%,rgba(255,94,168,.28),transparent 40%),radial-gradient(circle at 80% 70%,rgba(127,162,255,.32),transparent 45%),
+  radial-gradient(1px 1px at 30% 60%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 85%,#fff,transparent),#0b0a2e;
+  background-size:100% 100%,100% 100%,60px 60px,80px 80px,70px 70px;animation:nebula 30s linear infinite}
+@keyframes nebula{to{background-position:0 0,0 0,60px 120px,-80px 80px,70px -70px}}
+@media(prefers-reduced-motion:reduce){.board.theme-nebula{animation:none}}

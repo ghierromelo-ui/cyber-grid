@@ -96,7 +96,7 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
       <section>
         <h3>Overclock and Cred</h3>
         <p>Any time before Turn 5 resolves, either player can hit <b>Overclock</b> to double the stakes (1x → 2x → 4x). The other player must accept or <b>Disconnect</b>. Disconnecting loses the match at the old stakes. After someone raises, only the other player can raise next.</p>
-        <p><b>Cred</b> is earned by playing, never bought: +10 for finishing a match, +20 × stakes for a win, a bonus for win streaks, and more from daily and weekly missions. A 1x loss costs nothing; Overclocked losses cost 10 per extra stake level. Spend Cred in the Shop on new Rigs and cosmetics.</p>
+        <p><b>Cred</b> is earned by playing, never bought: +10 for finishing a match, +20 × stakes for a win, a bonus for win streaks, and more from daily and weekly missions and the weekly event. A 1x loss costs nothing; Overclocked losses cost 10 per extra stake level. Spend Cred in the Shop on new Rigs and cosmetics. Cyber-Grid is completely free to play: there is no real-money currency, and each weekly event ends with an exclusive cosmetic you can only earn.</p>
       </section>
 
       <section>
