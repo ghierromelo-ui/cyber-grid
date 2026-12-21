@@ -49,5 +49,5 @@ export function Glyph({ id, size = 28 }: { id: string; size?: number }) {
 
 /** Rig portraits reuse the animated bots in their signature colours. */
 export function RigArt({ rig }: { rig: RigId }) {
-  return <span className="rigart"><Bot rig={rig} color={rig === 'striker' ? '#5ff0ff' : '#ff8a3d'} mood="idle" size={90} /></span>;
+  return <span className="rigart"><Bot rig={rig} mood="idle" size={90} /></span>;
 }

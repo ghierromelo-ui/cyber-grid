@@ -28,12 +28,12 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   useEffect(() => { hot?.snapshot(() => latest.current); }, []);
 
   if (link.status === 'linking') {
-    return <main className="boot"><Bot rig="striker" color="#3dffc5" mood="think" size={120} /><p>Linking your Rig-Link…</p></main>;
+    return <main className="boot"><Bot rig="striker" mood="think" size={120} /><p>Linking your Rig-Link…</p></main>;
   }
   if (link.status === 'error' && !profile) {
     return (
       <main className="boot">
-        <Bot rig="aegis" color="#ff3f86" mood="worried" size={120} />
+        <Bot rig="aegis" mood="worried" size={120} />
         <p>Couldn't reach your cloud save. Nothing was changed.</p>
         <div className="row">
           <button className="primary" onClick={() => location.reload()}>Retry</button>
@@ -59,7 +59,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   if (screen === 'match' && match) {
     return (
       <MatchScreen key={matchId} match={match} setMatch={setMatch} cred={profile.cred} tutorial={tutorial}
-        bot={{ name: profile.botName, color: profile.botColor, rig: profile.botRig }}
+        bot={{ name: profile.botName, rig: profile.botRig, tagline: profile.tagline }}
         onFinish={onFinish} onRematch={startMatch} onExit={() => { setScreen('hub'); setMatch(null); }} />
     );
   }

@@ -11,6 +11,7 @@ import { Backdrop, SoundToggles } from './Fx';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
 import { CRED_PER_STAKE } from './profile';
+import { RIG_INFO, RIVAL_COLOR } from './rigInfo';
 
 const TURN_SECONDS = 30;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,7 +46,7 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
 
 export interface MatchProps {
   match: MatchState; setMatch: (m: MatchState) => void; cred: number;
-  bot: { name: string; color: string; rig: RigId };
+  bot: { name: string; rig: RigId; tagline?: string };
   tutorial: boolean;
   onFinish: (r: MatchResult, fuses: number) => void; onRematch: () => void; onExit: () => void;
 }
@@ -71,6 +72,7 @@ export function MatchScreen(props: MatchProps) {
   const dragRef = useRef<{ uid: string; x0: number; y0: number; active: boolean } | null>(null);
   // ── Presentation state (VFX, intro, banners) ──
   const [intro, setIntro] = useState(true);
+  const [rivalLine] = useState(() => { const l = RIG_INFO[match.players.p2.rig].rivalLines; return l[Math.floor(Math.random() * l.length)]; });
   const [turnFx, setTurnFx] = useState<number | null>(null);
   const [revealFx, setRevealFx] = useState(0);
   const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
@@ -385,7 +387,7 @@ export function MatchScreen(props: MatchProps) {
         <div className="col-a">
           <section className="bar rival" aria-label="Rival">
             <div className="who">
-              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color="#ff3f86" mood={rivalMood} size={46} flip action={rivalAct} label={`Rival bot is ${rivalMood}`} />
+              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={46} flip action={rivalAct} label={`Rival bot is ${rivalMood}`} />
               <span className="tag p2">Rival</span>
               <b>{RIGS[rival.rig].name}</b>
               <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span>
@@ -470,7 +472,7 @@ export function MatchScreen(props: MatchProps) {
       )}
 
           <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} color={props.bot.color} mood={myMood} size={74} action={myAct} label={`${props.bot.name} is ${myMood}`} />
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} mood={myMood} size={74} action={myAct} label={`${props.bot.name} is ${myMood}`} />
             <div className="dock-mid">
               <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span></div>
               <div className="bubble" aria-live="polite">{myLine}</div>
@@ -561,15 +563,17 @@ export function MatchScreen(props: MatchProps) {
         <div className={`ocfx ${ocFx.by}`} aria-hidden="true"><span>Overclock</span><b>{ocFx.stakes}x</b></div>
       )}
       {intro && (
-        <div className="vs" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
+        <div className="vs-intro" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
           <div className="vs-side p1">
-            <Bot rig={props.bot.rig} color={props.bot.color} mood="idle" size={170} action={sigMove(props.bot.rig)} />
+            <Bot rig={props.bot.rig} mood="idle" size={170} action={sigMove(props.bot.rig)} />
             <b>{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
+            {props.bot.tagline && <q className="vs-tag">{props.bot.tagline}</q>}
           </div>
           <div className="vs-mid"><span className="vs-x">VS</span><span className="vs-go">{tutorial ? 'Training' : 'Jack in!'}</span></div>
           <div className="vs-side p2">
-            <Bot rig={rival.rig} color="#ff3f86" mood="idle" size={170} flip action={sigMove(rival.rig)} />
+            <Bot rig={rival.rig} color={RIVAL_COLOR} mood="idle" size={170} flip action={sigMove(rival.rig)} />
             <b>Rival</b><span>{RIGS[rival.rig].name}</span>
+            <q className="vs-tag">{rivalLine}</q>
           </div>
           <button type="button" className="linkbtn" id="intro-skip" onClick={() => setIntro(false)}>Tap to skip</button>
         </div>
@@ -635,7 +639,7 @@ export function MatchScreen(props: MatchProps) {
         <div className={`modal result ${result.winner === 'p1' ? 'w' : result.winner === 'p2' ? 'l' : 'd'}`} role="dialog" aria-modal="true" aria-labelledby="r-title">
           <div className="rays" aria-hidden="true" />
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
-            <div className="r-bot"><Bot rig={props.bot.rig} color={props.bot.color} mood={myMood} size={130} /></div>
+            <div className="r-bot"><Bot rig={props.bot.rig} mood={myMood} size={130} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :

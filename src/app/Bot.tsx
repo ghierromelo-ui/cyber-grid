@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { RigId } from '../engine';
 import strikerArt from './assets/striker.webp';
 import aegisArt from './assets/aegis.webp';
+import { RIG_COLOR } from './rigInfo';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
 
@@ -105,7 +106,8 @@ function Aegis({ k, color }: { k: Kit; color: string }) {
 
 export type BotAction = 'fire' | 'draw' | null;
 
-export function Bot({ rig, color, mood, size = 120, flip = false, label, action = null }: { rig: RigId; color: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction }) {
+export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction }) {
+  const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
   const up = mood === 'win' || mood === 'hype';

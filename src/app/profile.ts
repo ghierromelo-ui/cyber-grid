@@ -13,23 +13,28 @@ export interface HistoryEntry {
 }
 export interface Stats { matches: number; wins: number; losses: number; draws: number; streak: number; bestStreak: number; fuses: number }
 export interface Profile {
-  v: 1; handle: string; botName: string; botColor: string; botRig: RigId; cred: number; stats: Stats;
+  v: 1; handle: string; botName: string; botRig: RigId; cred: number; stats: Stats;
+  /** About me: a short tagline and a longer bio, both optional. */
+  tagline?: string; about?: string;
+  /** Legacy (bots used to be recolourable). Kept so old saves still load. */
+  botColor?: string;
   loadouts: SavedLoadout[]; active: string; history: HistoryEntry[]; tutorialDone: boolean; createdAt: number;
 }
 
-export const BOT_COLORS = ['#3dffc5', '#5ff0ff', '#ff4a3d', '#ffe14d', '#7cc8ff', '#ff8a3d', '#c58bff', '#ff3f86'];
 export const MAX_LOADOUTS = 5;
 export const CRED_PER_STAKE = 10;
+export const TAGLINE_MAX = 60;
+export const ABOUT_MAX = 280;
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-export function newProfile(handle: string, botName: string, botColor: string, rig: RigId): Profile {
+export function newProfile(handle: string, botName: string, rig: RigId, tagline = ''): Profile {
   const a: SavedLoadout = { id: uid(), name: 'Striker starter', rig: 'striker', neutrals: PRESETS.striker };
   const b: SavedLoadout = { id: uid(), name: 'Aegis starter', rig: 'aegis', neutrals: PRESETS.aegis };
   let cred = 100;
   try { const old = localStorage.getItem('cybergrid.cred'); if (old) cred = Number(JSON.parse(old)) || 100; } catch { /* no storage */ }
   return {
-    v: 1, handle, botName, botColor, botRig: rig, cred,
+    v: 1, handle, botName, botRig: rig, tagline, about: '', cred,
     stats: { matches: 0, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0, fuses: 0 },
     loadouts: [a, b], active: rig === 'striker' ? a.id : b.id, history: [], tutorialDone: false, createdAt: Date.now(),
   };

@@ -6,7 +6,9 @@ import { Backdrop, SoundToggles } from './Fx';
 import { Decks, DeckStats } from './Decks';
 import { Guide } from './Guide';
 import { Library } from './Library';
-import { BOT_COLORS, newProfile, type LinkMode, type Profile } from './profile';
+import { CardFace } from './CardView';
+import { ABOUT_MAX, TAGLINE_MAX, newProfile, type LinkMode, type Profile } from './profile';
+import { RIG_INFO, rigFuse } from './rigInfo';
 
 export type Tab = 'home' | 'decks' | 'library' | 'guide' | 'profile';
 
@@ -24,19 +26,18 @@ export function SaveBadge({ mode, saving, status }: { mode: LinkMode; saving: bo
   return <span className={`savebadge ${mode}`}>{mode === 'cloud' ? (saving ? 'Saving…' : 'Cloud save') : 'Guest · this device'}</span>;
 }
 
-function BotPicker({ color, rig, setColor, setRig }: { color: string; rig: RigId; setColor: (c: string) => void; setRig: (r: RigId) => void }) {
+/** Frame picker: two portrait cards with the bot art, name and play style. */
+function RigPicker({ rig, setRig }: { rig: RigId; setRig: (r: RigId) => void }) {
   return (
-    <div className="botpick">
-      <div className="swatches" role="radiogroup" aria-label="Bot color">
-        {BOT_COLORS.map((c) => (
-          <button type="button" key={c} role="radio" aria-checked={c === color} aria-label={`Color ${c}`} className={`sw ${c === color ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} />
-        ))}
-      </div>
-      <div className="row">
-        {(Object.keys(RIGS) as RigId[]).map((r) => (
-          <button type="button" key={r} className={`chip ${rig === r ? 'on' : ''}`} aria-pressed={rig === r} onClick={() => setRig(r)}>{RIGS[r].name} frame</button>
-        ))}
-      </div>
+    <div className="rigpick" role="radiogroup" aria-label="Bot frame">
+      {(Object.keys(RIGS) as RigId[]).map((r) => (
+        <button type="button" key={r} id={`rig-${r}`} role="radio" aria-checked={rig === r} className={`rigcard r-${r} ${rig === r ? 'on' : ''}`} onClick={() => setRig(r)}>
+          <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} /></span>
+          <b>{RIGS[r].name}</b>
+          <span>{RIG_INFO[r].title}</span>
+          <small>{RIGS[r].style}</small>
+        </button>
+      ))}
     </div>
   );
 }
@@ -44,7 +45,7 @@ function BotPicker({ color, rig, setColor, setRig }: { color: string; rig: RigId
 export function Onboard({ mode, onCreate }: { mode: LinkMode; onCreate: (p: Profile) => void }) {
   const [handle, setHandle] = useState('');
   const [bot, setBot] = useState('');
-  const [color, setColor] = useState(BOT_COLORS[0]);
+  const [tagline, setTagline] = useState('');
   const [rig, setRig] = useState<RigId>('striker');
   const ok = handle.trim().length >= 2 && bot.trim().length >= 2;
   // Each new frame pick (and Boot up) replays the rig's signature move.
@@ -56,14 +57,14 @@ export function Onboard({ mode, onCreate }: { mode: LinkMode; onCreate: (p: Prof
     setBooting(true);
     setShot((n) => n + 1);
     audio.sfx('turn'); window.setTimeout(() => audio.sfx(rig === 'striker' ? 'fire' : 'slash'), 450);
-    window.setTimeout(() => onCreate(newProfile(handle.trim(), bot.trim(), color, rig)), 2000);
+    window.setTimeout(() => onCreate(newProfile(handle.trim(), bot.trim(), rig, tagline.trim())), 2000);
   };
   return (
     <main className="onboard">
       <Backdrop />
       <div className="ob-card">
         <button type="button" className="ob-bot" aria-label="Show signature move" onClick={() => { setShot((n) => n + 1); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); }}>
-          <Bot key={`${rig}-${shot}`} rig={rig} color={color} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={150} action={rig === 'striker' ? 'fire' : 'draw'} />
+          <Bot key={`${rig}-${shot}`} rig={rig} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={150} action={rig === 'striker' ? 'fire' : 'draw'} />
           {booting && <span className="boot-msg">{rig === 'striker' ? 'Cannon online!' : 'Blade online!'}</span>}
         </button>
         <form onSubmit={(e) => { e.preventDefault(); boot(); }}>
@@ -73,8 +74,10 @@ export function Onboard({ mode, onCreate }: { mode: LinkMode; onCreate: (p: Prof
           <input id="ob-handle" value={handle} maxLength={16} autoComplete="nickname" placeholder="e.g. NeonFox" onChange={(e) => setHandle(e.target.value)} />
           <label htmlFor="ob-bot">Name your bot</label>
           <input id="ob-bot" value={bot} maxLength={12} placeholder="e.g. Volt" onChange={(e) => setBot(e.target.value)} />
-          <span className="lbl">Bot style</span>
-          <BotPicker color={color} rig={rig} setColor={setColor} setRig={pickRig} />
+          <span className="lbl">Choose your frame</span>
+          <RigPicker rig={rig} setRig={pickRig} />
+          <label htmlFor="ob-tag">Your tagline <span className="dim">(optional)</span></label>
+          <input id="ob-tag" value={tagline} maxLength={TAGLINE_MAX} placeholder="e.g. Fortune favours the overclocked." onChange={(e) => setTagline(e.target.value)} />
           <button className="primary" id="ob-create" disabled={!ok || booting} type="submit">{booting ? 'Booting…' : 'Boot up'}</button>
         </form>
       </div>
@@ -92,11 +95,12 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
     <div className="home">
       <section className="h-hero">
         <button type="button" className="h-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(profile.botRig === 'striker' ? 'fire' : 'slash'); }}>
-          <Bot key={shot} rig={profile.botRig} color={profile.botColor} mood={mood} size={170} action={profile.botRig === 'striker' ? 'fire' : 'draw'} />
+          <Bot key={shot} rig={profile.botRig} mood={mood} size={170} action={profile.botRig === 'striker' ? 'fire' : 'draw'} />
         </button>
         <div className="h-text">
           <span className="dim">Operator</span>
           <h2>{profile.handle}</h2>
+          {profile.tagline && <q className="h-tag">{profile.tagline}</q>}
           <div className="bubble big">{greet}</div>
           <div className="h-cta">
             <button className="primary" id="play" onClick={onPlay}>Jack in</button>
@@ -144,27 +148,113 @@ function History({ list }: { list: Profile['history'] }) {
   );
 }
 
+/** Tiny 3x3 diagram for a rig passive. */
+function MiniGrid({ hi }: { hi: number[] }) {
+  return <span className="minigrid" aria-hidden="true">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((t) => <i key={t} className={hi.includes(t) ? 'on' : ''} />)}</span>;
+}
+
 function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode }) {
   const [handle, setHandle] = useState(profile.handle);
   const [bot, setBot] = useState(profile.botName);
+  const [tagline, setTagline] = useState(profile.tagline ?? '');
+  const [about, setAbout] = useState(profile.about ?? '');
   const [confirm, setConfirm] = useState(false);
+  const [shot, setShot] = useState(0);
+  const rig = profile.botRig;
+  const info = RIG_INFO[rig];
+  const fuse = rigFuse(rig);
   const st = profile.stats;
   const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
+  const mine = profile.history.filter((h) => h.rig === rig);
+  const rw = mine.filter((h) => h.outcome === 'win').length;
+  const aboutDirty = tagline.trim() !== (profile.tagline ?? '') || about.trim() !== (profile.about ?? '');
+  const move = () => { setShot((n) => n + 1); audio.sfx(rig === 'striker' ? 'fire' : 'slash'); };
   return (
     <div className="ptab">
+      <section className={`dossier r-${rig}`}>
+        <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
+          <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
+          <Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} action={shot ? (rig === 'striker' ? 'fire' : 'draw') : null} />
+        </button>
+        <div className="d-id">
+          <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
+          <h2 className="d-name">{profile.botName}</h2>
+          <span className="dim">Operated by <b>{profile.handle}</b> · since {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
+          {profile.tagline && <q className="d-tag">{profile.tagline}</q>}
+          {profile.about && <p className="d-about">{profile.about}</p>}
+          <p className="dim d-bio">{info.bio}</p>
+          <div className="d-quick">
+            <span><b>{st.matches}</b>Matches</span><span><b>{rate}%</b>Win rate</span><span><b>{st.bestStreak}</b>Best streak</span><span><b>{profile.cred}</b>Cred</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="d-panels">
+        <article className="panel">
+          <span className="p-kicker">Passive</span>
+          <h3>{RIGS[rig].passiveName}</h3>
+          <div className="p-row"><MiniGrid hi={info.passiveTiles} /><p>{RIGS[rig].passiveText}</p></div>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Signature move</span>
+          <h3>{info.move}</h3>
+          <p>{info.moveText}</p>
+          <button type="button" className="ghostbtn" id="play-move" onClick={move}>Play move</button>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Frame ratings · {RIGS[rig].style}</span>
+          <div className="ratings">{info.ratings.map(([k, v]) => (
+            <span key={k}><em>{k}</em><i><b style={{ width: `${v * 20}%` }} /></i><small>{v}/5</small></span>
+          ))}</div>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Signature Modules</span>
+          <div className="sigcards">{RIGS[rig].signature.map((id) => <span key={id} className="card mini"><CardFace defId={id} /></span>)}</div>
+          <p className="dim">Chain-Fuse: <b>{fuse.name}</b> ({fuse.power} Power). {fuse.text}</p>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Field notes</span>
+          <ul className="tips">{info.tips.map((t) => <li key={t}>{t}</li>)}</ul>
+        </article>
+        <article className="panel">
+          <span className="p-kicker">Record with {RIGS[rig].name}</span>
+          <div className="d-quick small">
+            <span><b>{mine.length}</b>Recent</span><span><b>{rw}</b>Wins</span>
+            <span><b>{mine.length ? Math.round((rw / mine.length) * 100) : 0}%</b>Win rate</span>
+            <span><b>{mine.reduce((n, h) => n + h.fuses, 0)}</b>Fuses</span>
+          </div>
+          <p className="dim">From your last {profile.history.length} matches.</p>
+        </article>
+      </section>
+
+      <section className="about">
+        <h3>About me</h3>
+        <p className="dim">Your tagline shows on your Home screen and under your bot on the VS screen.</p>
+        <label htmlFor="pf-tag">Tagline</label>
+        <input id="pf-tag" value={tagline} maxLength={TAGLINE_MAX} placeholder="e.g. Fortune favours the overclocked." onChange={(e) => setTagline(e.target.value)} />
+        <span className="count">{tagline.length}/{TAGLINE_MAX}</span>
+        <label htmlFor="pf-about">About me</label>
+        <textarea id="pf-about" value={about} maxLength={ABOUT_MAX} rows={4} placeholder="Favourite combo, play style, rivals, anything." onChange={(e) => setAbout(e.target.value)} />
+        <span className="count">{about.length}/{ABOUT_MAX}</span>
+        <div className="row">
+          <button type="button" className="primary" id="about-save" disabled={!aboutDirty} onClick={() => save({ ...profile, tagline: tagline.trim(), about: about.trim() })}>{aboutDirty ? 'Save' : 'Saved'}</button>
+        </div>
+      </section>
+
       <section className="p-edit">
-        <Bot rig={profile.botRig} color={profile.botColor} mood="happy" size={120} />
+        <h3>Identity</h3>
         <div className="p-fields">
           <label htmlFor="pf-handle">Operator handle</label>
           <input id="pf-handle" value={handle} maxLength={16} onChange={(e) => setHandle(e.target.value)} onBlur={() => handle.trim().length >= 2 && save({ ...profile, handle: handle.trim() })} />
           <label htmlFor="pf-bot">Bot name</label>
           <input id="pf-bot" value={bot} maxLength={12} onChange={(e) => setBot(e.target.value)} onBlur={() => bot.trim().length >= 2 && save({ ...profile, botName: bot.trim() })} />
-          <span className="lbl">Bot style</span>
-          <BotPicker color={profile.botColor} rig={profile.botRig} setColor={(c) => save({ ...profile, botColor: c })} setRig={(r) => save({ ...profile, botRig: r })} />
+          <span className="lbl">Frame</span>
+          <RigPicker rig={rig} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); audio.sfx(r === 'striker' ? 'fire' : 'slash'); }} />
         </div>
       </section>
+
       <section className="statgrid">
-        {[['Matches', st.matches], ['Win rate', `${rate}%`], ['Best streak', st.bestStreak], ['Fuses made', st.fuses], ['Cred', profile.cred], ['Since', new Date(profile.createdAt).toLocaleDateString()]].map(([k, v]) => (
+        {[['Matches', st.matches], ['Wins', st.wins], ['Losses', st.losses], ['Draws', st.draws], ['Fuses made', st.fuses], ['Best streak', st.bestStreak]].map(([k, v]) => (
           <span key={k}><b>{v}</b>{k}</span>
         ))}
       </section>
