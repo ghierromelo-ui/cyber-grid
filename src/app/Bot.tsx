@@ -2,6 +2,7 @@ import { useId } from 'react';
 // ─── Your bot: an animated companion that reacts to the battle ───────────────
 import type { RigId } from '../engine';
 import strikerArt from './assets/striker.webp';
+import strikerStand from './assets/striker-stand.webp';
 import aegisArt from './assets/aegis.webp';
 import aegisStand from './assets/aegis-stand.webp';
 import { RIG_COLOR } from './rigInfo';
@@ -50,25 +51,26 @@ function Defs({ uid, color }: { uid: string; color: string }) {
 }
 
 // ── STRIKER-01: the player's own character art, brought to life ──
-// The illustration is mirrored so STRIKER faces into the fight; live layers on
-// top carry the bot colour (aura, eyes, energy) and the signature cannon shot.
-// Measured points in the mirrored viewBox: drill tip (163, 39), eye (56, 56).
-function Striker({ k, mood, color }: { k: Kit; mood: Mood; color: string }) {
-  const eye = mood === 'lose' ? 0.25 : mood === 'worried' ? 0.55 : 1;
+// Both illustrations are mirrored so STRIKER faces into the fight. Live layers
+// on top carry the bot colour (aura, energy) and the signature cannon shot.
+// Measured point in the mirrored viewBox: drill tip (159.7, 87.3), cannon
+// pointing about 27 degrees below horizontal.
+const MIRROR = 'translate(160 0) scale(-1 1)';
+function Striker({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={84} cy={92} rx={74} ry={62} fill={`url(#${k.u}r)`} />
-      <g transform="translate(160 0) scale(-1 1)">
-        <image className="art" href={strikerArt} x={-6} y={-3} width={172} height={172} />
+      {pose === 'stand' && <g transform={MIRROR}><image className="art stand" href={strikerStand} x={-6} y={-3} width={172} height={172} /></g>}
+      <g className="battlepose">
+        <g transform={MIRROR}><image className="art" href={strikerArt} x={-6} y={-3} width={172} height={172} /></g>
       </g>
-      <g transform="translate(-0.8 -3.1)"><g className={`eyefx e-${mood}`} filter={k.glow} opacity={eye}>
-        <path d="M53.6 58.4 L60.6 57.2 L59.4 60.6 L54.6 60.4 Z" fill={k.E} />
-        <circle cx={57.6} cy={58.8} r={1.1} fill="#fff" />
-      </g></g>
-      <g transform="translate(0 -4.7)">
+      {pose === 'stand' && <ellipse className="swapflash" cx={84} cy={84} rx={86} ry={90} fill={`url(#${k.u}w)`} />}
+      <g transform="translate(-3.3 43.3) rotate(27 163 44)">
+      <g className="battlepose">
       <g className="crackle" fill="none" stroke={tint(color, 0.45)} strokeWidth={1.4} strokeLinejoin="round" filter={k.glow}>
         <path d="M150 36 L155 40 L153 44 L159 47" />
         <path d="M152 52 L157 49 L156 54 L162 53" />
+      </g>
       </g>
       <g className="flash" style={{ transformOrigin: '163px 44px' }}>
         <path d="M163 33 L167 40 L178 38 L170 45 L176 55 L164 49 L153 56 L158 46 L150 40 L160 40 Z" fill="#fff6c4" stroke={k.E} strokeWidth={2} filter={k.glow} />
@@ -125,7 +127,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       <g className="bbody">
-        {rig === 'striker' ? <Striker k={k} mood={mood} color={color} /> : <Aegis k={k} color={color} pose={pose} />}
+        {rig === 'striker' ? <Striker k={k} color={color} pose={pose} /> : <Aegis k={k} color={color} pose={pose} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>
