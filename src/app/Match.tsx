@@ -4,7 +4,7 @@ import {
   disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
-import { Glyph } from './Art';
+import { CardPic, Glyph } from './Art';
 import { Bot, botLine, type BotAction, type Mood } from './Bot';
 import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
@@ -439,7 +439,7 @@ export function MatchScreen(props: MatchProps) {
                     onPointerEnter={(e) => e.pointerType === 'mouse' && u && setInspect({ kind: 'unit', uid: u.uid })}>
                     <span className="tnum">{t}</span>
                     {u && <span className="unit"><UnitFace s={view} u={u} /></span>}
-                    {!u && q && qd && <span className="qcard"><Glyph id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
+                    {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
                     {lit && ev && (
                       <span className={`tfx ${ev.kind} ${ev.owner ?? ''}`} key={`fx${playback?.idx}`} aria-hidden="true">

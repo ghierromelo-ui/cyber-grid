@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FUSES, MODULES, RIGS, deckList, moduleDef, type Loadout } from '../engine';
-import { Glyph } from './Art';
+import { CardPic, Glyph } from './Art';
 import { CardFace } from './CardView';
 import { TIPS } from './tips';
 
@@ -20,7 +20,7 @@ export function CardDetail({ id, active, onClose }: { id: string; active?: Loado
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="cd-title" onClick={onClose}>
       <div className="sheet detail" onClick={(e) => e.stopPropagation()}>
         <div className="detail-top">
-          {m ? <div className="card big"><CardFace defId={m.id} /></div> : <div className="fusebig"><Glyph id={id} size={64} /><b>{fuse!.power}</b></div>}
+          {m ? <div className="card big"><CardFace defId={m.id} /></div> : <div className="fusebig"><CardPic id={id} size={64} /><b>{fuse!.power}</b></div>}
           <div>
             <h2 id="cd-title">{m?.name ?? fuse!.name}</h2>
             <p className="chips">
@@ -70,7 +70,7 @@ export function Library({ active }: { active: Loadout }) {
         <div className="fuse-cards">
           {FUSES.map((fu) => (
             <button key={fu.id} className="fusecard" onClick={() => setOpen(fu.id)}>
-              <Glyph id={fu.id} size={40} />
+              <CardPic id={fu.id} size={40} />
               <span><b>{fu.name}</b> <em>{fu.power} Power</em><br />{fu.pieces.map((p) => moduleDef(p).name).join(' + ')}</span>
             </button>
           ))}

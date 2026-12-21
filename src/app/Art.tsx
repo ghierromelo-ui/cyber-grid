@@ -3,6 +3,12 @@ import type { ReactElement } from 'react';
 import type { RigId } from '../engine';
 import { Bot } from './Bot';
 
+// Illustrated card art supplied by the game's artist. Any Module or fuse
+// without a picture falls back to its line glyph.
+const ART = import.meta.glob('./assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+const CARD_ART: Record<string, string> = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k.replace(/^.*\/|\.webp$/g, ''), v]));
+export const hasCardArt = (id: string) => id in CARD_ART;
+
 const P = (d: string) => <path d={d} />;
 const pulse = (n: number) => (
   <>
@@ -50,4 +56,10 @@ export function Glyph({ id, size = 28 }: { id: string; size?: number }) {
 /** Rig portraits reuse the animated bots in their signature colours. */
 export function RigArt({ rig }: { rig: RigId }) {
   return <span className="rigart"><Bot rig={rig} mood="idle" size={90} /></span>;
+}
+
+/** The card's illustration if it has one, else its glyph. */
+export function CardPic({ id, size = 28 }: { id: string; size?: number }) {
+  const src = CARD_ART[id];
+  return src ? <img className={`cardpic id-${id}`} src={src} alt="" draggable={false} /> : <Glyph id={id} size={size} />;
 }

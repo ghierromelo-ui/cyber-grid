@@ -4,7 +4,7 @@
 // result. Tap any Module to see exactly why it has the Power it has.
 import { useEffect, useMemo, useState } from 'react';
 import { RIGS, TILES, buildReplay, powerBreakdown, scores, unitAt, type ReplayLog, type ReplayStep, type RigId, type TileId } from '../engine';
-import { Glyph } from './Art';
+import { CardPic, Glyph } from './Art';
 import { Bot, type Pose } from './Bot';
 import { UnitFace, describeDef } from './CardView';
 import { RIVAL_COLOR } from './rigInfo';
@@ -103,7 +103,7 @@ export function ReplayViewer({ log, myName, myRig, startAtEnd = false, onClose }
                   aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : locked ? ': frozen' : ': empty'}`}>
                   <span className="tnum">{t}</span>
                   {u && <span className="unit"><UnitFace s={view} u={u} /></span>}
-                  {!u && queued && <span className="qcard"><Glyph id={queued.defId} size={26} /><span>{describeDef(queued.defId).name}</span></span>}
+                  {!u && queued && <span className="qcard"><CardPic id={queued.defId} size={26} /><span>{describeDef(queued.defId).name}</span></span>}
                   {!u && !queued && locked && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
                   {lit && ev && <span className={`tfx ${ev.kind} ${ev.owner ?? ''}`} key={`fx${idx}`} aria-hidden="true"><i className="ring" /><i className="ring r2" /></span>}
                 </button>

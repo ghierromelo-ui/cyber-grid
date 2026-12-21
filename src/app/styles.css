@@ -804,3 +804,21 @@ h1,h2{margin:0;line-height:1.05}
   .replay .board{width:min(86dvh,400px)}
   .rp-text{min-height:0}
 }
+
+/* ── Illustrated card art (full-bleed on cards, thumbnail on the grid) ── */
+.cardpic{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.card:has(.art.pic){background:#10164f;color:#fff;overflow:visible}
+.card .art.pic{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:0}
+.card .art.pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 52%,rgba(6,8,40,.88) 82%)}
+.card:has(.art.pic) .cname{position:relative;z-index:1;margin-top:auto;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}
+.card:has(.art.pic) .cost,.card:has(.art.pic) .pow,.card:has(.art.pic) .chain{z-index:2}
+.card:has(.art.pic) .chain{color:#fff;filter:drop-shadow(0 1px 2px #000)}
+.uglyph.pic{width:44cqmin;height:44cqmin;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 3px 8px rgba(0,0,0,.35);flex:none}
+@container (max-height:118px){.uglyph.pic{display:block;width:36cqmin;height:36cqmin}}
+@container (max-height:80px){.uglyph.pic{display:none}}
+.fusebig:has(.cardpic){padding:6px;justify-content:flex-start;overflow:hidden}
+.fusebig .cardpic{border-radius:10px;height:auto;aspect-ratio:1}
+.fusecard .cardpic{width:64px;height:64px;border-radius:10px;flex:none;box-shadow:0 0 0 2px var(--gold)}
+.qcard .cardpic{width:34px;height:34px;border-radius:6px;opacity:.85}
+.cardpic.id-omni-blade{object-position:74% 42%}
+.card .cardpic.id-omni-blade{object-position:60% 40%}
