@@ -1,16 +1,22 @@
 // ─── JACK-IN Battle Hub: mode picker, ladder card, Breach map, Port lobby ────
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RIGS, type MatchRules, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
 import { kernelLevel } from './kernel';
-import { MAX_RANK, STRENGTHS, TIERS, botFor, daysLeft, klBracket, matchRating, newLadder, rankLabel, rootPosition, seasonAt, tierOf } from './ladder';
+import { MAX_RANK, STRENGTHS, TIERS, botFor, daysLeft, klBracket, matchRating, newLadder, rankLabel, rootPosition, seasonAt, tierOf, type LadderState } from './ladder';
 import { MODES, breachNodes, freshBreach, nodeOpen, parsePort, portCode, type ModeId, type PortSetup } from './modes';
 import type { Profile } from './profile';
 import { RankBadge, ShardBar } from './Rewards';
 import { RIVAL_COLOR } from './rigInfo';
 import type { PlayRequest } from './App';
 
+/** Wide layouts show the mode list inline; phones open it as a sheet. */
+function useWide(q = '(min-width: 900px)') {
+  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q); const f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
+  return wide;
+}
 const rigs = () => Object.keys(RIGS) as RigId[];
 const ICON: Record<ModeId, ReactNode> = {
   ladder: <path d="M6 26 L12 18 L17 22 L26 8 M20 8 H26 V14" />,
@@ -54,95 +60,131 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
     : `Port Direct · ${STRENGTHS[port.strength].label} ${RIGS[port.rival].name}`;
   const breachLocked = mode === 'breach' && !nodeOpen(nodes, breach, nodes.indexOf(pickedNode));
 
-  return (
-    <section className="battlehub" aria-label="Battle Hub">
-      <div className="bh-modes" role="radiogroup" aria-label="Mode">
-        {MODES.map((m) => (
-          <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)}>
-            <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
-            <span><small>{m.kicker}</small><b>{m.name}</b><em>{status[m.id]}</em></span>
-          </button>
-        ))}
-      </div>
-
-      <div className={`bh-panel p-${mode}`} key={mode}>
-        {mode === 'ladder' && (
-          <div className="bh-ladder">
-            <RankBadge l={ladder} size={58} />
-            <div className="bh-l-main">
-              <span className="p-kicker">Season {season.id} · {season.name} · {daysLeft(season, now)} days left</span>
-              <b>{rankLabel(ladder)}</b>
-              <ShardBar l={ladder} />
-              <span className="dim small">{ladder.rank >= MAX_RANK ? `${ladder.root} Root points: projected position #${rootPosition(ladder.root)}` : `${10 - ladder.shards} Clock-Shards to rank ${ladder.rank + 1}`}</span>
-            </div>
-            <button className="linkbtn" id="ladder-info" onClick={() => setLadderInfo(true)}>Tiers &amp; season</button>
-          </div>
-        )}
-        {mode === 'sandbox' && (
-          <div className="bh-sandbox">
-            <p className="dim">Test any deck. Results never touch your rank; you still earn Cred, Sync-Bits and Flux-Dust.</p>
-            <span className="p-kicker">Rival frame</span>
-            <div className="filters scroller" role="radiogroup">
-              {(['any', ...rigs()] as const).map((r) => (
-                <button key={r} id={`sb-${r}`} role="radio" aria-checked={sandRival === r} className={`chip ${sandRival === r ? 'on' : ''}`} onClick={() => setSandRival(r)}>{r === 'any' ? 'Any' : RIGS[r].name}</button>
+  const [sheet, setSheet] = useState(false);
+  const cur = MODES.find((m) => m.id === mode)!;
+  const wide = useWide();
+  const picker = (
+    <>
+            <div className="bh-modes" role="radiogroup" aria-label="Mode">
+              {MODES.map((m) => (
+                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)}>
+                  <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
+                  <span><small>{m.kicker}</small><b>{m.name}</b><em>{status[m.id]}</em></span>
+                </button>
               ))}
             </div>
-          </div>
-        )}
-        {mode === 'breach' && (
-          <div className="bh-breach">
-            <p className="dim">This week's firewall. Clear nodes in order; each pays its bounty once a week. Resets Monday.</p>
-            <ol className="nodes">
-              {nodes.map((n, i) => {
-                const done = breach.cleared.includes(n.id), open = nodeOpen(nodes, breach, i);
-                return (
-                  <li key={n.id}>
-                    <button id={`node-${i + 1}`} className={`node ${done ? 'done' : open ? 'open' : 'locked'} ${pickedNode.id === n.id ? 'on' : ''} ${i === 5 ? 'boss' : ''}`}
-                      disabled={!open} onClick={() => setNode(n.id)} aria-label={`Node ${i + 1}: ${n.name}${done ? ', cleared' : open ? '' : ', locked'}`}>
-                      <span className="n-num">{done ? '✓' : i + 1}</span>
-                      <span className="n-bot"><Bot rig={n.rival} color={RIVAL_COLOR} mood="idle" size={34} pose="stand" flip /></span>
-                      <span className="n-txt"><b>{n.name}</b><small>{n.twist}</small></span>
-                      <span className="n-pay">{done ? 'Cleared' : `${n.bounty.cred} Cred · ${n.bounty.dust} Dust`}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        )}
-        {mode === 'port' && <PortLobby port={port} setPort={setPort} />}
-      </div>
-
-      <div className="playbar">
-        <button className="primary play" id="play" onClick={go} disabled={breachLocked}><span>Jack in</span><small>{playSub}</small></button>
-        {deckChip}
-      </div>
-      {mode !== 'port' && mode !== 'breach' && (
-        <span className="bh-mm dim small">Matchmaking: rating {matchRating(ladder.mmr, kl)} (MMR {ladder.mmr}, Kernel bracket {klBracket(kl)}) · {botFor(matchRating(ladder.mmr, kl)).label} Rivals</span>
-      )}
-
-      {ladderInfo && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="li-title" onClick={() => setLadderInfo(false)}>
-          <div className="sheet wide scrolly" onClick={(e) => e.stopPropagation()}>
-            <div className="gs-head"><h2 id="li-title">Pulse Ladder</h2><button className="iconbtn" aria-label="Close" onClick={() => setLadderInfo(false)}>✕</button></div>
-            <p>Every rank takes 10 Clock-Shards. A match stakes 1 Shard; the final turn doubles it, and each accepted Overclock doubles it again, up to 8. Win to gain the stakes, lose to drop them. <b>Abort</b> retreats at the stakes before the final-turn double, so it always costs less than losing. Cred is never lost.</p>
-            <p>From Packet (rank 10) up, you cannot fall out of a tier once you reach it this season. At rank 100 you reach Root: further Shards become Root points, and a lower position number is better.</p>
-            <p className="dim">Season {season.id} ({season.name}) runs {season.weeks} weeks and ends {season.end.toLocaleDateString()}. At the end you get Cred for the highest tier you reached and start the next season 8 ranks lower.</p>
-            <table className="tiers-t">
-              <thead><tr><th>Tier</th><th>Ranks</th><th>Season Cred</th></tr></thead>
-              <tbody>{TIERS.map((t) => (
-                <tr key={t.id} className={tierOf(ladder.peak).id === t.id ? 'on' : ''}>
-                  <td><i style={{ background: t.color }} />{t.name}</td><td>{t.from === t.to ? `${t.from}+` : `${t.from}–${t.to}`}</td><td>{t.payout}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-            {(ladder.history?.length ?? 0) > 0 && (
-              <><h3>Past seasons</h3><ul className="seasons">{ladder.history!.map((h) => <li key={h.season}>Season {h.season}: {h.tier} (peak rank {h.peak}) · +{h.cred} Cred</li>)}</ul></>
+            <div className={`bh-panel p-${mode}`} key={mode}>
+              {mode === 'ladder' && (
+                <div className="bh-ladder">
+                  <RankBadge l={ladder} size={58} />
+                  <div className="bh-l-main">
+                    <span className="p-kicker">Season {season.id} · {season.name} · {daysLeft(season, now)} days left</span>
+                    <b>{rankLabel(ladder)}</b>
+                    <ShardBar l={ladder} />
+                    <span className="dim small">{ladder.rank >= MAX_RANK ? `${ladder.root} Root points: projected position #${rootPosition(ladder.root)}` : `${10 - ladder.shards} Clock-Shards to rank ${ladder.rank + 1}`}</span>
+                  </div>
+                  <button className="linkbtn" id="ladder-info" onClick={() => setLadderInfo(true)}>Tiers &amp; season</button>
+                </div>
+              )}
+              {mode === 'sandbox' && (
+                <div className="bh-sandbox">
+                  <p className="dim">Test any deck. Results never touch your rank; you still earn Cred, Sync-Bits and Flux-Dust.</p>
+                  <span className="p-kicker">Rival frame</span>
+                  <div className="filters scroller" role="radiogroup">
+                    {(['any', ...rigs()] as const).map((r) => (
+                      <button key={r} id={`sb-${r}`} role="radio" aria-checked={sandRival === r} className={`chip ${sandRival === r ? 'on' : ''}`} onClick={() => setSandRival(r)}>{r === 'any' ? 'Any' : RIGS[r].name}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {mode === 'breach' && (
+                <div className="bh-breach">
+                  <p className="dim">This week's firewall. Clear nodes in order; each pays its bounty once a week. Resets Monday.</p>
+                  <ol className="nodes">
+                    {nodes.map((n, i) => {
+                      const done = breach.cleared.includes(n.id), open = nodeOpen(nodes, breach, i);
+                      return (
+                        <li key={n.id}>
+                          <button id={`node-${i + 1}`} className={`node ${done ? 'done' : open ? 'open' : 'locked'} ${pickedNode.id === n.id ? 'on' : ''} ${i === 5 ? 'boss' : ''}`}
+                            disabled={!open} onClick={() => setNode(n.id)} aria-label={`Node ${i + 1}: ${n.name}${done ? ', cleared' : open ? '' : ', locked'}`}>
+                            <span className="n-num">{done ? '✓' : i + 1}</span>
+                            <span className="n-bot"><Bot rig={n.rival} color={RIVAL_COLOR} mood="idle" size={34} pose="stand" flip /></span>
+                            <span className="n-txt"><b>{n.name}</b><small>{n.twist}</small></span>
+                            <span className="n-pay">{done ? 'Cleared' : `${n.bounty.cred} Cred · ${n.bounty.dust} Dust`}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              )}
+              {mode === 'port' && <PortLobby port={port} setPort={setPort} />}
+            </div>
+            {mode !== 'port' && mode !== 'breach' && (
+              <span className="bh-mm dim small">Matchmaking: rating {matchRating(ladder.mmr, kl)} (MMR {ladder.mmr}, Kernel bracket {klBracket(kl)}) · {botFor(matchRating(ladder.mmr, kl)).label} Rivals</span>
             )}
+    </>
+  );
+  return (
+    <section className="battlehub" aria-label="Battle Hub">
+      {wide && <div className="bh-inline">{picker}</div>}
+      {!wide && <button className={`modebtn m-${mode}`} id="mode-pick" onClick={() => { audio.sfx('tap'); setSheet(true); }} aria-label={`Mode: ${cur.name}. Change mode`}>
+        <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[mode]}</svg>
+        <span><small>{cur.kicker}</small><b>{cur.name}</b></span>
+        <em>{playSub}</em>
+        <i aria-hidden="true">▴</i>
+      </button>}
+      <div className="playbar">
+        {deckChip}
+        <button className="primary play" id="play" onClick={go} disabled={breachLocked}><span>Jack in</span></button>
+      </div>
+
+      {sheet && !wide && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ms-title" onClick={() => setSheet(false)}>
+          <div className="sheet wide modesheet" onClick={(e) => e.stopPropagation()}>
+            <div className="gs-head"><h2 id="ms-title">Choose a mode</h2><button className="iconbtn" id="mode-close" aria-label="Close" onClick={() => setSheet(false)}>✕</button></div>
+            {picker}
+            <div className="row"><button className="primary" id="mode-done" onClick={() => { if (mode === 'port') save({ ...profile, mode, port }); setSheet(false); }}>Done</button></div>
           </div>
         </div>
       )}
+      {ladderInfo && <LadderInfo ladder={ladder} onClose={() => setLadderInfo(false)} />}
     </section>
+  );
+}
+
+/** Pulse Ladder rules, tiers and past seasons. */
+export function LadderInfo({ ladder, onClose }: { ladder: LadderState; onClose: () => void }) {
+  const season = seasonAt(new Date());
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="li-title" onClick={onClose}>
+      <div className="sheet wide scrolly" onClick={(e) => e.stopPropagation()}>
+        <div className="gs-head"><h2 id="li-title">Pulse Ladder</h2><button className="iconbtn" id="li-close" aria-label="Close" onClick={onClose}>✕</button></div>
+        <div className="bh-ladder">
+          <RankBadge l={ladder} size={58} />
+          <div className="bh-l-main">
+            <span className="p-kicker">Season {season.id} · {season.name} · {daysLeft(season, new Date())} days left</span>
+            <b>{rankLabel(ladder)}</b>
+            <ShardBar l={ladder} />
+            <span className="dim small">{ladder.rank >= MAX_RANK ? `${ladder.root} Root points: projected position #${rootPosition(ladder.root)}` : `${10 - ladder.shards} Clock-Shards to rank ${ladder.rank + 1}`}</span>
+          </div>
+        </div>
+        <p>Every rank takes 10 Clock-Shards. A match stakes 1 Shard; the final turn doubles it, and each accepted Overclock doubles it again, up to 8. Win to gain the stakes, lose to drop them. <b>Abort</b> retreats at the stakes before the final-turn double, so it always costs less than losing. Cred is never lost.</p>
+        <p>From Packet (rank 10) up, you cannot fall out of a tier once you reach it this season. At rank 100 you reach Root: further Shards become Root points, and a lower position number is better.</p>
+        <p className="dim">Season {season.id} ({season.name}) runs {season.weeks} weeks and ends {season.end.toLocaleDateString()}. At the end you get Cred for the highest tier you reached and start the next season 8 ranks lower.</p>
+        <table className="tiers-t">
+          <thead><tr><th>Tier</th><th>Ranks</th><th>Season Cred</th></tr></thead>
+          <tbody>{TIERS.map((t) => (
+            <tr key={t.id} className={tierOf(ladder.peak).id === t.id ? 'on' : ''}>
+              <td><i style={{ background: t.color }} />{t.name}</td><td>{t.from === t.to ? `${t.from}+` : `${t.from}–${t.to}`}</td><td>{t.payout}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        {(ladder.history?.length ?? 0) > 0 && (
+          <><h3>Past seasons</h3><ul className="seasons">{ladder.history!.map((h) => <li key={h.season}>Season {h.season}: {h.tier} (peak rank {h.peak}) · +{h.cred} Cred</li>)}</ul></>
+        )}
+      </div>
+    </div>
   );
 }
 
