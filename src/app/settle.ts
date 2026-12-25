@@ -98,9 +98,9 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
   // Kernel: Sync-Bits, Flux-Dust, Mastery
   const klBefore = kernelLevel(p.collection);
   const dust = dustFor(r, 'p1', x.mode) + bountyDust;
-  const k = applyKernelMatch({ dust: p.dust ?? 0, collection: p.collection ?? {} }, playedModules(x.log), won, dust, 1 + bountyBits);
+  const k = applyKernelMatch({ dust: p.fluxDust ?? 0, collection: p.collection ?? {} }, playedModules(x.log), won, dust, 1 + bountyBits);
   if (k.gain.cred) cred.push({ label: 'Mastery rewards', amount: k.gain.cred });
-  p = { ...p, dust: k.purse.dust, collection: k.purse.collection };
+  p = { ...p, fluxDust: k.purse.dust, collection: k.purse.collection };
 
   // Rig Mastery: Telemetry XP and the Live Damage Counter
   let mastery: Report['mastery'];

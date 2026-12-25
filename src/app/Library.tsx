@@ -3,6 +3,8 @@ import { FUSES, MODULES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Load
 import { CardPic, Glyph } from './Art';
 import { audio } from './audio';
 import { TIPS } from './tips';
+import { applyPreset, deletePreset, savePreset } from './presets';
+import { moduleSlotsOf } from './profile';
 import {
   FINISHES, FORK_COST, MASTERY_XP, MAX_TIER, finishClass, fork, forkName, forkPool, masteryLevel, masteryReward, progressOf, reroll, upgrade,
   type ModuleProgress, type Purse,
@@ -157,7 +159,7 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
 function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
   const { profile, save } = kit;
   const pr = progressOf(profile.collection, id);
-  const dust = profile.dust ?? 0, ubits = profile.ubits ?? 0, rerolls = profile.rerolls ?? 0;
+  const dust = profile.fluxDust ?? 0, ubits = profile.syncBitsUniversal ?? 0, rerolls = profile.forkRerollCoins ?? 0;
   const purse: Purse = { dust, ubits, rerolls, collection: profile.collection ?? {} };
   const ctx = { owned: profile.owned, unlocks: profile.unlocks, seed: profile.createdAt };
   const [msg, setMsg] = useState('');
@@ -166,9 +168,11 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
   const mNext = MASTERY_XP[mlv];
   const pool = forkPool(ctx);
   const left = pool.filter((k) => !pr.forks?.includes(k)).length;
+  // A Reroll Coin works on the Fork on display, else the newest one.
+  const target = pr.show && pr.forks?.includes(pr.show) ? pr.show : pr.last && pr.forks?.includes(pr.last) ? pr.last : undefined;
   const commit = (r: { purse: Purse; ok: boolean; error?: string }, ok: string, opts: { cred?: number; surge?: 'upgrade' | 'fork' } = {}) => {
     if (!r.ok) { setMsg(r.error ?? 'Not yet.'); audio.sfx('debuff'); return; }
-    let p: Profile = { ...profile, dust: r.purse.dust, ubits: r.purse.ubits, rerolls: r.purse.rerolls, collection: r.purse.collection, cred: profile.cred + (opts.cred ?? 0) };
+    let p: Profile = { ...profile, fluxDust: r.purse.dust, syncBitsUniversal: r.purse.ubits, forkRerollCoins: r.purse.rerolls, collection: r.purse.collection, cred: profile.cred + (opts.cred ?? 0) };
     let note = ok;
     if (opts.surge) {
       // Collection surge: upgrading a tagged Module from a Rig's deck feeds that Rig's Mastery track.
@@ -205,11 +209,20 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
               const cred = (r.levels ?? []).reduce((a, l) => a + masteryReward(l).cred, 0);
               commit(r, r.key ? `Forked: ${forkName(r.key)}!` : '', { cred, surge: 'fork' });
             }}>Fork · {FORK_COST.bits} Bits · {FORK_COST.dust} Dust</button>
-            {pr.last && <button className="ghostbtn" id="kp-reroll" disabled={!rerolls || !left}
-              onClick={() => { const r = reroll(purse, id, ctx); commit(r, r.key ? `Re-rolled: ${forkName(r.key)}!` : ''); }}>
-              Reroll · {rerolls} coin{rerolls === 1 ? '' : 's'}
-            </button>}
           </div>
+          {target && (
+            <div className="kp-reroll" id="kp-reroll">
+              <span className="dim small">Reroll <b>{forkName(target)}</b> · {rerolls} Reroll Coin{rerolls === 1 ? '' : 's'}</span>
+              <div className="row">
+                {(['finish', 'flare'] as const).map((part) => (
+                  <button key={part} className="ghostbtn" id={`kp-reroll-${part}`} disabled={!rerolls}
+                    onClick={() => { const r = reroll(purse, id, ctx, part, target); commit(r, r.key ? `New ${part}: ${forkName(r.key)}!` : ''); }}>
+                    {part === 'finish' ? 'Reroll finish' : 'Reroll flare'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {(pr.forks?.length ?? 0) > 0 && (
@@ -229,6 +242,44 @@ export function CardDetail({ id, active, onClose }: { id: string; active?: Loado
   return <CardInspect ids={[id]} start={0} active={active} onClose={onClose} />;
 }
 
+/** Module look presets: save the card frame + every Module's finish/flare, swap them in one tap. */
+function LookPresets({ kit }: { kit: Kit }) {
+  const { profile, save } = kit;
+  const list = profile.lookPresets ?? [];
+  const cap = moduleSlotsOf(profile);
+  const [msg, setMsg] = useState('');
+  const forked = Object.values(profile.collection ?? {}).some((m) => m.forks?.length);
+  const doSave = (replaceId?: string) => {
+    const r = savePreset(profile, replaceId ? list.find((x) => x.id === replaceId)!.name : `Look ${list.length + 1}`, replaceId);
+    if (!r.ok) { setMsg(r.error); audio.sfx('debuff'); return; }
+    save(r.profile); setMsg(`Saved “${r.preset.name}”.`); audio.sfx('buff');
+  };
+  const doApply = (id: string) => {
+    const r = applyPreset(profile, id);
+    save(r.profile); audio.sfx('tap');
+    setMsg(r.skipped ? `Applied, skipping ${r.skipped} look${r.skipped === 1 ? '' : 's'} you no longer own.` : 'Applied.');
+  };
+  return (
+    <section className="presets" id="look-presets" aria-label="Module look presets">
+      <div className="pr-head">
+        <span className="p-kicker">Look presets · {list.length}/{cap} slots</span>
+        <button className="ghostbtn" id="preset-save" disabled={!forked && !profile.equipped?.foil} onClick={() => doSave()}>Save current looks</button>
+      </div>
+      <div className="filters scroller">
+        {list.map((p) => (
+          <span key={p.id} className="preset-chip">
+            <button className="chip" id={`preset-${p.id}`} onClick={() => doApply(p.id)} title="Wear this preset">{p.name} <small className="dim">{Object.keys(p.looks).length} looks</small></button>
+            <button className="linkbtn" aria-label={`Overwrite ${p.name}`} title="Overwrite with current looks" onClick={() => doSave(p.id)}>⟳</button>
+            <button className="linkbtn" aria-label={`Delete ${p.name}`} title="Delete" onClick={() => { save(deletePreset(profile, p.id)); setMsg(''); }}>✕</button>
+          </span>
+        ))}
+        {!list.length && <span className="dim small">{forked ? 'Save your Fork looks and card frame here, then swap sets in one tap.' : 'Fork a Prime Module to start a look preset. Rig Mastery adds more slots.'}</span>}
+      </div>
+      {msg && <span className="kp-msg" role="status">{msg}</span>}
+    </section>
+  );
+}
+
 export function Library({ active, kit }: { active: Loadout; kit?: Kit }) {
   const [f, setF] = useState<CardFilter>(NO_FILTER);
   const [open, setOpen] = useState<number | null>(null);
@@ -238,6 +289,7 @@ export function Library({ active, kit }: { active: Loadout; kit?: Kit }) {
   const inDeck = new Set(deckList(active));
   return (
     <div className="library">
+      {kit && <LookPresets kit={kit} />}
       <FilterBar f={f} set={setF} count={`${mods.length} of ${MODULES.length} Modules · tap a card to inspect it`} />
       <div className="lib-grid big">
         {mods.map((m, k) => (

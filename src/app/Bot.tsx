@@ -15,6 +15,8 @@ import chronoFight from './assets/chrono-fight.webp';
 import chronoWin from './assets/chrono-win.webp';
 import chronoLose from './assets/chrono-lose.webp';
 import { RIG_COLOR } from './rigInfo';
+import { useRemapped } from './remap';
+import { SOLAR_PRIME, VISORS } from './cosmetics';
 
 export type Mood = 'idle' | 'think' | 'happy' | 'hype' | 'hurt' | 'worried' | 'win' | 'lose';
 
@@ -101,16 +103,47 @@ function GunnerFrame({ k, color, pose }: { k: Kit; color: string; pose: Pose }) 
 // blade tip (139.1, 102.5). The draw move ignites the blade: a flash at the hilt,
 // an energy surge racing to the tip, a lunge and a slash arc.
 const HILT = 'M71.2 77.5 L139.1 102.5';
-function BladeFrame({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
+/** A visor shader: the pose's art redrawn inside the visor mask with a tint, a glow and a moving flare. */
+function VisorLayer({ k, id, pose, src }: { k: Kit; id: string; pose: string; src: string }) {
+  const v = VISORS[id], ps = v?.def.poses[pose], mask = v?.masks[pose];
+  if (!ps || !mask) return null;
+  const m = `${k.u}vm${pose}`, f = `${k.u}vf`, fl = `${k.u}vl`;
+  const box = { x: ps.x, y: ps.y, width: ps.width, height: ps.height };
+  return (
+    <g className="visor" aria-hidden="true">
+      <defs>
+        <mask id={m} maskUnits="userSpaceOnUse" {...box}><image href={mask} {...box} preserveAspectRatio="none" /></mask>
+        <filter id={f} x="-20%" y="-20%" width="140%" height="140%">
+          <feColorMatrix type="matrix" values={v.def.tint.matrix.join(' ')} />
+          <feGaussianBlur stdDeviation=".6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <linearGradient id={fl} x1="0" y1="0" x2="1" y2="0.3">
+          <stop offset=".35" stopColor={v.def.flare.color} stopOpacity="0" /><stop offset=".5" stopColor={v.def.flare.color} stopOpacity=".95" /><stop offset=".65" stopColor={v.def.flare.color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <ellipse className="visor-glow" cx={ps.center[0]} cy={ps.center[1]} rx={13} ry={7} fill={v.def.glow} />
+      <g mask={`url(#${m})`}>
+        <image href={src} {...box} filter={`url(#${f})`} />
+        <rect className="visor-flare" x={ps.center[0] - 30} y={ps.center[1] - 12} width={30} height={24} fill={`url(#${fl})`}
+          style={{ animationDuration: `${v.def.flare.period}s` }} />
+      </g>
+    </g>
+  );
+}
+
+function BladeFrame({ k, color, pose, palette, visor }: { k: Kit; color: string; pose: Pose; palette?: string; visor?: string }) {
+  const lose = useRemapped(aegisLose, palette), win = useRemapped(aegisWin, palette);
+  const stand = useRemapped(aegisStand, palette), art = useRemapped(aegisArt, palette);
   return (
     <>
       <ellipse className="aura" cx={78} cy={92} rx={66} ry={66} fill={`url(#${k.u}r)`} />
       {/* Standing pose (blade off), aligned to the battle pose: same height, feet and head line. */}
-      {pose === 'lose' && <image className="art defeat" href={aegisLose} x={14.2} y={0.3} width={131.5} height={175.3} />}
-      {pose === 'win' && <image className="art victory" href={aegisWin} x={10} y={-6.5} width={142.4} height={170} />}
-      {pose === 'stand' && <image className="art stand" href={aegisStand} x={12.7} y={-10.9} width={132.2} height={176.3} />}
+      {pose === 'lose' && <g className="art defeat"><image href={lose} x={14.2} y={0.3} width={131.5} height={175.3} />{visor && <VisorLayer k={k} id={visor} pose="lose" src={aegisLose} />}</g>}
+      {pose === 'win' && <g className="art victory"><image href={win} x={10} y={-6.5} width={142.4} height={170} />{visor && <VisorLayer k={k} id={visor} pose="win" src={aegisWin} />}</g>}
+      {pose === 'stand' && <g className="art stand"><image href={stand} x={12.7} y={-10.9} width={132.2} height={176.3} />{visor && <VisorLayer k={k} id={visor} pose="stand" src={aegisStand} />}</g>}
       <g className="battlepose">
-      <image className="art" href={aegisArt} x={13.1} y={-9.7} width={131.5} height={175.3} />
+      <g className="art"><image href={art} x={13.1} y={-9.7} width={131.5} height={175.3} />{visor && <VisorLayer k={k} id={visor} pose="battle" src={aegisArt} />}</g>
       <g className="bladefx" filter={k.glow} fill="none" strokeLinecap="round">
         <path className="edge" d={HILT} stroke={tint(color, 0.35)} strokeWidth={2.2} />
         <path className="surge" d={HILT} stroke="#fff" strokeWidth={4.5} pathLength={100} />
@@ -159,7 +192,8 @@ export type BotAction = 'fire' | 'draw' | 'warp' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
-export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin, aura }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose; skin?: string; aura?: string }) {
+export interface BotLook { skin?: string; palette?: string; visor?: string; aura?: string }
+export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin, palette, visor, aura }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose } & BotLook) {
   const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
@@ -172,7 +206,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>
@@ -183,8 +217,9 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
 }
 
 /** Master Chassis aura: fanned gold-white energy-feather wings and a plasma plume, drawn behind the frame. */
-const FEATHERS = Array.from({ length: 7 }, (_, i) => {
-  const ang = 192 + i * 17, len = 64 - i * 6, rad = (ang * Math.PI) / 180;
+const W = SOLAR_PRIME.wings;
+const FEATHERS = Array.from({ length: W.feathers }, (_, i) => {
+  const ang = W.baseDeg + i * W.spreadDeg, len = W.length - i * 6, rad = (ang * Math.PI) / 180;
   return { ang, len, cx: 76 + Math.cos(rad) * len * 0.52, cy: 64 + Math.sin(rad) * len * 0.52, ry: 5.2 - i * 0.45 };
 });
 function SolarAura({ uid }: { uid: string }) {
@@ -202,10 +237,10 @@ function SolarAura({ uid }: { uid: string }) {
     <g className="aura-solar" aria-hidden="true">
       <defs>
         <radialGradient id={`${uid}wg`} cx=".9" cy=".5" r="1">
-          <stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".45" stopColor="#ffe08a" stopOpacity=".85" /><stop offset="1" stopColor="#ffb347" stopOpacity=".05" />
+          <stop offset="0" stopColor={W.colors[0]} stopOpacity=".95" /><stop offset=".45" stopColor={W.colors[1]} stopOpacity=".85" /><stop offset="1" stopColor={W.colors[2]} stopOpacity=".05" />
         </radialGradient>
         <radialGradient id={`${uid}pl`} cx=".5" cy=".2" r=".8">
-          <stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor="#ffd86b" /><stop offset=".8" stopColor="#ff7a1f" stopOpacity=".4" /><stop offset="1" stopColor="#ff4d00" stopOpacity="0" />
+          <stop offset="0" stopColor={SOLAR_PRIME.plume.colors[0]} /><stop offset=".35" stopColor={SOLAR_PRIME.plume.colors[1]} /><stop offset=".8" stopColor={SOLAR_PRIME.plume.colors[2]} stopOpacity=".4" /><stop offset="1" stopColor="#ff4d00" stopOpacity="0" />
         </radialGradient>
       </defs>
       <g className="aw l">{wing}</g>

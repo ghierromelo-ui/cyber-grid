@@ -1,0 +1,99 @@
+{
+  "id": "ascendant-solar-prime",
+  "name": "Ascendant Solar-Prime",
+  "note": "Gold and white chassis with gold-white energy. Skin and the visor share hues with nothing above, so they keep their colours (the visor has its own shader slot).",
+  "rules": [
+    {
+      "name": "energy \u2192 solar gold-white",
+      "hue": [
+        150,
+        215
+      ],
+      "sat": [
+        0.35,
+        1
+      ],
+      "light": [
+        0.35,
+        1
+      ],
+      "set": {
+        "h": 46,
+        "s": 1
+      },
+      "light_map": [
+        0.35,
+        1,
+        0.55,
+        0.97
+      ]
+    },
+    {
+      "name": "navy armour \u2192 pearl white",
+      "hue": [
+        195,
+        275
+      ],
+      "sat": [
+        0.1,
+        1
+      ],
+      "light": [
+        0,
+        0.75
+      ],
+      "set": {
+        "h": 220,
+        "s": 0.12
+      },
+      "light_map": [
+        0,
+        0.75,
+        0.6,
+        0.97
+      ]
+    },
+    {
+      "name": "white plates \u2192 gold plate",
+      "sat": [
+        0,
+        0.18
+      ],
+      "light": [
+        0.55,
+        1
+      ],
+      "set": {
+        "h": 44,
+        "s": 0.9
+      },
+      "light_map": [
+        0.55,
+        1,
+        0.5,
+        0.8
+      ]
+    },
+    {
+      "name": "gold trim \u2192 white-gold",
+      "hue": [
+        34,
+        62
+      ],
+      "sat": [
+        0.35,
+        1
+      ],
+      "set": {
+        "h": 48,
+        "s": 1
+      },
+      "light_map": [
+        0,
+        1,
+        0.35,
+        0.95
+      ]
+    }
+  ]
+}

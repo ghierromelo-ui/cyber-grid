@@ -1,0 +1,16 @@
+{
+  "pack": 3,
+  "animated": true,
+  "stickers": [
+    {
+      "id": "emote.limit-break-aura",
+      "name": "Limit Break Aura",
+      "sprite": "limit-break-aura.svg"
+    },
+    {
+      "id": "emote.gg-cross-slash",
+      "name": "GG Cross-Slash",
+      "sprite": "gg-cross-slash.svg"
+    }
+  ]
+}

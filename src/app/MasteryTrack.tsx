@@ -2,9 +2,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { RIGS, moduleDef, type RigId } from '../engine';
 import { audio } from './audio';
-import { BADGES, EMOTES, TITLES, TOGGLES, TYPE_ICON, TYPE_LABEL } from './cosmetics';
-import { claim, claimAll, masteryOf, needsChoice, pendingLevels, progress, rewardById, trackFor, type RewardDef } from './mastery';
-import type { Profile } from './profile';
+import { BADGES, CRESTS, EMOTES, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
+import { claim, claimAll, godForkOptions, masteryOf, needsChoice, pendingLevels, progress, rewardById, trackFor, type RewardDef } from './mastery';
+import { moduleSlotsOf, type Profile, type Wear } from './profile';
+
+const CAT_ICON: Record<string, string> = {
+  CURRENCY: '◆', TITLE: '❝', EMOTE: '☺', BADGE: '⬢', CREST: '✸', CUSTOM_SLOT: '+', RIG_VISOR: '◐', RIG_PALETTE: '◑', RIG_MASTER_SKIN: '♛',
+  HIT_VFX: '✶', AUDIO_STINGER: '♫', FORK_FINISH: '⑂', BOARD_TRIM: '▦', GUARANTEED_FORK: '★',
+};
+/** A reward's picture: its SVG asset (or its emote pack's first sticker), else a category glyph. */
+export function RewardIcon({ r }: { r: RewardDef }) {
+  let src = r.assetRef.endsWith('.svg') ? assetUrl(r.assetRef) : undefined;
+  if (!src && r.category === 'EMOTE') {
+    const pk = assetJson<{ stickers: { sprite: string }[] }>(r.assetRef);
+    if (pk) src = assetUrl(`asset:cosmetics/emotes/${pk.stickers[0].sprite}`);
+  }
+  return src ? <img className="r-ico" src={src} alt="" draggable={false} /> : <i className="r-ico g" aria-hidden="true">{CAT_ICON[r.category] ?? '◆'}</i>;
+}
+/** Avatar badge (front) layered over an animated crest (back). */
+export function BadgeStack({ badge, crest, big }: { badge?: string; crest?: string; big?: boolean }) {
+  const b = badge ? BADGES[badge] : undefined, c = crest ? CRESTS[crest] : undefined;
+  if (!b && !c) return null;
+  return (
+    <span className={`bstack ${big ? 'big' : ''}`} title={[c?.name, b?.name].filter(Boolean).join(' + ')} id="badge-stack">
+      {c && <img className={`crest ${c.cls}`} src={c.src} alt="" />}
+      {b && <img className={`badge ${b.cls}`} src={b.src} alt="" />}
+    </span>
+  );
+}
 
 /** Unlock animation: a burst plus the list of what was granted. Tap to dismiss. */
 export function UnlockBurst({ rewards, onDone }: { rewards: RewardDef[]; onDone: () => void }) {
@@ -16,7 +41,7 @@ export function UnlockBurst({ rewards, onDone }: { rewards: RewardDef[]; onDone:
         <span className="ub-kick">Unlocked</span>
         {rewards.slice(0, 6).map((r, i) => (
           <span key={r.id} className="ub-item" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
-            <i aria-hidden="true">{TYPE_ICON[r.type]}</i><b>{r.name}</b>
+            <RewardIcon r={r} /><b>{r.name}</b>
           </span>
         ))}
         {rewards.length > 6 && <span className="dim small">and {rewards.length - 6} more</span>}
@@ -75,7 +100,7 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
     return <section className="panel mtrack none"><span className="p-kicker">Rig Mastery</span><p className="dim">The {RIGS[rig].name} Mastery track is coming soon. STRIKER-01's track is live.</p></section>;
   }
   const pending = pendingLevels(profile, rig);
-  const easy = pending.filter((l) => !needsChoice(rewardById(l.rewardId)));
+  const easy = pending.filter((l) => !needsChoice(rewardById(l.rewardId), profile));
   const doClaim = (level: number, choice?: string) => {
     const r = claim(profile, rig, level, choice);
     if (!r.ok) { setErr(r.error ?? ''); audio.sfx('debuff'); return; }
@@ -89,6 +114,7 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
   const sel = open !== null ? t.levels[open - 1] : null;
   const selR = sel ? rewardById(sel.rewardId) : undefined;
   const godFork = selR?.grants.find((g) => g.kind === 'godFork');
+  const gfCards = godFork ? godForkOptions(profile, selR) : [];
   return (
     <section className="panel mtrack" id="mastery-track">
       <div className="mt-head">
@@ -110,7 +136,7 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
               <button className={`mt-node ${state} t-${l.rewardType.toLowerCase()} ${l.level % 10 === 0 ? 'big' : ''}`} id={`mt-${l.level}`} onClick={() => { setOpen(l.level); setErr(''); }}
                 aria-label={`Level ${l.level}: ${r.name}. ${got ? 'Claimed' : reached ? 'Ready to claim' : 'Locked'}`}>
                 <span className="mn-lv">{l.level}</span>
-                <i aria-hidden="true">{TYPE_ICON[l.rewardType]}</i>
+                <RewardIcon r={r} />
                 <small>{r.name}</small>
                 {state === 'ready' && <em className="mn-dot" aria-hidden="true" />}
                 {got && <span className="mn-check" aria-hidden="true">✓</span>}
@@ -121,19 +147,27 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
       </ol>
       <p className="dim small">Earn Telemetry XP by finishing matches (Pulse Ladder and Firewall Breach count double Sandbox Link), Chain-Fuses, {RIGS[rig].passiveName}, winning Overclocked turns with Blade or Pulse Modules, and upgrading or Forking Blade, Pulse or Overclock Modules in your {RIGS[rig].name} decks. All rewards are cosmetic or upgrade materials.</p>
 
-      <Wardrobe profile={profile} save={save} />
+      <Wardrobe profile={profile} save={save} rig={rig} />
 
       {sel && selR && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mr-title" onClick={() => setOpen(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <span className="p-kicker">Level {sel.level} · {TYPE_LABEL[sel.rewardType]}</span>
-            <h2 id="mr-title"><span aria-hidden="true">{TYPE_ICON[sel.rewardType]}</span> {selR.name}</h2>
+            <h2 id="mr-title"><RewardIcon r={selR} /> {selR.name}</h2>
             <p>{selR.desc}</p>
+            <p className="dim small mr-meta"><span className={`rar ${selR.rarity}`}>{selR.rarity}</span> · {selR.rigRestriction ?? 'Any Rig'}{selR.isAnimated ? ' · Animated' : ''}</p>
             {m.claimed.includes(sel.level) ? <p className="mint">Claimed.</p>
               : pr.level < sel.level ? <p className="dim">Reach level {sel.level}: {(sel.xpRequired - m.xp).toLocaleString()} XP to go.</p>
               : !sel.isClaimable ? <p className="dim">Granted automatically.</p>
               : godFork && godFork.kind === 'godFork' ? (
-                <div className="row">{godFork.cards.map((c) => <button key={c} className="primary" id={`gf-${c}`} onClick={() => doClaim(sel.level, c)}>Fork {moduleDef(c).name}</button>)}</div>
+                gfCards.length ? (
+                  <div className="row">{gfCards.map((c) => <button key={c} className="primary" id={`gf-${c}`} onClick={() => doClaim(sel.level, c)}>Fork {moduleDef(c).name}</button>)}</div>
+                ) : (
+                  <>
+                    <p className="dim">Both Modules already own this look, so the pack pays {godFork.fallback.map((g) => `${g.amount} ${g.currency === 'fluxDust' ? 'Flux-Dust' : g.currency === 'forkRerollCoins' ? 'Reroll Coins' : 'Sync-Bits'}`).join(' + ')} instead.</p>
+                    <div className="row"><button className="primary" id="mr-claim" onClick={() => doClaim(sel.level)}>Claim</button></div>
+                  </>
+                )
               ) : <div className="row"><button className="primary" id="mr-claim" onClick={() => doClaim(sel.level)}>Claim</button></div>}
             {err && <p className="err">{err}</p>}
             <div className="row"><button className="ghostbtn" onClick={() => setOpen(null)}>Close</button></div>
@@ -145,32 +179,50 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
   );
 }
 
-/** Wear your Mastery cosmetics: title, badge and the battle toggles. Paints live in Colours. */
-function Wardrobe({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
+/** Wallet: the currencies Mastery rewards pay into. */
+export function Wallet({ profile }: { profile: Profile }) {
+  const cells: [string, number, string][] = [
+    ['Universal Sync-Bits', profile.syncBitsUniversal ?? 0, 'w-bits'], ['Flux-Dust', profile.fluxDust ?? 0, 'w-dust'],
+    ['Fork Reroll Coins', profile.forkRerollCoins ?? 0, 'w-coins'], ['Look slots', moduleSlotsOf(profile), 'w-slots'],
+  ];
+  return <div className="wallet" id="wallet">{cells.map(([l, v, id]) => <span key={id} className="wcell" id={id}><small>{l}</small><b>{v.toLocaleString()}</b></span>)}</div>;
+}
+
+/** Equip Mastery cosmetics: profile (title, badge, crest), Rig layers (visor, master chassis), battle slots and emotes. Palettes live in Colours. */
+function Wardrobe({ profile, save, rig }: { profile: Profile; save: (p: Profile) => void; rig: RigId }) {
   const u = new Set(profile.unlocks ?? []);
-  const w = profile.wear ?? {};
+  const w: Wear = profile.wear ?? {};
+  const rw = w.rig?.[rig] ?? {};
   const titles = Object.keys(TITLES).filter((k) => u.has(k));
   const badges = Object.keys(BADGES).filter((k) => u.has(k));
+  const crests = Object.keys(CRESTS).filter((k) => u.has(k));
+  const visors = Object.keys(VISORS).filter((k) => u.has(k) && VISORS[k].rig === rig);
+  const masters = Object.keys(MASTERS).filter((k) => u.has(k) && MASTERS[k].rig === rig);
   const toggles = Object.keys(TOGGLES).filter((k) => u.has(k));
   const emotes = EMOTES.filter((e) => u.has(e.id));
-  if (!titles.length && !badges.length && !toggles.length && !emotes.length) return null;
-  const wear = (patch: Partial<NonNullable<Profile['wear']>>) => { audio.sfx('tap'); save({ ...profile, wear: { ...w, ...patch } }); };
+  const wear = (patch: Partial<Wear>) => { audio.sfx('tap'); save({ ...profile, wear: { ...w, ...patch } }); };
+  const wearRig = (patch: { visor?: string; master?: string }) => wear({ rig: { ...(w.rig ?? {}), [rig]: { ...rw, ...patch } } });
+  const chips = (label: string, list: string[], cur: string | undefined, name: (k: string) => string, set: (k?: string) => void, pic?: (k: string) => string) => list.length > 0 && (
+    <>
+      <span className="lbl">{label}</span>
+      <div className="filters scroller">
+        <button className={`chip ${!cur ? 'on' : ''}`} aria-pressed={!cur} onClick={() => set(undefined)}>None</button>
+        {list.map((k) => (
+          <button key={k} id={`wear-${k}`} className={`chip ${cur === k ? 'on' : ''}`} aria-pressed={cur === k} onClick={() => set(k)}>
+            {pic && <img className="chip-ico" src={pic(k)} alt="" />}{name(k)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
   return (
-    <div className="wardrobe">
-      {titles.length > 0 && <>
-        <span className="lbl">Title</span>
-        <div className="filters scroller">
-          <button className={`chip ${!w.title ? 'on' : ''}`} onClick={() => wear({ title: undefined })}>None</button>
-          {titles.map((k) => <button key={k} id={`wear-${k}`} className={`chip ${w.title === k ? 'on' : ''}`} aria-pressed={w.title === k} onClick={() => wear({ title: k })}>{TITLES[k]}</button>)}
-        </div>
-      </>}
-      {badges.length > 0 && <>
-        <span className="lbl">Badge</span>
-        <div className="filters scroller">
-          <button className={`chip ${!w.badge ? 'on' : ''}`} onClick={() => wear({ badge: undefined })}>None</button>
-          {badges.map((k) => <button key={k} className={`chip ${w.badge === k ? 'on' : ''}`} aria-pressed={w.badge === k} onClick={() => wear({ badge: k })}><span className={`mbadge ${BADGES[k].cls}`} aria-hidden="true">{BADGES[k].glyph}</span> {BADGES[k].name}</button>)}
-        </div>
-      </>}
+    <div className="wardrobe" id="wardrobe">
+      <Wallet profile={profile} />
+      {chips('Title', titles, w.title, (k) => TITLES[k], (k) => wear({ title: k }))}
+      {chips('Avatar badge', badges, w.badge, (k) => BADGES[k].name, (k) => wear({ badge: k }), (k) => BADGES[k].src)}
+      {chips('Crest', crests, w.crest, (k) => CRESTS[k].name, (k) => wear({ crest: k }), (k) => CRESTS[k].src)}
+      {chips(`Visor shader · ${RIGS[rig].name}`, visors, rw.visor, (k) => VISORS[k].def.name, (k) => wearRig({ visor: k }))}
+      {chips(`Master chassis · ${RIGS[rig].name}`, masters, rw.master, (k) => MASTERS[k].def.name, (k) => wearRig({ master: k }))}
       {toggles.map((k) => {
         const tg = TOGGLES[k];
         return (
@@ -181,8 +233,8 @@ function Wardrobe({ profile, save }: { profile: Profile; save: (p: Profile) => v
         );
       })}
       {emotes.length > 0 && <>
-        <span className="lbl">Battle emotes · use them from the emote button in a match</span>
-        <div className="emote-list">{emotes.map((e) => <span key={e.id} className={`emote-chip ${e.animated ? 'anim' : ''}`}><i aria-hidden="true">{e.glyph}</i>{e.name}</span>)}</div>
+        <span className="lbl">Grid stickers · in a match, tap the emote button, pick one, then tap a tile to pin it</span>
+        <div className="emote-list">{emotes.map((e) => <span key={e.id} className={`emote-chip ${e.animated ? 'anim' : ''}`}><img src={e.src} alt="" />{e.name}</span>)}</div>
       </>}
     </div>
   );

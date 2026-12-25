@@ -1,0 +1,21 @@
+{
+  "pack": 2,
+  "animated": false,
+  "stickers": [
+    {
+      "id": "emote.chain-fuse-hype",
+      "name": "Chain-Fuse Hype",
+      "sprite": "chain-fuse-hype.svg"
+    },
+    {
+      "id": "emote.calculated",
+      "name": "Calculated",
+      "sprite": "calculated.svg"
+    },
+    {
+      "id": "emote.redline-alarm",
+      "name": "Redline Alarm",
+      "sprite": "redline-alarm.svg"
+    }
+  ]
+}

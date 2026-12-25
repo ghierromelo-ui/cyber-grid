@@ -1,0 +1,21 @@
+{
+  "pack": 1,
+  "animated": false,
+  "stickers": [
+    {
+      "id": "emote.blade-salute",
+      "name": "Blade Salute",
+      "sprite": "blade-salute.svg"
+    },
+    {
+      "id": "emote.overclock-grin",
+      "name": "Overclock Grin",
+      "sprite": "overclock-grin.svg"
+    },
+    {
+      "id": "emote.static-sweat",
+      "name": "Static Sweat",
+      "sprite": "static-sweat.svg"
+    }
+  ]
+}

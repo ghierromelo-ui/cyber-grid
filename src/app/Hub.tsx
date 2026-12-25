@@ -1,6 +1,6 @@
-import { DamageCounter, MasteryTrack } from './MasteryTrack';
+import { BadgeStack, DamageCounter, MasteryTrack } from './MasteryTrack';
 import { hasUnlock, trackFor } from './mastery';
-import { BADGES, TITLES, bootLogId } from './cosmetics';
+import { BOOT_FRAME, TITLES, bootLogId } from './cosmetics';
 import { BattleHub } from './BattleHub';
 import type { PlayRequest } from './App';
 import { kernelLevel } from './kernel';
@@ -270,14 +270,14 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
       <section className={`stagehero r-${rig} ${looks.banner ?? ''}`}>
         <button type="button" className="sh-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
           <span className="st-ring" /><span className="st-floor" />
-          <span className={`portrait ${looks.frame ?? ''} ${bootLog ? 'mframe' : ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood={mood} size={230} pose="hero" action={SIG_ACTION[rig]} skin={looks.skin} aura={looks.aura} /></span>
+          <span className={`portrait ${looks.frame ?? ''} ${bootLog ? 'mframe' : ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood={mood} size={230} pose="hero" action={SIG_ACTION[rig]} skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} />{bootLog && <img className="mframe-svg" src={BOOT_FRAME} alt="" aria-hidden="true" />}</span>
         </button>
         <button type="button" className="iconbtn paintbtn" id="open-paint" aria-label="Paint your bot" title="Paint your bot" onClick={() => setPaint(true)}>
           <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 4 L28 12 L15 25 L7 17 Z" /><path d="M7 17 Q3 21 5 27 Q11 29 15 25" /></svg>
         </button>
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
-          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}{looks.badge && BADGES[looks.badge] && <span className={`mbadge ${BADGES[looks.badge].cls}`} title={BADGES[looks.badge].name}>{BADGES[looks.badge].glyph}</span>}</h2>
+          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
           {looks.title && TITLES[looks.title] && <span className="ptitle" id="home-title">{TITLES[looks.title]}</span>}
           {profile.tagline && <q className="h-tag">{profile.tagline}</q>}
         </div>
@@ -416,7 +416,7 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
       <section className={`dossier r-${rig} ${looks.banner ?? ''}`}>
         <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
           <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
-          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} aura={looks.aura} /></span>
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
@@ -588,7 +588,7 @@ export function Hub(props: {
       <header className="dev-top">
         <span className="brand" aria-label="Cyber-Grid"><i aria-hidden="true" />Cyber<b>Grid</b></span>
         <span className="klpill" id="kl" title="Kernel Level: total cosmetic upgrades across your Modules" aria-label={`Kernel Level ${kernelLevel(profile.collection)}`}><small>KL</small>{kernelLevel(profile.collection)}</span>
-        <span className="credpill dust" id="dust" title="Flux-Dust" aria-label={`${profile.dust ?? 0} Flux-Dust`}><i aria-hidden="true">✦</i>{profile.dust ?? 0}</span>
+        <span className="credpill dust" id="dust" title="Flux-Dust" aria-label={`${profile.fluxDust ?? 0} Flux-Dust`}><i aria-hidden="true">✦</i>{profile.fluxDust ?? 0}</span>
         <span className="credpill" id="cred" title="Cred" aria-label={`${profile.cred} Cred`}><i aria-hidden="true">◆</i>{profile.cred}</span>
         <button type="button" className="iconbtn" id="open-guide" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
         <SoundToggles compact />

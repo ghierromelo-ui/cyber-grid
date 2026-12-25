@@ -1,11 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
   "rewards": [
     {
       "id": "striker.boot-log",
-      "type": "BADGE",
       "name": "Striker Boot-Log",
-      "desc": "Mastery Frame and Live Damage Counter in the JACK-IN lobby.",
+      "category": "BADGE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/frames/boot-log.svg",
+      "isAnimated": true,
+      "rarity": "rare",
+      "equipSlot": "lobbyFrame",
+      "desc": "Mastery Frame and Live Damage Counter on your Rig card in the JACK-IN lobby.",
       "grants": [
         {
           "kind": "unlock",
@@ -15,22 +20,32 @@
     },
     {
       "id": "striker.bits-100",
-      "type": "CURRENCY",
       "name": "100 Sync-Bits",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:syncBitsUniversal",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
       "desc": "Universal Sync-Bits: spend them on any Module's upgrade or Fork.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "syncBits",
+          "currency": "syncBitsUniversal",
           "amount": 100
         }
       ]
     },
     {
       "id": "striker.title-cadet",
-      "type": "TITLE",
       "name": "Title: Overdrive Cadet",
-      "desc": "A title shown under your bot's name.",
+      "category": "TITLE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "css:ptitle-overdrive-cadet",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "title",
+      "desc": "Shown beneath your name in the lobby and on match intros.",
       "grants": [
         {
           "kind": "unlock",
@@ -40,22 +55,32 @@
     },
     {
       "id": "striker.reroll-1a",
-      "type": "CURRENCY",
       "name": "1 Fork Reroll Coin",
-      "desc": "Re-roll the look a Fork gave you.",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:forkRerollCoins",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
+      "desc": "Reroll the finish or the flare of any Forked look.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 1
         }
       ]
     },
     {
       "id": "striker.emotes-1",
-      "type": "EMOTE_PACK",
       "name": "Emote Pack I",
-      "desc": "Blade Salute, Overclock Grin and Static Sweat battle reactions.",
+      "category": "EMOTE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/emotes/pack-1.json",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "emote",
+      "desc": "Blade Salute, Overclock Grin and Static Sweat: stickers you pin on grid tiles.",
       "grants": [
         {
           "kind": "unlock",
@@ -73,9 +98,14 @@
     },
     {
       "id": "striker.slot-1",
-      "type": "CUSTOM_SLOT",
-      "name": "+1 Deck Slot",
-      "desc": "Save one more custom Module loadout.",
+      "name": "+1 Module Look Slot",
+      "category": "CUSTOM_SLOT",
+      "rigRestriction": null,
+      "assetRef": "asset:cosmetics/icons/module-slot.svg",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "moduleSlots",
+      "desc": "Save one more Module look preset (frame + finish + flare).",
       "grants": [
         {
           "kind": "slot",
@@ -85,8 +115,13 @@
     },
     {
       "id": "striker.dust-150",
-      "type": "CURRENCY",
       "name": "150 Flux-Dust",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:fluxDust",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
       "desc": "Upgrade and Fork material.",
       "grants": [
         {
@@ -98,8 +133,13 @@
     },
     {
       "id": "striker.badge-core",
-      "type": "BADGE",
       "name": "Badge: Adrenaline Core",
+      "category": "BADGE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/badges/adrenaline-core.svg",
+      "isAnimated": true,
+      "rarity": "epic",
+      "equipSlot": "badge",
       "desc": "Animated crimson-pulse avatar badge.",
       "grants": [
         {
@@ -110,47 +150,67 @@
     },
     {
       "id": "striker.reroll-1b",
-      "type": "CURRENCY",
       "name": "1 Fork Reroll Coin",
-      "desc": "Re-roll the look a Fork gave you.",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:forkRerollCoins",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
+      "desc": "Reroll the finish or the flare of any Forked look.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 1
         }
       ]
     },
     {
-      "id": "striker.shader-amber",
-      "type": "RIG_SHADER",
+      "id": "striker.visor-amber",
       "name": "Visor Shader: Solar Flare Amber",
-      "desc": "Amber solar-flare tint for STRIKER-01.",
+      "category": "RIG_VISOR",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/visor/solar-flare-amber.json",
+      "isAnimated": true,
+      "rarity": "epic",
+      "equipSlot": "rigVisor",
+      "desc": "An amber solar-flare material on STRIKER-01's visor only.",
       "grants": [
         {
           "kind": "unlock",
-          "id": "paint.solar-flare-amber"
+          "id": "visor.solar-flare-amber"
         }
       ]
     },
     {
       "id": "striker.bits-150",
-      "type": "CURRENCY",
       "name": "150 Sync-Bits",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:syncBitsUniversal",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
       "desc": "Universal Sync-Bits.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "syncBits",
+          "currency": "syncBitsUniversal",
           "amount": 150
         }
       ]
     },
     {
       "id": "striker.hit-crimson",
-      "type": "HIT_VFX",
       "name": "Hit VFX: Crimson Spark Arcs",
-      "desc": "Crimson arcs when your Pulse-1/2/3 or Edge-Blade lands.",
+      "category": "HIT_VFX",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/particles/crimson-spark-arcs.json",
+      "isAnimated": true,
+      "rarity": "epic",
+      "equipSlot": "hitVfx",
+      "desc": "Crimson spark arcs when your Pulse-1/2/3 or Edge-Blade resolves.",
       "grants": [
         {
           "kind": "unlock",
@@ -160,9 +220,14 @@
     },
     {
       "id": "striker.title-first",
-      "type": "TITLE",
       "name": "Title: First-Strike Specialist",
-      "desc": "A title shown under your bot's name.",
+      "category": "TITLE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "css:ptitle-first-strike-specialist",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "title",
+      "desc": "Shown beneath your name in the lobby and on match intros.",
       "grants": [
         {
           "kind": "unlock",
@@ -172,22 +237,32 @@
     },
     {
       "id": "striker.reroll-2a",
-      "type": "CURRENCY",
       "name": "2 Fork Reroll Coins",
-      "desc": "Re-roll the look a Fork gave you.",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:forkRerollCoins",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
+      "desc": "Reroll the finish or the flare of any Forked look.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 2
         }
       ]
     },
     {
       "id": "striker.emotes-2",
-      "type": "EMOTE_PACK",
       "name": "Emote Pack II",
-      "desc": "Chain-Fuse Hype, Calculated and Redline Alarm battle reactions.",
+      "category": "EMOTE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/emotes/pack-2.json",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "emote",
+      "desc": "Chain-Fuse Hype, Calculated and Redline Alarm grid stickers.",
       "grants": [
         {
           "kind": "unlock",
@@ -205,9 +280,14 @@
     },
     {
       "id": "striker.slot-2",
-      "type": "CUSTOM_SLOT",
-      "name": "+1 Deck Slot",
-      "desc": "Save one more custom Module loadout.",
+      "name": "+1 Module Look Slot",
+      "category": "CUSTOM_SLOT",
+      "rigRestriction": null,
+      "assetRef": "asset:cosmetics/icons/module-slot.svg",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "moduleSlots",
+      "desc": "Save one more Module look preset.",
       "grants": [
         {
           "kind": "slot",
@@ -217,8 +297,13 @@
     },
     {
       "id": "striker.dust-250",
-      "type": "CURRENCY",
       "name": "250 Flux-Dust",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:fluxDust",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
       "desc": "Upgrade and Fork material.",
       "grants": [
         {
@@ -230,9 +315,14 @@
     },
     {
       "id": "striker.stinger-turbine",
-      "type": "AUDIO_STINGER",
       "name": "Audio Stinger: Turbine Redline",
-      "desc": "A turbine-redline stinger when you trigger a Chain-Fuse.",
+      "category": "AUDIO_STINGER",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "sfx:turbine",
+      "isAnimated": false,
+      "rarity": "epic",
+      "equipSlot": "chainFuseStinger",
+      "desc": "A turbine-redline stinger when you complete a Chain-Fuse.",
       "grants": [
         {
           "kind": "unlock",
@@ -242,47 +332,67 @@
     },
     {
       "id": "striker.reroll-2b",
-      "type": "CURRENCY",
       "name": "2 Fork Reroll Coins",
-      "desc": "Re-roll the look a Fork gave you.",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:forkRerollCoins",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
+      "desc": "Reroll the finish or the flare of any Forked look.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 2
         }
       ]
     },
     {
-      "id": "striker.skin-valkyrie",
-      "type": "RIG_SKIN",
+      "id": "striker.palette-valkyrie",
       "name": "Chassis Palette: Obsidian Valkyrie",
-      "desc": "Matte black and gold armour with crimson trim.",
+      "category": "RIG_PALETTE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/palettes/obsidian-valkyrie.json",
+      "isAnimated": false,
+      "rarity": "epic",
+      "equipSlot": "rigPalette",
+      "desc": "Palette remap: matte black armour, gold trim, crimson accents.",
       "grants": [
         {
           "kind": "unlock",
-          "id": "paint.obsidian-valkyrie"
+          "id": "palette.obsidian-valkyrie"
         }
       ]
     },
     {
       "id": "striker.bits-200",
-      "type": "CURRENCY",
       "name": "200 Sync-Bits",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:syncBitsUniversal",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
       "desc": "Universal Sync-Bits.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "syncBits",
+          "currency": "syncBitsUniversal",
           "amount": 200
         }
       ]
     },
     {
       "id": "striker.fork-halftone",
-      "type": "FORK_FINISH",
       "name": "Fork Finish: Halftone Crimson",
-      "desc": "Adds Halftone Crimson to your Fork pool.",
+      "category": "FORK_FINISH",
+      "rigRestriction": null,
+      "assetRef": "css:fk-halftone-crimson",
+      "isAnimated": false,
+      "rarity": "epic",
+      "equipSlot": "forkPool",
+      "desc": "Adds the retro comic-dot red/black finish to your Fork pool.",
       "grants": [
         {
           "kind": "unlock",
@@ -292,9 +402,14 @@
     },
     {
       "id": "striker.title-architect",
-      "type": "TITLE",
       "name": "Title: Combo Architect",
-      "desc": "A title shown under your bot's name.",
+      "category": "TITLE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "css:ptitle-combo-architect",
+      "isAnimated": false,
+      "rarity": "rare",
+      "equipSlot": "title",
+      "desc": "Shown beneath your name in the lobby and on match intros.",
       "grants": [
         {
           "kind": "unlock",
@@ -304,22 +419,32 @@
     },
     {
       "id": "striker.reroll-2c",
-      "type": "CURRENCY",
       "name": "2 Fork Reroll Coins",
-      "desc": "Re-roll the look a Fork gave you.",
+      "category": "CURRENCY",
+      "rigRestriction": null,
+      "assetRef": "currency:forkRerollCoins",
+      "isAnimated": false,
+      "rarity": "common",
+      "equipSlot": "wallet",
+      "desc": "Reroll the finish or the flare of any Forked look.",
       "grants": [
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 2
         }
       ]
     },
     {
       "id": "striker.emotes-3",
-      "type": "EMOTE_PACK",
       "name": "Emote Pack III",
-      "desc": "Animated Limit Break Aura and GG Cross-Slash reactions.",
+      "category": "EMOTE",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/emotes/pack-3.json",
+      "isAnimated": true,
+      "rarity": "epic",
+      "equipSlot": "emote",
+      "desc": "Animated Limit Break Aura and GG Cross-Slash grid stickers.",
       "grants": [
         {
           "kind": "unlock",
@@ -333,9 +458,14 @@
     },
     {
       "id": "striker.trim-bus",
-      "type": "BOARD_TRIM",
       "name": "Board Trim: Striker Bus Conduits",
-      "desc": "Glowing bus conduits on the corners of the 3x3 board.",
+      "category": "BOARD_TRIM",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/trims/striker-bus.svg",
+      "isAnimated": true,
+      "rarity": "epic",
+      "equipSlot": "boardTrim",
+      "desc": "Glowing crimson-gold rails around your half of the 3x3 grid.",
       "grants": [
         {
           "kind": "unlock",
@@ -345,9 +475,14 @@
     },
     {
       "id": "striker.god-fork",
-      "type": "GUARANTEED_FORK",
       "name": "Prismatic Overdrive Pack",
-      "desc": "A guaranteed Prism-Foil + Gold Lightning Fork for Edge-Blade or Pulse-3 (you choose).",
+      "category": "GUARANTEED_FORK",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/icons/prismatic-overdrive.svg",
+      "isAnimated": true,
+      "rarity": "legendary",
+      "equipSlot": "moduleLook",
+      "desc": "A guaranteed Prism-Foil + Gold Lightning Fork for Edge-Blade or Pulse-3, whichever doesn't have it yet. If both do: 300 Flux-Dust and 3 Reroll Coins instead.",
       "grants": [
         {
           "kind": "godFork",
@@ -356,15 +491,32 @@
           "cards": [
             "edge-blade",
             "pulse-3"
+          ],
+          "fallback": [
+            {
+              "kind": "currency",
+              "currency": "fluxDust",
+              "amount": 300
+            },
+            {
+              "kind": "currency",
+              "currency": "forkRerollCoins",
+              "amount": 3
+            }
           ]
         }
       ]
     },
     {
       "id": "striker.slot-3",
-      "type": "CUSTOM_SLOT",
-      "name": "+1 Deck Slot + 3 Reroll Coins",
-      "desc": "Save one more loadout, plus 3 Fork Reroll Coins.",
+      "name": "+1 Module Look Slot + 3 Reroll Coins",
+      "category": "CUSTOM_SLOT",
+      "rigRestriction": null,
+      "assetRef": "asset:cosmetics/icons/module-slot.svg",
+      "isAnimated": false,
+      "rarity": "epic",
+      "equipSlot": "moduleSlots",
+      "desc": "One more look preset, plus 3 Fork Reroll Coins.",
       "grants": [
         {
           "kind": "slot",
@@ -372,20 +524,25 @@
         },
         {
           "kind": "currency",
-          "currency": "forkReroll",
+          "currency": "forkRerollCoins",
           "amount": 3
         }
       ]
     },
     {
       "id": "striker.crest-apex",
-      "type": "BADGE",
       "name": "Animated Crest: Apex Striker + Title",
-      "desc": "The Apex Striker crest and the title Unstoppable Bus.",
+      "category": "CREST",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/crests/apex-striker.svg",
+      "isAnimated": true,
+      "rarity": "legendary",
+      "equipSlot": "crest",
+      "desc": "The Apex Striker crest behind your badge, and the title Unstoppable Bus.",
       "grants": [
         {
           "kind": "unlock",
-          "id": "badge.apex-striker"
+          "id": "crest.apex-striker"
         },
         {
           "kind": "unlock",
@@ -395,13 +552,18 @@
     },
     {
       "id": "striker.master-chassis",
-      "type": "MASTER_CHASSIS",
       "name": "Master Chassis: Ascendant Solar-Prime",
+      "category": "RIG_MASTER_SKIN",
+      "rigRestriction": "STRIKER-01",
+      "assetRef": "asset:cosmetics/rigs/ascendant-solar-prime.json",
+      "isAnimated": true,
+      "rarity": "legendary",
+      "equipSlot": "rigMaster",
       "desc": "Gold and white energy wings, an animated plasma plume and a Turn-5 finisher.",
       "grants": [
         {
           "kind": "unlock",
-          "id": "paint.ascendant-solar-prime"
+          "id": "master.ascendant-solar-prime"
         }
       ]
     }

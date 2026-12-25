@@ -139,17 +139,50 @@ export function fork(p: Purse, id: string, c: ForkCtx):
   };
 }
 
-/** Spend a Fork Reroll Coin: swap this Module's newest Fork roll for another unowned look. */
-export function reroll(p: Purse, id: string, c: ForkCtx): { purse: Purse; ok: boolean; error?: KernelError; key?: string } {
+export type ForkPartKind = 'finish' | 'flare';
+/**
+ * Spend a Fork Reroll Coin on one part of a Forked look: re-roll its finish
+ * (the background) or its flare (the particles) and keep the other part.
+ * `key` picks which of the Module's Forks; it defaults to the newest roll.
+ * The new look is never one the Module already owns, and the roll is seeded,
+ * so reloading cannot fish for a better result.
+ */
+export function reroll(p: Purse, id: string, c: ForkCtx, part: ForkPartKind = 'finish', key?: string):
+  { purse: Purse; ok: boolean; error?: KernelError; key?: string } {
   const cur = progressOf(p.collection, id);
-  if (!cur.last || !cur.forks?.includes(cur.last)) return { purse: p, ok: false, error: 'Fork this Module first: a coin re-rolls its newest Fork.' };
+  const target = key ?? cur.last;
+  if (!target || !cur.forks?.includes(target)) return { purse: p, ok: false, error: 'Fork this Module first: a coin re-rolls one of its Forks.' };
   if (!(p.rerolls ?? 0)) return { purse: p, ok: false, error: 'No Fork Reroll Coins. Earn them on a Rig Mastery track.' };
-  const options = forkPool(c).filter((x) => !cur.forks!.includes(x));
-  if (!options.length) return { purse: p, ok: false, error: 'No other look left in your Fork pool.' };
+  const [fin, fl] = target.split(':');
+  const options = forkPool(c).filter((x) => {
+    const [a, b] = x.split(':');
+    return !cur.forks!.includes(x) && (part === 'finish' ? b === fl && a !== fin : a === fin && b !== fl);
+  });
+  if (!options.length) return { purse: p, ok: false, error: `No other ${part} left in your Fork pool for this look.` };
   const rolls = (cur.rolls ?? 0) + 1;
-  const key = options[hash(`${c.seed}:${id}:reroll:${rolls}`) % options.length];
-  const forks = cur.forks.map((x) => (x === cur.last ? key : x));
-  return { purse: { ...p, rerolls: (p.rerolls ?? 1) - 1, collection: { ...p.collection, [id]: { ...cur, forks, show: key, last: key, rolls } } }, ok: true, key };
+  const next = options[hash(`${c.seed}:${id}:reroll:${part}:${rolls}`) % options.length];
+  const forks = cur.forks.map((x) => (x === target ? next : x));
+  const show = cur.show === target || cur.last === target ? next : cur.show;
+  return {
+    purse: { ...p, rerolls: (p.rerolls ?? 1) - 1, collection: { ...p.collection, [id]: { ...cur, forks, show, last: cur.last === target ? next : cur.last, rolls } } },
+    ok: true, key: next,
+  };
+}
+
+/**
+ * Resolve a guaranteed Fork reward (e.g. the Prismatic Overdrive Pack):
+ * the eligible Modules are those in `cards` that don't own `key` yet.
+ * None eligible → pay the fallback. One → it gets the look. Several → the
+ * player picks (`choice`). Pure and deterministic; the reward's claim ledger
+ * makes it one-shot.
+ */
+export type GodForkResult = { kind: 'fork'; card: string } | { kind: 'fallback' } | { kind: 'choose'; cards: string[] };
+export function resolveGodFork(c: Collection | undefined, key: string, cards: string[], choice?: string): GodForkResult {
+  const eligible = cards.filter((id) => !progressOf(c, id).forks?.includes(key));
+  if (!eligible.length) return { kind: 'fallback' };
+  if (eligible.length === 1) return { kind: 'fork', card: eligible[0] };
+  if (choice && eligible.includes(choice)) return { kind: 'fork', card: choice };
+  return { kind: 'choose', cards: eligible };
 }
 
 /** A guaranteed Fork (reward): adds the look directly, any tier, no cost. */

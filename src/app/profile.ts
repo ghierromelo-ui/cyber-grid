@@ -9,10 +9,22 @@ import type { CredLine, MatchSummary } from './economy';
 import { applyMatch, type MissionState } from './missions';
 import { looksOf, unlockedRigs, type EquipSlot, type Looks, type Wallet } from './shop';
 import { paintById } from './paints';
+import { masterSkin, visorFits } from './cosmetics';
 import type { LadderState } from './ladder';
 import type { Collection } from './kernel';
 import type { BreachState, ModeId, PortSetup } from './modes';
 import type { RigMastery } from './mastery';
+
+/** Equip slots for Mastery cosmetics. */
+export interface Wear {
+  title?: string; badge?: string; crest?: string; hitFx?: string; stinger?: string; trim?: string;
+  /** Per-Rig layers: visor shader and master chassis skin (the palette is the Rig's paint). */
+  rig?: Partial<Record<RigId, { visor?: string; master?: string }>>;
+}
+/** A Module look preset: the card frame (foil) and the look each Module shows. */
+export interface LookPreset { id: string; name: string; foil?: string; looks: Record<string, string> }
+export const DEFAULT_MODULE_SLOTS = 1;
+export const moduleSlotsOf = (p: Profile) => p.customModuleSlots ?? DEFAULT_MODULE_SLOTS;
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
@@ -47,8 +59,8 @@ export interface Profile {
   paint?: Partial<Record<RigId, string>>;
   /** Pulse Ladder: rank, Clock-Shards, season and hidden MMR. */
   ladder?: LadderState;
-  /** Flux-Dust: shared cosmetic upgrade material. */
-  dust?: number;
+  /** Flux-Dust: visual refinement currency (with Sync-Bits) that raises Kernel Level. */
+  fluxDust?: number;
   /** Per-Module finish tier, Sync-Bits, Forks and Mastery. */
   collection?: Collection;
   /** This week's Firewall Breach progress. */
@@ -60,12 +72,16 @@ export interface Profile {
   mastery?: Partial<Record<RigId, RigMastery>>;
   /** Cosmetics unlocked on Mastery tracks (titles, emotes, badges, paints, VFX, ...). */
   unlocks?: string[];
-  /** What you show: title, badge, hit VFX, Chain-Fuse stinger, board trim (unlock ids). */
-  wear?: { title?: string; badge?: string; hitFx?: string; stinger?: string; trim?: string };
-  /** Universal Sync-Bits and Fork Reroll Coins. */
-  ubits?: number; rerolls?: number;
-  /** Extra deck slots from Mastery tracks. */
-  slots?: number;
+  /** Equipped cosmetics (unlock ids). Unset slots show nothing. */
+  wear?: Wear;
+  /** Wild Sync-Bits: spendable on any Module's upgrade or Fork. */
+  syncBitsUniversal?: number;
+  /** Reroll the finish or the flare of any Forked look. */
+  forkRerollCoins?: number;
+  /** Capacity for Module look presets (default 1). */
+  customModuleSlots?: number;
+  /** Saved Module look presets: card frame + each Module's finish/flare. */
+  lookPresets?: LookPreset[];
   /** Matches already settled (replay keys), so a reconnect can't pay twice. */
   settled?: string[];
 }
@@ -77,13 +93,22 @@ export const rigsOf = (p: Profile) => unlockedRigs(walletOf(p));
 export function looksFor(p: Profile, rig: RigId): Looks {
   const l = looksOf(walletOf(p), rig);
   const pt = paintById(p.paint?.[rig]);
-  // A Mastery paint only counts while it is unlocked and fits this frame.
-  const paint = pt && (!pt.unlock || (p.unlocks?.includes(pt.unlock) && (!pt.rigs || pt.rigs.includes(rig)))) ? pt : undefined;
+  const has = (id?: string) => !!id && !!p.unlocks?.includes(id);
+  // A Mastery palette only counts while it is unlocked and fits this frame.
+  const paint = pt && (!pt.unlock || (has(pt.unlock) && (!pt.rigs || pt.rigs.includes(rig)))) ? pt : undefined;
   const w = p.wear ?? {};
-  const base = paint ? { ...l, skin: paint.filter || undefined, aura: paint.aura } : l;
-  return { ...base, title: w.title, badge: w.badge, hitFx: w.hitFx, stinger: w.stinger, trim: w.trim };
+  const rw = w.rig?.[rig] ?? {};
+  const master = has(rw.master) ? masterSkin(rw.master!) : undefined;
+  const base = paint ? { ...l, skin: paint.filter || undefined, palette: paint.palette } : l;
+  return {
+    ...base,
+    // The master chassis replaces the palette and adds its aura.
+    ...(master ? { skin: undefined, palette: master.palette, aura: master.aura, finisher: master.finisher } : {}),
+    visor: has(rw.visor) && visorFits(rw.visor!, rig) ? rw.visor : undefined,
+    title: w.title, badge: w.badge, crest: w.crest, hitFx: w.hitFx, stinger: w.stinger, trim: w.trim,
+  };
 }
-export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0) + (p.slots ?? 0);
+export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);
 
 export const MAX_LOADOUTS = 5;
 export const TAGLINE_MAX = 60;
@@ -137,7 +162,35 @@ type User = { id(): Promise<string> };
 type Use = (name: string) => Promise<unknown>;
 
 const LOCAL_KEY = 'cybergrid.profile';
-const readLocal = (): Profile | null => { try { const v = localStorage.getItem(LOCAL_KEY); return v ? JSON.parse(v) : null; } catch { return null; } };
+
+/** Old field and unlock names, from saves made before the Rewards Registry. */
+type Legacy = Profile & { dust?: number; ubits?: number; rerolls?: number; slots?: number };
+const RENAMED_UNLOCKS: Record<string, string> = {
+  'paint.solar-flare-amber': 'visor.solar-flare-amber', 'paint.obsidian-valkyrie': 'palette.obsidian-valkyrie',
+  'paint.ascendant-solar-prime': 'master.ascendant-solar-prime', 'badge.apex-striker': 'crest.apex-striker',
+};
+/** Bring any saved profile up to the current shape. Idempotent. */
+export function migrateProfile(raw: Profile): Profile {
+  const { dust, ubits, rerolls, slots, ...p } = raw as Legacy;
+  const out: Profile = { ...p };
+  if (dust !== undefined && out.fluxDust === undefined) out.fluxDust = dust;
+  if (ubits !== undefined && out.syncBitsUniversal === undefined) out.syncBitsUniversal = ubits;
+  if (rerolls !== undefined && out.forkRerollCoins === undefined) out.forkRerollCoins = rerolls;
+  if (slots !== undefined && out.customModuleSlots === undefined) out.customModuleSlots = DEFAULT_MODULE_SLOTS + slots;
+  if (out.unlocks?.some((u) => RENAMED_UNLOCKS[u])) out.unlocks = out.unlocks.map((u) => RENAMED_UNLOCKS[u] ?? u);
+  if (out.wear?.badge === 'badge.apex-striker') { const { badge: _b, ...w } = out.wear; out.wear = { ...w, crest: 'crest.apex-striker' }; }
+  // Visor and master skin used to be paints; move them to their own slots.
+  for (const [rig, id] of Object.entries(out.paint ?? {}) as [RigId, string][]) {
+    const slot = id === 'solar-flare-amber' ? 'visor' : id === 'ascendant-solar-prime' ? 'master' : null;
+    if (!slot) continue;
+    const paint = { ...out.paint }; delete paint[rig];
+    const unlock = slot === 'visor' ? 'visor.solar-flare-amber' : 'master.ascendant-solar-prime';
+    out.paint = paint;
+    out.wear = { ...(out.wear ?? {}), rig: { ...(out.wear?.rig ?? {}), [rig]: { ...(out.wear?.rig?.[rig] ?? {}), [slot]: unlock } } };
+  }
+  return out;
+}
+const readLocal = (): Profile | null => { try { const v = localStorage.getItem(LOCAL_KEY); return v ? migrateProfile(JSON.parse(v)) : null; } catch { return null; } };
 const writeLocal = (p: Profile | null) => { try { p ? localStorage.setItem(LOCAL_KEY, JSON.stringify(p)) : localStorage.removeItem(LOCAL_KEY); } catch { /* no storage */ } };
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
@@ -181,7 +234,7 @@ export function useProfile() {
       unsub = doc.onSnapshot((snap) => {
         if (ref.current !== doc) return; // switched to guest
         if (writing.current) return; // our own write is in flight; keep local state
-        if (snap.exists) { clearTimeout(timer); setProfile(snap.data() as Profile); setStatus('ready'); }
+        if (snap.exists) { clearTimeout(timer); setProfile(migrateProfile(snap.data() as Profile)); setStatus('ready'); }
         else if (!snap.metadata?.fromCache) { clearTimeout(timer); setProfile(null); setStatus('new'); }
       }, () => { clearTimeout(timer); setStatus('error'); });
     })();

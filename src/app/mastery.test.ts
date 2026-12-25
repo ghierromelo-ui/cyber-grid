@@ -8,7 +8,7 @@ import regSchema from '../../schemas/rewards-registry.schema.json';
 import {
   REWARDS, TRACKS, addXp, claim, claimAll, collectionXp, levelOf, masteryOf, matchXp, overclockTurnWins, pendingLevels, rewardById, trackFor,
 } from './mastery';
-import { maxLoadouts, newProfile } from './profile';
+import { DEFAULT_MODULE_SLOTS, maxLoadouts, moduleSlotsOf, newProfile } from './profile';
 import { settleMatch } from './settle';
 
 const ajv = new Ajv2020({ allErrors: true });
@@ -25,7 +25,12 @@ describe('Rig Mastery config', () => {
     expect(striker.rigId).toBe('STRIKER-01');
     expect(striker.levels.map((l) => l.level)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
     for (let i = 1; i < 30; i++) expect(striker.levels[i].xpRequired).toBeGreaterThan(striker.levels[i - 1].xpRequired);
-    for (const l of striker.levels) expect(rewardById(l.rewardId)?.type).toBe(l.rewardType);
+    const CAT: Record<string, string> = { EMOTE_PACK: 'EMOTE', RIG_SHADER: 'RIG_VISOR', RIG_SKIN: 'RIG_PALETTE', MASTER_CHASSIS: 'RIG_MASTER_SKIN' };
+    for (const l of striker.levels) {
+      const cat = rewardById(l.rewardId)?.category;
+      // Lv29's crest is a BADGE-type level whose reward is the CREST category.
+      expect(cat === (CAT[l.rewardType] ?? l.rewardType) || (l.rewardType === 'BADGE' && cat === 'CREST')).toBe(true);
+    }
     expect(new Set(REWARDS.map((r) => r.id)).size).toBe(REWARDS.length);
     expect(TRACKS.every((t) => t.rig)).toBe(true);
   });
@@ -35,11 +40,11 @@ describe('Rig Mastery config', () => {
     expect(types).toEqual(['BADGE', 'CURRENCY', 'TITLE', 'CURRENCY', 'EMOTE_PACK', 'CUSTOM_SLOT', 'CURRENCY', 'BADGE', 'CURRENCY', 'RIG_SHADER',
       'CURRENCY', 'HIT_VFX', 'TITLE', 'CURRENCY', 'EMOTE_PACK', 'CUSTOM_SLOT', 'CURRENCY', 'AUDIO_STINGER', 'CURRENCY', 'RIG_SKIN',
       'CURRENCY', 'FORK_FINISH', 'TITLE', 'CURRENCY', 'EMOTE_PACK', 'BOARD_TRIM', 'GUARANTEED_FORK', 'CUSTOM_SLOT', 'BADGE', 'MASTER_CHASSIS']);
-    expect(at(2).grants).toEqual([{ kind: 'currency', currency: 'syncBits', amount: 100 }]);
-    expect(at(14).grants).toEqual([{ kind: 'currency', currency: 'forkReroll', amount: 2 }]);
+    expect(at(2).grants).toEqual([{ kind: 'currency', currency: 'syncBitsUniversal', amount: 100 }]);
+    expect(at(14).grants).toEqual([{ kind: 'currency', currency: 'forkRerollCoins', amount: 2 }]);
     expect(at(17).grants).toEqual([{ kind: 'currency', currency: 'fluxDust', amount: 250 }]);
-    expect(at(28).grants).toEqual([{ kind: 'slot', amount: 1 }, { kind: 'currency', currency: 'forkReroll', amount: 3 }]);
-    expect(at(29).grants.map((g) => (g.kind === 'unlock' ? g.id : ''))).toEqual(['badge.apex-striker', 'title.unstoppable-bus']);
+    expect(at(28).grants).toEqual([{ kind: 'slot', amount: 1 }, { kind: 'currency', currency: 'forkRerollCoins', amount: 3 }]);
+    expect(at(29).grants.map((g) => (g.kind === 'unlock' ? g.id : ''))).toEqual(['crest.apex-striker', 'title.unstoppable-bus']);
     expect(at(1).name).toBe('Striker Boot-Log');
     expect(at(30).name).toContain('Ascendant Solar-Prime');
     expect(striker.levels.filter((l) => !l.isClaimable).map((l) => l.level)).toEqual([1]);
@@ -47,7 +52,7 @@ describe('Rig Mastery config', () => {
   it('rewards are cosmetic or upgrade fuel only: no Cred, Power, cards or Rigs', () => {
     for (const r of REWARDS) for (const g of r.grants) {
       expect(['currency', 'unlock', 'slot', 'godFork']).toContain(g.kind);
-      if (g.kind === 'currency') expect(['syncBits', 'fluxDust', 'forkReroll']).toContain(g.currency);
+      if (g.kind === 'currency') expect(['syncBitsUniversal', 'fluxDust', 'forkRerollCoins']).toContain(g.currency);
     }
   });
 });
@@ -66,10 +71,10 @@ describe('XP and claims', () => {
     const a = claim(p, 'striker', 2);
     expect(a.ok).toBe(true);
     p = a.profile;
-    expect(p.ubits).toBe(100);
+    expect(p.syncBitsUniversal).toBe(100);
     const b = claim(p, 'striker', 2);
     expect(b.ok).toBe(false);
-    expect(b.profile.ubits).toBe(100);
+    expect(b.profile.syncBitsUniversal).toBe(100);
     expect(claimAll(p, 'striker').rewards).toEqual([]);
   });
   it('Claim All grants everything reached except the guaranteed Fork, which needs a card choice', () => {
@@ -79,12 +84,14 @@ describe('XP and claims', () => {
     p = all.profile;
     expect(all.rewards).toHaveLength(28);
     expect(pendingLevels(p, 'striker').map((l) => l.level)).toEqual([27]);
-    expect(p.ubits).toBe(100 + 150 + 200);
-    expect(p.dust).toBe(150 + 250);
-    expect(p.rerolls).toBe(1 + 1 + 2 + 2 + 2 + 3);
-    expect(maxLoadouts(p) - maxLoadouts(base)).toBe(3);
-    expect(p.wear?.title).toBe('title.overdrive-cadet');
-    expect(p.unlocks).toEqual(expect.arrayContaining(['paint.ascendant-solar-prime', 'fork.halftone-crimson', 'trim.striker-bus', 'emote.gg-cross-slash']));
+    expect(p.syncBitsUniversal).toBe(100 + 150 + 200);
+    expect(p.fluxDust).toBe(150 + 250);
+    expect(p.forkRerollCoins).toBe(1 + 1 + 2 + 2 + 2 + 3);
+    expect(moduleSlotsOf(p)).toBe(DEFAULT_MODULE_SLOTS + 3);
+    expect(maxLoadouts(p)).toBe(maxLoadouts(base));
+    expect(p.wear).toMatchObject({ title: 'title.overdrive-cadet', badge: 'badge.adrenaline-core', crest: 'crest.apex-striker', trim: 'trim.striker-bus',
+      rig: { striker: { visor: 'visor.solar-flare-amber', master: 'master.ascendant-solar-prime' } } });
+    expect(p.unlocks).toEqual(expect.arrayContaining(['master.ascendant-solar-prime', 'palette.obsidian-valkyrie', 'fork.halftone-crimson', 'trim.striker-bus', 'emote.gg-cross-slash']));
     expect(claim(p, 'striker', 27).ok).toBe(false);
     expect(claim(p, 'striker', 27, 'giga-core').ok).toBe(false);
     const g = claim(p, 'striker', 27, 'pulse-3');

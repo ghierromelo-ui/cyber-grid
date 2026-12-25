@@ -40,7 +40,7 @@ export function PaintPicker({ profile, save, rig, onShop }: { profile: Profile; 
           const have = !!profile.unlocks?.includes(p.unlock!);
           return (
             <button key={p.id} id={`paint-${p.id}`} role="radio" aria-checked={active(p.id)} disabled={!have} className={`sw2 ${active(p.id) ? 'on' : ''} ${have ? '' : 'locked'}`} onClick={() => setPaint(p.id)} title={p.name}>
-              <span className="sw-bot" style={{ filter: p.filter || undefined }}><Bot rig={rig} mood="idle" size={54} pose="stand" aura={p.aura} /></span>
+              <span className="sw-bot" style={{ filter: p.filter || undefined }}><Bot rig={rig} mood="idle" size={54} pose="stand" palette={p.palette} /></span>
               <i style={{ background: p.swatch }} /><small>{p.name}</small>{!have && <em>Mastery Lv {p.level}</em>}
             </button>
           );
@@ -71,7 +71,7 @@ export function PaintSheet({ profile, save, rig, onClose, onShop }: { profile: P
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pt-title" onClick={onClose}>
       <div className="sheet wide paintsheet" onClick={(e) => e.stopPropagation()}>
         <h2 id="pt-title">Paint your bot</h2>
-        <div className="pt-preview"><Bot rig={rig} mood="happy" size={170} pose="stand" skin={looks.skin} aura={looks.aura} /></div>
+        <div className="pt-preview"><Bot rig={rig} mood="happy" size={170} pose="stand" skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></div>
         <PaintPicker profile={profile} save={save} rig={rig} onShop={onShop} />
         <div className="row"><button className="primary" id="paint-done" onClick={onClose}>Done</button></div>
       </div>

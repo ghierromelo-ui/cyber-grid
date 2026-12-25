@@ -1,0 +1,31 @@
+{
+  "id": "ascendant-solar-prime",
+  "name": "Ascendant Solar-Prime",
+  "rig": "STRIKER-01",
+  "palette": "../palettes/ascendant-solar-prime.json",
+  "wings": {
+    "feathers": 7,
+    "spreadDeg": 17,
+    "baseDeg": 192,
+    "length": 64,
+    "colors": [
+      "#ffffff",
+      "#ffe08a",
+      "#ffb347"
+    ]
+  },
+  "plume": {
+    "colors": [
+      "#ffffff",
+      "#ffd86b",
+      "#ff7a1f"
+    ],
+    "periodS": 1.4
+  },
+  "finisher": {
+    "turn": 5,
+    "requires": "lethal win on score",
+    "banner": "SOLAR-PRIME FINISH",
+    "durationMs": 2600
+  }
+}

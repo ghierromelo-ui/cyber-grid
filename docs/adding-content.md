@@ -108,3 +108,47 @@ Tracks are data, not code. To add one:
 `src/app/mastery.test.ts` validates both files against
 `schemas/rig-mastery.schema.json` and `schemas/rewards-registry.schema.json`
 and checks that every `rewardId` exists with a matching type.
+
+
+## Rewards Registry and cosmetic assets
+
+Every Mastery reward lives in `src/app/data/rewards_registry.json` (schema:
+`schemas/rewards-registry.schema.json`). Each entry has `id`, `name`,
+`category`, `rigRestriction` (a Rig name or `null`), `assetRef`, `isAnimated`,
+`rarity`, `equipSlot`, `desc` and `grants`.
+
+`assetRef` says where the reward's look comes from:
+
+| Prefix | Points at |
+|---|---|
+| `asset:cosmetics/<path>` | A file under `src/app/assets/cosmetics/` (SVG, PNG or JSON config) |
+| `css:<class>` | A class in `styles.css` (titles, Fork finishes) |
+| `sfx:<cue>` | An audio cue in `audio.ts` |
+| `currency:<field>` | A wallet field on the profile |
+
+A test fails if any `assetRef` doesn't resolve.
+
+Assets by slot:
+
+- **Emotes:** `emotes/pack-N.json` lists the stickers. Each is an SVG; animated
+  ones carry their own CSS animation inside the SVG.
+- **Badges and crests:** `badges/*.svg` and `crests/*.svg`, registered in
+  `BADGES` / `CRESTS` in `cosmetics.ts`.
+- **Palettes:** `palettes/*.json` hold per-pixel HSL rules that `remap.ts`
+  applies to the Rig art on a canvas. The first matching rule wins. Tune them
+  with real colours from the art; skin and the visor share hues with gold and
+  orange, so keep rules away from those ranges.
+- **Visor shaders:** `visor/<id>.json` plus one alpha mask PNG per pose. A mask
+  is the same size and placement as the pose's art, with only the visor pixels
+  set.
+- **Master chassis:** `rigs/<id>.json` names the palette, wing and plume
+  settings, and the finisher.
+- **Hit VFX:** `particles/<id>.json` gives the cards that trigger it and the
+  emitter (sparks, arcs, life, speed, gravity, colours).
+- **Board trim:** `trims/<id>.svg`, drawn over the board with
+  `preserveAspectRatio="none"`.
+
+Wallet fields on the profile: `syncBitsUniversal`, `fluxDust`,
+`forkRerollCoins`, `customModuleSlots` (look-preset capacity, default 1).
+Equipped items live in `wear` (with per-Rig `wear.rig[rig].visor` / `.master`)
+and look presets in `lookPresets`. `migrateProfile` upgrades older saves.

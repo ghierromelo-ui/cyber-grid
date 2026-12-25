@@ -1,0 +1,93 @@
+{
+  "id": "obsidian-valkyrie",
+  "name": "Obsidian Valkyrie",
+  "note": "Matte black armour, gold trim, crimson accents. Rules run per pixel in HSL; the first match wins; unmatched pixels are kept. Skin and the visor share hues with nothing above, so they keep their colours (the visor has its own shader slot).",
+  "rules": [
+    {
+      "name": "energy \u2192 crimson",
+      "hue": [
+        150,
+        215
+      ],
+      "sat": [
+        0.35,
+        1
+      ],
+      "light": [
+        0.35,
+        1
+      ],
+      "set": {
+        "h": 352,
+        "s": 0.92
+      },
+      "light_map": [
+        0.35,
+        1,
+        0.38,
+        0.9
+      ]
+    },
+    {
+      "name": "navy armour \u2192 matte black",
+      "hue": [
+        195,
+        275
+      ],
+      "sat": [
+        0.1,
+        1
+      ],
+      "light": [
+        0,
+        0.75
+      ],
+      "set": {
+        "h": 265,
+        "s": 0.07
+      },
+      "light_map": [
+        0,
+        0.75,
+        0.04,
+        0.24
+      ]
+    },
+    {
+      "name": "white plates \u2192 graphite",
+      "sat": [
+        0,
+        0.18
+      ],
+      "light": [
+        0.55,
+        1
+      ],
+      "set": {
+        "h": 0,
+        "s": 0.04
+      },
+      "light_map": [
+        0.55,
+        1,
+        0.16,
+        0.38
+      ]
+    },
+    {
+      "name": "gold trim \u2192 rich gold",
+      "hue": [
+        34,
+        62
+      ],
+      "sat": [
+        0.35,
+        1
+      ],
+      "set": {
+        "h": 44,
+        "s": 0.95
+      }
+    }
+  ]
+}

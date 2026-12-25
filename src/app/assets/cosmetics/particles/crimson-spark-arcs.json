@@ -1,0 +1,33 @@
+{
+  "id": "crimson-spark-arcs",
+  "name": "Crimson Spark Arcs",
+  "cards": [
+    "pulse-1",
+    "pulse-2",
+    "pulse-3",
+    "edge-blade"
+  ],
+  "emitter": {
+    "sparks": 14,
+    "arcs": 3,
+    "lifeMs": 700,
+    "speed": [
+      38,
+      90
+    ],
+    "spreadDeg": 360,
+    "size": [
+      2,
+      4.5
+    ],
+    "gravity": 60,
+    "colors": [
+      "#ff2a4a",
+      "#ff6a3d",
+      "#ffd24a",
+      "#ffffff"
+    ],
+    "arcColor": "#ff2a4a",
+    "arcGlow": "#ffd24a"
+  }
+}

@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cyber-grid.local/schemas/rewards-registry.schema.json",
   "title": "Rewards Registry",
+  "description": "Every cosmetic reward: metadata, asset, rarity and equip slot. assetRef prefixes: asset:<path under src/app/assets>, css:<class in styles.css>, sfx:<audio cue>, currency:<wallet field>.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +11,7 @@
   ],
   "properties": {
     "version": {
-      "const": 1
+      "const": 2
     },
     "rewards": {
       "type": "array",
@@ -19,8 +20,13 @@
         "additionalProperties": false,
         "required": [
           "id",
-          "type",
           "name",
+          "category",
+          "rigRestriction",
+          "assetRef",
+          "isAnimated",
+          "rarity",
+          "equipSlot",
           "desc",
           "grants"
         ],
@@ -28,25 +34,74 @@
           "id": {
             "type": "string"
           },
-          "type": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
             "enum": [
               "CURRENCY",
               "TITLE",
-              "EMOTE_PACK",
+              "EMOTE",
               "BADGE",
+              "CREST",
               "CUSTOM_SLOT",
-              "RIG_SHADER",
-              "RIG_SKIN",
+              "RIG_VISOR",
+              "RIG_PALETTE",
+              "RIG_MASTER_SKIN",
               "HIT_VFX",
               "AUDIO_STINGER",
               "FORK_FINISH",
               "BOARD_TRIM",
-              "GUARANTEED_FORK",
-              "MASTER_CHASSIS"
+              "GUARANTEED_FORK"
             ]
           },
-          "name": {
-            "type": "string"
+          "rigRestriction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "STRIKER-01",
+                  "AEGIS-09",
+                  "CHRONO-07"
+                ]
+              }
+            ]
+          },
+          "assetRef": {
+            "type": "string",
+            "pattern": "^(asset|css|sfx|currency):.+"
+          },
+          "isAnimated": {
+            "type": "boolean"
+          },
+          "rarity": {
+            "enum": [
+              "common",
+              "rare",
+              "epic",
+              "legendary"
+            ]
+          },
+          "equipSlot": {
+            "enum": [
+              "wallet",
+              "title",
+              "emote",
+              "badge",
+              "crest",
+              "lobbyFrame",
+              "moduleSlots",
+              "rigVisor",
+              "rigPalette",
+              "rigMaster",
+              "hitVfx",
+              "chainFuseStinger",
+              "forkPool",
+              "boardTrim",
+              "moduleLook"
+            ]
           },
           "desc": {
             "type": "string"
@@ -70,9 +125,9 @@
                     },
                     "currency": {
                       "enum": [
-                        "syncBits",
+                        "syncBitsUniversal",
                         "fluxDust",
-                        "forkReroll"
+                        "forkRerollCoins"
                       ]
                     },
                     "amount": {
@@ -94,7 +149,7 @@
                     },
                     "id": {
                       "type": "string",
-                      "pattern": "^(title|emote|badge|paint|hitfx|stinger|fork|trim|feature)\\."
+                      "pattern": "^(title|emote|badge|crest|visor|palette|master|hitfx|stinger|fork|trim|feature)\\."
                     }
                   }
                 },
@@ -122,7 +177,8 @@
                     "kind",
                     "finish",
                     "flare",
-                    "cards"
+                    "cards",
+                    "fallback"
                   ],
                   "properties": {
                     "kind": {
@@ -139,6 +195,35 @@
                       "minItems": 1,
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "fallback": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "currency",
+                          "amount"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "currency"
+                          },
+                          "currency": {
+                            "enum": [
+                              "syncBitsUniversal",
+                              "fluxDust",
+                              "forkRerollCoins"
+                            ]
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
                       }
                     }
                   }

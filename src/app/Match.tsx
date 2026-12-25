@@ -1,4 +1,6 @@
-import { EMOTES, HIT_FX_CARDS, TITLES } from './cosmetics';
+import { EMOTES, HIT_FX, TITLES, TRIM_SRC, emoteById } from './cosmetics';
+import { SparkBurst } from './Particles';
+import { BadgeStack } from './MasteryTrack';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves,
@@ -78,18 +80,22 @@ export function MatchScreen(props: MatchProps) {
   const [feed, setFeed] = useState<FeedTurn[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   // Rig Mastery: battle emotes, hit VFX and the Master Chassis finisher.
+  // Grid stickers: open the wheel, pick a sticker, then tap a tile to pin it (your planning turn only).
   const emotes = EMOTES.filter((e) => props.emotes?.includes(e.id));
   const [emoteOpen, setEmoteOpen] = useState(false);
-  const [emote, setEmote] = useState<{ id: string; n: number } | null>(null);
-  const lastEmote = useRef(0);
-  const sendEmote = (id: string) => {
-    setEmoteOpen(false);
-    if (Date.now() - lastEmote.current < 3000) return; // light spam guard
-    lastEmote.current = Date.now(); audio.sfx('tap');
-    setEmote((e) => ({ id, n: (e?.n ?? 0) + 1 }));
+  const [arming, setArming] = useState<string | null>(null);
+  const [pins, setPins] = useState<{ tile: TileId; id: string; n: number }[]>([]);
+  const lastPin = useRef(0);
+  const pickEmote = (id: string) => { setEmoteOpen(false); setArming(id); audio.sfx('tap'); boardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const pinEmote = (tile: TileId) => {
+    const id = arming!; setArming(null);
+    if (Date.now() - lastPin.current < 1200) return; // light spam guard
+    lastPin.current = Date.now(); audio.sfx('buff');
+    // One sticker per tile and at most three on the board.
+    setPins((ps) => [...ps.filter((p) => p.tile !== tile), { tile, id, n: (ps.at(-1)?.n ?? 0) + 1 }].slice(-3));
   };
-  useEffect(() => { if (!emote) return; const t = setTimeout(() => setEmote(null), 2800); return () => clearTimeout(t); }, [emote]);
-  const hitFx = (defId?: string) => !!props.looks?.hitFx && !!defId && HIT_FX_CARDS.includes(defId) && ev?.owner === 'p1';
+  const hitFxDef = props.looks?.hitFx ? HIT_FX[props.looks.hitFx] : undefined;
+  const hitFx = (defId?: string) => !!hitFxDef && !!defId && hitFxDef.cards.includes(defId) && ev?.owner === 'p1';
   const ranked = props.mode === 'ladder';
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
@@ -126,6 +132,9 @@ export function MatchScreen(props: MatchProps) {
   const me = match.players.p1;
   const rival = match.players.p2;
   const planning = match.phase === 'planning' && !playback && !intro;
+  // Stickers belong to one turn: drop them when the next turn's planning starts.
+  useEffect(() => { if (!planning) { setArming(null); setEmoteOpen(false); } }, [planning]);
+  useEffect(() => { setPins([]); }, [match.turn]);
   const spent = playCost(match, 'p1', plan);
   const bwLeft = me.bandwidth - spent;
   const step = tutorial ? TUTORIAL_STEPS[stepIdx] ?? null : null;
@@ -383,7 +392,7 @@ export function MatchScreen(props: MatchProps) {
 
   const result = match.phase === 'ended' && !playback ? match.result : null;
   // Master Chassis (Ascendant Solar-Prime): a finisher when you win at the Turn-5 scan.
-  const finisher = !!result && !tutorial && result.winner === 'p1' && result.reason === 'score' && props.looks?.aura === 'solar-prime';
+  const finisher = !!result && !tutorial && result.winner === 'p1' && result.reason === 'score' && props.looks?.finisher === 'solar-prime';
 
   // ── Bot moods ──
   const diff = sc.p1 - sc.p2;
@@ -479,17 +488,21 @@ export function MatchScreen(props: MatchProps) {
                   coachTiles.includes(t) && !q ? 'coach' : '',
                 ].join(' ');
                 return (
-                  <button key={t} data-tile={t} className={cls} onClick={() => onTile(t)}
+                  <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
                     aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && u && setInspect({ kind: 'unit', uid: u.uid })}>
                     <span className="tnum">{t}</span>
                     {u && <span className="unit"><UnitFace s={view} u={u} /></span>}
                     {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
+                    {pins.filter((p) => p.tile === t).map((p) => {
+                      const e = emoteById(p.id);
+                      return e && <img key={p.n} className={`pin-sticker ${e.animated ? 'anim' : ''}`} src={e.src} alt={e.name} title={e.name} />;
+                    })}
                     {lit && ev && (
                       <span className={`tfx ${ev.kind} ${ev.owner ?? ''} ${hitFx(u?.defId) ? 'hv-crimson' : ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
                         <i className="ring" /><i className="ring r2" />
-                        {hitFx(u?.defId) && Array.from({ length: 5 }, (_, k) => <i key={`a${k}`} className="arc" style={{ ['--a' as string]: `${k * 72 + 15}deg` }} />)}
+                        {hitFx(u?.defId) && <SparkBurst cfg={hitFxDef!.emitter} seed={(playback?.idx ?? 0) * 10 + t} />}
                         {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
                           Array.from({ length: 8 }, (_, k) => <i key={k} className="shard" style={{ ['--a' as string]: `${k * 45 + 20}deg` }} />)}
                         {deltas.has(t) && <b className={`float ${deltas.get(t)! > 0 ? 'up' : 'down'}`}>{deltas.get(t)! > 0 ? '+' : ''}{deltas.get(t)}</b>}
@@ -498,7 +511,7 @@ export function MatchScreen(props: MatchProps) {
                   </button>
                 );
               })}
-              {props.looks?.trim && ['tl', 'tr', 'bl', 'br'].map((c) => <i key={c} className={`trim-c ${c}`} aria-hidden="true" />)}
+              {props.looks?.trim && TRIM_SRC[props.looks.trim] && <img className="trim-rail" src={TRIM_SRC[props.looks.trim]} alt="" aria-hidden="true" />}
               {ev?.kind === 'fuse' && ev.tiles.length > 1 && (
                 <svg className="beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`beam${playback?.idx}`}>
                   <polyline pathLength={100} points={ev.tiles.map((t) => `${tileXY(t).x},${tileXY(t).y}`).join(' ')} />
@@ -508,6 +521,19 @@ export function MatchScreen(props: MatchProps) {
             </div>
             {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
             {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
+            {emoteOpen && planning && (
+              <div className="emotewheel" role="menu" aria-label="Grid stickers" onClick={() => setEmoteOpen(false)}>
+                <div className="ew-ring" onClick={(e) => e.stopPropagation()}>
+                  {emotes.map((e, i) => (
+                    <button key={e.id} role="menuitem" id={`em-${e.id.slice(6)}`} className={`ew-item ${e.animated ? 'anim' : ''}`} title={e.name} aria-label={e.name}
+                      style={{ ['--a' as string]: `${(i / emotes.length) * 360 - 90}deg` }} onClick={() => pickEmote(e.id)}>
+                      <img src={e.src} alt="" /><small>{e.name}</small>
+                    </button>
+                  ))}
+                  <button className="ew-hub" aria-label="Close stickers" onClick={() => setEmoteOpen(false)}>✕</button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
@@ -527,17 +553,13 @@ export function MatchScreen(props: MatchProps) {
       )}
 
           <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
             <div className="dock-mid">
               <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span>
-                {!tutorial && emotes.length > 0 && <button className="iconbtn emotebtn" id="emote-btn" aria-label="Emotes" aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>☺</button>}
+                {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
+                  disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
               </div>
-              {emoteOpen && (
-                <div className="emotepick" role="menu" aria-label="Emotes">
-                  {emotes.map((e) => <button key={e.id} role="menuitem" id={`em-${e.id.slice(6)}`} className={e.animated ? 'anim' : ''} onClick={() => sendEmote(e.id)}><i aria-hidden="true">{e.glyph}</i>{e.name}</button>)}
-                </div>
-              )}
-              {emote ? <div className={`bubble emote ${EMOTES.find((e) => e.id === emote.id)?.animated ? 'anim' : ''}`} key={emote.n} aria-live="polite"><i aria-hidden="true">{EMOTES.find((e) => e.id === emote.id)?.glyph}</i> {EMOTES.find((e) => e.id === emote.id)?.name}</div>
+              {arming ? <div className="bubble emote" aria-live="polite"><img src={emoteById(arming)?.src} alt="" /> Tap a tile to pin {emoteById(arming)?.name}. <button className="linkbtn" onClick={() => setArming(null)}>Cancel</button></div>
                 : <div className="bubble" aria-live="polite">{myLine}</div>}
               <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
                 {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
@@ -625,9 +647,10 @@ export function MatchScreen(props: MatchProps) {
       {intro && (
         <div className="vs-intro" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
           <div className="vs-side p1">
-            <Bot rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood="idle" size={170} action={sigMove(props.bot.rig)} />
+            <Bot rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood="idle" size={170} action={sigMove(props.bot.rig)} />
             <b>{props.looks?.emblem && <span className="emblem">{props.looks.emblem}</span>}{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
             {props.looks?.title && TITLES[props.looks.title] && <span className="ptitle">{TITLES[props.looks.title]}</span>}
+            <BadgeStack badge={props.looks?.badge} crest={props.looks?.crest} big />
             {props.bot.tagline && <q className="vs-tag">{props.bot.tagline}</q>}
           </div>
           <div className="vs-mid"><span className="vs-x">VS</span><span className="vs-go">{tutorial ? 'Training' : 'Jack in!'}</span></div>
@@ -714,7 +737,7 @@ export function MatchScreen(props: MatchProps) {
           <div className="rays" aria-hidden="true" />
           {finisher && <div className="finisher" aria-hidden="true"><i className="fs-slash" /><i className="fs-slash s2" /><b>SOLAR-PRIME FINISH</b></div>}
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
-            <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
+            <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :

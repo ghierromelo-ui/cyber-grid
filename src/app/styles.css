@@ -1676,3 +1676,82 @@ details.more > :not(summary){margin-top:6px}
 @media(prefers-reduced-motion:reduce){.portrait.mframe::before,.aura-solar *,.ub-rays,.mt-node.ready,.mbadge{animation:none!important}}
 .aura-solar .fth{animation:fth-glow 2.4s ease-in-out infinite}
 @keyframes fth-glow{50%{opacity:.7}}
+/* ── v10: Rewards Registry cosmetics ── */
+.bot .visor-glow{opacity:.55;filter:blur(3px);animation:visor-glow 2.2s ease-in-out infinite}
+@keyframes visor-glow{50%{opacity:.85}}
+.bot .visor-flare{animation:visor-flare 2.6s ease-in-out infinite}
+@keyframes visor-flare{0%{transform:translateX(-4px)}60%,100%{transform:translateX(34px)}}
+/* Grid stickers: radial wheel, pinning, pinned stickers */
+.boardwrap{position:relative}
+.emotewheel{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(4,6,30,.55);backdrop-filter:blur(2px);animation:fade-in .15s ease-out}
+.ew-ring{position:relative;width:min(300px,80vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(30,40,120,.95) 30%,rgba(16,20,70,.9) 70%);border:2px solid rgba(95,240,255,.5);box-shadow:0 0 30px rgba(95,240,255,.3)}
+.ew-item{position:absolute;left:50%;top:50%;width:68px;margin:-34px 0 0 -34px;display:grid;justify-items:center;gap:2px;background:none;border:0;color:#fff;padding:0;
+  transform:rotate(var(--a)) translate(calc(min(300px,80vw) * .36)) rotate(calc(-1 * var(--a)));animation:ew-in .25s cubic-bezier(.3,1.5,.5,1) both}
+.ew-item img{width:46px;height:46px;transition:transform .12s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.ew-item:hover img,.ew-item:focus-visible img{transform:scale(1.18)}
+.ew-item small{font-size:.62rem;line-height:1.1;text-align:center;text-shadow:0 1px 2px #000}
+.ew-hub{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:#10164f;color:#fff;font-size:1.1rem}
+@keyframes ew-in{from{opacity:0;transform:rotate(var(--a)) translate(0) rotate(calc(-1 * var(--a))) scale(.4)}}
+.emotebtn.on{background:var(--gold,#ffe14d);color:#10164f}
+.tile.pinnable{outline:2px dashed rgba(255,225,77,.8);outline-offset:-4px;cursor:copy}
+.pin-sticker{position:absolute;right:-6px;top:-8px;width:44%;max-width:52px;z-index:6;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));animation:pin-in .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pin-in{from{transform:scale(.2) rotate(-30deg);opacity:0}}
+.bubble.emote img{width:22px;height:22px;vertical-align:-6px}
+/* Board trim: rails around your half */
+.board .trim-rail{position:absolute;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px);pointer-events:none;z-index:4;filter:drop-shadow(0 0 5px rgba(255,42,74,.7))}
+/* Crimson Spark Arcs particle burst */
+.sparkburst{position:absolute;inset:0;pointer-events:none;z-index:5}
+.sparkburst svg{position:absolute;inset:-25%;width:150%;height:150%;overflow:visible}
+.sparkburst polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sparkburst .sarc{opacity:0;animation:sarc var(--life) steps(6,end) both}
+@keyframes sarc{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+.sparkburst .spk{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s) / -2);border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c);
+  animation:spk var(--life) cubic-bezier(.15,.7,.4,1) var(--d) both}
+@keyframes spk{from{transform:translate(0,0) scale(1.4);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+/* Badges and crests */
+.bstack{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;vertical-align:middle;margin-left:6px}
+.bstack.big{width:44px;height:44px}
+.bstack img{grid-area:1/1;width:100%;height:100%}
+.bstack .crest{transform:scale(1.25)}
+.bstack .crest+.badge{width:72%;height:72%}
+.chip-ico{width:20px;height:20px;vertical-align:-5px;margin-right:5px}
+.emote-chip img{width:28px;height:28px}
+.r-ico{width:34px;height:34px;object-fit:contain;display:inline-grid;place-items:center;font-style:normal}
+.ub-item .r-ico{width:30px;height:30px}
+#mr-title .r-ico{width:40px;height:40px;vertical-align:-10px}
+.mr-meta .rar{text-transform:uppercase;font-weight:800;letter-spacing:.06em}
+.rar.rare{color:#5fb8ff}.rar.epic{color:#c77dff}.rar.legendary{color:#ffd24a}.rar.common{color:#cfd6ff}
+.wallet{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}
+.wcell{display:grid;gap:1px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 8px}
+.wcell small{font-size:.62rem;opacity:.75;line-height:1.1}.wcell b{font-size:1.05rem}
+@media (max-width:480px){.wallet{grid-template-columns:repeat(2,1fr)}}
+.kp-reroll{display:grid;gap:4px;margin-top:6px}
+/* Fork finishes from Rig Mastery: Halftone Crimson (pool unlock), Prism-Foil + Gold Lightning (God-Fork only) */
+.fk-halftone-crimson .bc-art,.sp-card.fk-halftone-crimson .card{filter:grayscale(1) contrast(1.6) brightness(.95)}
+.fk-halftone-crimson .bc-art::after,.sp-card.fk-halftone-crimson .card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(circle at 50% 50%,#ff1f3d 34%,transparent 36%) 0 0/7px 7px,radial-gradient(circle at 50% 50%,#ff1f3d 22%,transparent 24%) 3.5px 3.5px/7px 7px,linear-gradient(135deg,rgba(255,31,61,.25),rgba(10,0,4,.55));
+  mix-blend-mode:multiply}
+.bigcard.fk-halftone-crimson{--rc:#ff1f3d}
+.fk-prism-foil .bc-art,.sp-card.fk-prism-foil .card{animation:prism-hue 5s linear infinite}
+.fk-prism-foil .bc-art::after,.sp-card.fk-prism-foil .card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;mix-blend-mode:color-dodge;opacity:.55;
+  background:linear-gradient(115deg,#ff6ad5 0%,#5ff0ff 22%,#b8ff5f 44%,#ffd24a 66%,#ff6ad5 88%) 0 0/250% 250%;animation:prism-slide 3.2s linear infinite}
+.bigcard.fk-prism-foil{--rc:#fff}
+@keyframes prism-hue{to{filter:hue-rotate(360deg) saturate(1.4)}}
+@keyframes prism-slide{to{background-position:250% 250%}}
+.fl-gold-lightning{--fl:#ffd24a}
+.fl-gold-lightning .bc-flare i{width:7px;height:16px;border-radius:0;clip-path:polygon(60% 0,10% 55%,45% 55%,30% 100%,90% 40%,55% 40%);box-shadow:none;filter:drop-shadow(0 0 4px #ffd24a);animation-duration:2.4s}
+@media(prefers-reduced-motion:reduce){.fk-prism-foil .bc-art,.fk-prism-foil .bc-art::after{animation:none}}
+.presets{display:grid;gap:6px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.pr-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.preset-chip{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.preset-chip .linkbtn{padding:4px 6px}
+.portrait.mframe .mframe-svg{position:absolute;left:50%;top:50%;width:min(96%,300px);aspect-ratio:1;transform:translate(-50%,-52%);pointer-events:none;opacity:.85;z-index:0}
+.portrait.mframe>svg{position:relative;z-index:1}
+.bstack img{position:relative}
+.bstack .crest{z-index:0}
+.bstack .badge{z-index:1;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.emotewheel{position:fixed;z-index:80}
+.pin-sticker{right:3px;top:3px;width:50%;max-width:58px}
+.tile.pinnable{animation:pin-pulse 1s ease-in-out infinite}
+@keyframes pin-pulse{50%{outline-color:rgba(255,225,77,.25)}}
+.vs-side .bstack{margin:4px auto 0}

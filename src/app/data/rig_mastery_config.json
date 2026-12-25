@@ -108,7 +108,7 @@
         {
           "level": 10,
           "xpRequired": 2800,
-          "rewardId": "striker.shader-amber",
+          "rewardId": "striker.visor-amber",
           "rewardType": "RIG_SHADER",
           "isClaimable": true
         },
@@ -178,7 +178,7 @@
         {
           "level": 20,
           "xpRequired": 9600,
-          "rewardId": "striker.skin-valkyrie",
+          "rewardId": "striker.palette-valkyrie",
           "rewardType": "RIG_SKIN",
           "isClaimable": true
         },

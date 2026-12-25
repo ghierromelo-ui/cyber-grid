@@ -4,7 +4,7 @@
 // `tracks` (plus its rewards); nothing here is Rig-specific.
 //
 // Nothing on a track changes match stats: rewards are currencies for cosmetic
-// upgrades (Sync-Bits, Flux-Dust, Fork Reroll Coins), deck slots, and looks.
+// upgrades (Sync-Bits, Flux-Dust, Fork Reroll Coins), look-preset slots, and looks.
 //
 // Granting is idempotent: a level's reward is recorded in `claimed` when it is
 // granted, and every grant checks that list first. Saving the profile once
@@ -12,19 +12,31 @@
 import { MODULES, RIGS, buildReplay, deckList, isOverclocked, moduleDef, type ReplayLog, type RigId } from '../engine';
 import cfgJson from './data/rig_mastery_config.json';
 import regJson from './data/rewards_registry.json';
-import { grantFork } from './kernel';
+import { grantFork, resolveGodFork } from './kernel';
 import type { ModeId } from './modes';
-import type { Profile } from './profile';
+import { moduleSlotsOf, type Profile, type Wear } from './profile';
 
+/** Registry categories (rewards_registry.json `category`). */
+export type RewardCategory = 'CURRENCY' | 'TITLE' | 'EMOTE' | 'BADGE' | 'CREST' | 'CUSTOM_SLOT' | 'RIG_VISOR' | 'RIG_PALETTE'
+  | 'RIG_MASTER_SKIN' | 'HIT_VFX' | 'AUDIO_STINGER' | 'FORK_FINISH' | 'BOARD_TRIM' | 'GUARANTEED_FORK';
+/** Track level reward types (rig_mastery_config.json `rewardType`). */
 export type RewardType = 'CURRENCY' | 'TITLE' | 'EMOTE_PACK' | 'BADGE' | 'CUSTOM_SLOT' | 'RIG_SHADER' | 'RIG_SKIN' | 'HIT_VFX'
   | 'AUDIO_STINGER' | 'FORK_FINISH' | 'BOARD_TRIM' | 'GUARANTEED_FORK' | 'MASTER_CHASSIS';
-export type Currency = 'syncBits' | 'fluxDust' | 'forkReroll';
+/** Wallet fields a currency grant pays into. */
+export type Currency = 'syncBitsUniversal' | 'fluxDust' | 'forkRerollCoins';
+export type CurrencyGrant = { kind: 'currency'; currency: Currency; amount: number };
 export type Grant =
-  | { kind: 'currency'; currency: Currency; amount: number }
+  | CurrencyGrant
   | { kind: 'unlock'; id: string }
   | { kind: 'slot'; amount: number }
-  | { kind: 'godFork'; finish: string; flare: string; cards: string[] };
-export interface RewardDef { id: string; type: RewardType; name: string; desc: string; grants: Grant[] }
+  | { kind: 'godFork'; finish: string; flare: string; cards: string[]; fallback: CurrencyGrant[] };
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export interface RewardDef {
+  id: string; name: string; category: RewardCategory; rigRestriction: string | null;
+  /** asset:<path> | css:<class> | sfx:<cue> | currency:<wallet field> */
+  assetRef: string; isAnimated: boolean; rarity: Rarity; equipSlot: string;
+  desc: string; grants: Grant[];
+}
 export interface MasteryLevel { level: number; xpRequired: number; rewardId: string; rewardType: RewardType; isClaimable: boolean }
 export interface MasteryTrack {
   /** Display id from the config (a Rig name such as "STRIKER-01"). */
@@ -73,30 +85,48 @@ export function pendingLevels(p: Profile, rig: RigId): MasteryLevel[] {
   const m = masteryOf(p, rig), lv = levelOf(t, m.xp);
   return t.levels.filter((l) => l.level <= lv && !m.claimed.includes(l.level));
 }
-export const needsChoice = (r: RewardDef | undefined) => !!r?.grants.some((g) => g.kind === 'godFork');
+/** Whether claiming this reward needs the player to pick (a guaranteed Fork with several eligible Modules). */
+export function needsChoice(r: RewardDef | undefined, p?: Profile): boolean {
+  return !!r?.grants.some((g) => g.kind === 'godFork' && (!p || resolveGodFork(p.collection, `${g.finish}:${g.flare}`, g.cards).kind === 'choose'));
+}
+/** The Modules a guaranteed Fork could still go to. */
+export function godForkOptions(p: Profile, r: RewardDef | undefined): string[] {
+  const g = r?.grants.find((x) => x.kind === 'godFork');
+  if (!g || g.kind !== 'godFork') return [];
+  const res = resolveGodFork(p.collection, `${g.finish}:${g.flare}`, g.cards);
+  return res.kind === 'choose' ? res.cards : res.kind === 'fork' ? [res.card] : [];
+}
 export const hasUnlock = (p: Profile, id: string) => !!p.unlocks?.includes(id);
 
 // ── Granting ──
 /** Cosmetic slots that auto-equip the first time you unlock something for them. */
-const WEAR_SLOTS: [prefix: string, slot: keyof NonNullable<Profile['wear']>][] = [
-  ['title.', 'title'], ['badge.', 'badge'], ['hitfx.', 'hitFx'], ['stinger.', 'stinger'], ['trim.', 'trim'],
+const WEAR_SLOTS: [prefix: string, slot: 'title' | 'badge' | 'crest' | 'hitFx' | 'stinger' | 'trim'][] = [
+  ['title.', 'title'], ['badge.', 'badge'], ['crest.', 'crest'], ['hitfx.', 'hitFx'], ['stinger.', 'stinger'], ['trim.', 'trim'],
 ];
-function applyGrant(p: Profile, g: Grant, choice?: string): Profile | string {
+/** Per-Rig layers that auto-equip on the track's Rig. */
+const RIG_SLOTS: [prefix: string, slot: 'visor' | 'master'][] = [['visor.', 'visor'], ['master.', 'master']];
+export function payCurrency(p: Profile, g: CurrencyGrant): Profile {
+  return { ...p, [g.currency]: ((p[g.currency] as number | undefined) ?? 0) + g.amount };
+}
+function applyGrant(p: Profile, g: Grant, rig: RigId, choice?: string): Profile | string {
   switch (g.kind) {
-    case 'currency':
-      if (g.currency === 'syncBits') return { ...p, ubits: (p.ubits ?? 0) + g.amount };
-      if (g.currency === 'fluxDust') return { ...p, dust: (p.dust ?? 0) + g.amount };
-      return { ...p, rerolls: (p.rerolls ?? 0) + g.amount };
-    case 'slot': return { ...p, slots: (p.slots ?? 0) + g.amount };
+    case 'currency': return payCurrency(p, g);
+    case 'slot': return { ...p, customModuleSlots: moduleSlotsOf(p) + g.amount };
     case 'unlock': {
       if (hasUnlock(p, g.id)) return p;
-      const wear = { ...(p.wear ?? {}) };
+      const wear: Wear = { ...(p.wear ?? {}) };
       for (const [pre, slot] of WEAR_SLOTS) if (g.id.startsWith(pre) && !wear[slot]) wear[slot] = g.id;
+      for (const [pre, slot] of RIG_SLOTS) {
+        if (g.id.startsWith(pre) && !wear.rig?.[rig]?.[slot]) wear.rig = { ...(wear.rig ?? {}), [rig]: { ...(wear.rig?.[rig] ?? {}), [slot]: g.id } };
+      }
       return { ...p, unlocks: [...(p.unlocks ?? []), g.id], wear };
     }
     case 'godFork': {
-      if (!choice || !g.cards.includes(choice)) return `Choose ${g.cards.map((c) => moduleDef(c).name).join(' or ')}.`;
-      return { ...p, collection: grantFork(p.collection ?? {}, choice, `${g.finish}:${g.flare}`) };
+      const key = `${g.finish}:${g.flare}`;
+      const res = resolveGodFork(p.collection, key, g.cards, choice);
+      if (res.kind === 'choose') return `Choose ${res.cards.map((c) => moduleDef(c).name).join(' or ')}.`;
+      if (res.kind === 'fallback') return g.fallback.reduce(payCurrency, p);
+      return { ...p, collection: grantFork(p.collection ?? {}, res.card, key) };
     }
   }
 }
@@ -114,7 +144,7 @@ export function claim(p: Profile, rig: RigId, level: number, choice?: string): C
   if (!reward) return { profile: p, ok: false, error: 'Unknown reward.' };
   let next = p;
   for (const g of reward.grants) {
-    const r = applyGrant(next, g, choice);
+    const r = applyGrant(next, g, rig, choice);
     if (typeof r === 'string') return { profile: p, ok: false, error: r, reward };
     next = r;
   }
@@ -125,7 +155,7 @@ export function claim(p: Profile, rig: RigId, level: number, choice?: string): C
 export function claimAll(p: Profile, rig: RigId): { profile: Profile; rewards: RewardDef[] } {
   const rewards: RewardDef[] = [];
   for (const l of pendingLevels(p, rig)) {
-    if (needsChoice(rewardById(l.rewardId))) continue;
+    if (needsChoice(rewardById(l.rewardId), p)) continue;
     const r = claim(p, rig, l.level);
     if (r.ok) { p = r.profile; rewards.push(r.reward!); }
   }
