@@ -1,5 +1,5 @@
 // ─── Rank badge, Clock-Shard bar and the post-match rewards panel ────────────
-import { moduleDef } from '../engine';
+import { RIGS, moduleDef } from '../engine';
 import { MAX_RANK, SHARDS_PER_RANK, rankLabel, tierOf, type LadderState } from './ladder';
 import { FINISHES, MAX_TIER, progressOf, type Collection } from './kernel';
 import { modeDef } from './modes';
@@ -56,6 +56,14 @@ export function RewardReport({ report: r, stakes, fuses }: { report: Report; sta
       {r.cred.length > 0 && <span className="cl-lines">{r.cred.map((l) => <span key={l.label}>{l.label} <b className="plus">+{l.amount}</b></span>)}</span>}
       {bits.length > 0 && <span className="rw-bits">{bits.map(([id, n]) => <span key={id}>{moduleDef(id).name} +{n}</span>)}</span>}
       {r.kernel.mastery.map((m) => <span key={`${m.id}${m.level}`} className="rw-mastery">{moduleDef(m.id).name} Mastery {m.level}!</span>)}
+      {r.mastery && (
+        <div className={`rw-rigm ${r.mastery.to > r.mastery.from ? 'up' : ''}`} id="rw-rigm">
+          <span><b>+{r.mastery.xp} XP</b> · {RIGS[r.mastery.rig].name} Mastery {r.mastery.to > r.mastery.from ? <>Lv {r.mastery.from} → <b>Lv {r.mastery.to}</b></> : `Lv ${r.mastery.to}`}{r.mastery.weight !== 1 && ` (${r.mastery.weight}× in this mode)`}</span>
+          <span className="cl-lines">{r.mastery.lines.map((l) => <span key={l.label}>{l.label} <b className="plus">+{l.xp}</b></span>)}</span>
+          {r.mastery.auto.map((a) => <span key={a.id} className="rw-mastery">Unlocked: {a.name}</span>)}
+          {r.mastery.pending > 0 && <span className="rw-pend">{r.mastery.pending} reward{r.mastery.pending > 1 ? 's' : ''} to claim on the Mastery track</span>}
+        </div>
+      )}
     </div>
   );
 }

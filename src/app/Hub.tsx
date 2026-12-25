@@ -1,3 +1,6 @@
+import { DamageCounter, MasteryTrack } from './MasteryTrack';
+import { hasUnlock, trackFor } from './mastery';
+import { BADGES, TITLES, bootLogId } from './cosmetics';
 import { BattleHub } from './BattleHub';
 import type { PlayRequest } from './App';
 import { kernelLevel } from './kernel';
@@ -255,6 +258,8 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
   const info = RIG_INFO[rig];
   const greet = profile.tutorialDone ? botLine(mood, st.matches) : `Hi ${profile.handle}! I'm ${profile.botName}. Want a quick tutorial first?`;
   const looks = looksFor(profile, rig);
+  // Rig Mastery Lv 1 (Boot-Log): Mastery Frame and Live Damage Counter in the lobby.
+  const bootLog = !!trackFor(rig) && hasUnlock(profile, bootLogId(rig));
   const ms = missionState(profile);
   const ready = ms.count(ms.daily) + ms.count(ms.weekly) + ms.count(ms.event.tiers);
   const next = [...ms.daily, ...ms.weekly].find((m) => !ms.st.claimed.includes(m.id) && !ms.ready(m));
@@ -265,18 +270,20 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
       <section className={`stagehero r-${rig} ${looks.banner ?? ''}`}>
         <button type="button" className="sh-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
           <span className="st-ring" /><span className="st-floor" />
-          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood={mood} size={230} pose="hero" action={SIG_ACTION[rig]} skin={looks.skin} /></span>
+          <span className={`portrait ${looks.frame ?? ''} ${bootLog ? 'mframe' : ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood={mood} size={230} pose="hero" action={SIG_ACTION[rig]} skin={looks.skin} aura={looks.aura} /></span>
         </button>
         <button type="button" className="iconbtn paintbtn" id="open-paint" aria-label="Paint your bot" title="Paint your bot" onClick={() => setPaint(true)}>
           <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 4 L28 12 L15 25 L7 17 Z" /><path d="M7 17 Q3 21 5 27 Q11 29 15 25" /></svg>
         </button>
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
-          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}</h2>
+          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}{looks.badge && BADGES[looks.badge] && <span className={`mbadge ${BADGES[looks.badge].cls}`} title={BADGES[looks.badge].name}>{BADGES[looks.badge].glyph}</span>}</h2>
+          {looks.title && TITLES[looks.title] && <span className="ptitle" id="home-title">{TITLES[looks.title]}</span>}
           {profile.tagline && <q className="h-tag">{profile.tagline}</q>}
         </div>
         <div className="bubble big">{greet}</div>
       </section>
+      {bootLog && <DamageCounter profile={profile} rig={rig} onOpen={() => { if (profile.botRig !== rig) save({ ...profile, botRig: rig }); go('profile', 'bot'); setTimeout(() => document.getElementById('mastery-track')?.scrollIntoView({ block: 'start' }), 120); }} />}
 
       <BattleHub profile={profile} save={save} onPlay={onPlay} deckChip={
         <button className="deckchip" id="deck-pick" onClick={() => setPick(true)} aria-label={`Active deck: ${active.name}. Change deck`}>
@@ -409,7 +416,7 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
       <section className={`dossier r-${rig} ${looks.banner ?? ''}`}>
         <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
           <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
-          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} /></span>
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} aura={looks.aura} /></span>
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
@@ -462,6 +469,7 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
           save({ ...profile, botRig: r, active: deck?.id ?? profile.active }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]);
         }} />
       </section>
+      <MasteryTrack profile={profile} save={save} rig={rig} />
       <section className="panel" id="paint-panel">
         <span className="p-kicker">Colours</span>
         <PaintPicker profile={profile} save={save} rig={rig} />

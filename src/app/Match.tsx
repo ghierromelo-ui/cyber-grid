@@ -1,3 +1,4 @@
+import { EMOTES, HIT_FX_CARDS, TITLES } from './cosmetics';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves,
@@ -55,7 +56,9 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
 export interface MatchProps {
   match: MatchState; setMatch: (m: MatchState) => void; looks?: Looks;
   /** Battle Hub mode and how strong the Rival bot plays. */
-  mode: ModeId; modeLabel: string; rivalLabel?: string; ai?: { samples: number; noise: number };
+  mode: ModeId; modeLabel: string;
+  /** Unlocked emote ids (Rig Mastery). */
+  emotes?: string[]; rivalLabel?: string; ai?: { samples: number; noise: number };
   bot: { name: string; rig: RigId; tagline?: string };
   tutorial: boolean;
   /** Seed + loadouts for this match; moves are appended here as they happen. Null in the tutorial. */
@@ -74,6 +77,19 @@ export function MatchScreen(props: MatchProps) {
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [feed, setFeed] = useState<FeedTurn[]>([]);
   const [report, setReport] = useState<Report | null>(null);
+  // Rig Mastery: battle emotes, hit VFX and the Master Chassis finisher.
+  const emotes = EMOTES.filter((e) => props.emotes?.includes(e.id));
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const [emote, setEmote] = useState<{ id: string; n: number } | null>(null);
+  const lastEmote = useRef(0);
+  const sendEmote = (id: string) => {
+    setEmoteOpen(false);
+    if (Date.now() - lastEmote.current < 3000) return; // light spam guard
+    lastEmote.current = Date.now(); audio.sfx('tap');
+    setEmote((e) => ({ id, n: (e?.n ?? 0) + 1 }));
+  };
+  useEffect(() => { if (!emote) return; const t = setTimeout(() => setEmote(null), 2800); return () => clearTimeout(t); }, [emote]);
+  const hitFx = (defId?: string) => !!props.looks?.hitFx && !!defId && HIT_FX_CARDS.includes(defId) && ev?.owner === 'p1';
   const ranked = props.mode === 'ladder';
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
@@ -156,14 +172,16 @@ export function MatchScreen(props: MatchProps) {
   // ── Each reveal event: sound, shake and the attacking bot's signature move ──
   useEffect(() => {
     if (!ev) return;
-    const fx = SFX[ev.kind];
+    // Rig Mastery stinger: your own Chain-Fuses play Turbine Redline instead.
+    const stinger = ev.kind === 'fuse' && ev.owner === 'p1' && props.looks?.stinger ? 'turbine' as const : null;
+    const fx = stinger ?? SFX[ev.kind];
     if (fx) audio.sfx(fx);
     const px = SHAKE[ev.kind];
     if (px) shake(px, ev.kind === 'fuse' ? 'main' : 'board');
     if (ev.kind === 'fuse' && !reduced) {
       // Cinematic beats: pieces collide, the fuse slams in.
       setTimeout(() => { audio.sfx('destroy'); shake(16, 'main'); }, 950);
-      setTimeout(() => audio.sfx('fuse'), 1400);
+      setTimeout(() => audio.sfx(stinger ?? 'fuse'), 1400);
       setTimeout(() => audio.sfx('overclock'), 1900);
     }
     if ((ev.kind === 'passive' || ev.kind === 'rewind') && !reduced) setTimeout(() => audio.sfx('overclock'), 250);
@@ -364,6 +382,8 @@ export function MatchScreen(props: MatchProps) {
   const coachCards = coach?.phase === 'plan' ? (coach.expect ?? []).map((x) => x.defId) : [];
 
   const result = match.phase === 'ended' && !playback ? match.result : null;
+  // Master Chassis (Ascendant Solar-Prime): a finisher when you win at the Turn-5 scan.
+  const finisher = !!result && !tutorial && result.winner === 'p1' && result.reason === 'score' && props.looks?.aura === 'solar-prime';
 
   // ── Bot moods ──
   const diff = sc.p1 - sc.p2;
@@ -467,8 +487,9 @@ export function MatchScreen(props: MatchProps) {
                     {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
                     {lit && ev && (
-                      <span className={`tfx ${ev.kind} ${ev.owner ?? ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
+                      <span className={`tfx ${ev.kind} ${ev.owner ?? ''} ${hitFx(u?.defId) ? 'hv-crimson' : ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
                         <i className="ring" /><i className="ring r2" />
+                        {hitFx(u?.defId) && Array.from({ length: 5 }, (_, k) => <i key={`a${k}`} className="arc" style={{ ['--a' as string]: `${k * 72 + 15}deg` }} />)}
                         {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
                           Array.from({ length: 8 }, (_, k) => <i key={k} className="shard" style={{ ['--a' as string]: `${k * 45 + 20}deg` }} />)}
                         {deltas.has(t) && <b className={`float ${deltas.get(t)! > 0 ? 'up' : 'down'}`}>{deltas.get(t)! > 0 ? '+' : ''}{deltas.get(t)}</b>}
@@ -477,6 +498,7 @@ export function MatchScreen(props: MatchProps) {
                   </button>
                 );
               })}
+              {props.looks?.trim && ['tl', 'tr', 'bl', 'br'].map((c) => <i key={c} className={`trim-c ${c}`} aria-hidden="true" />)}
               {ev?.kind === 'fuse' && ev.tiles.length > 1 && (
                 <svg className="beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`beam${playback?.idx}`}>
                   <polyline pathLength={100} points={ev.tiles.map((t) => `${tileXY(t).x},${tileXY(t).y}`).join(' ')} />
@@ -505,10 +527,18 @@ export function MatchScreen(props: MatchProps) {
       )}
 
           <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
             <div className="dock-mid">
-              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span></div>
-              <div className="bubble" aria-live="polite">{myLine}</div>
+              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span>
+                {!tutorial && emotes.length > 0 && <button className="iconbtn emotebtn" id="emote-btn" aria-label="Emotes" aria-expanded={emoteOpen} onClick={() => setEmoteOpen((o) => !o)}>☺</button>}
+              </div>
+              {emoteOpen && (
+                <div className="emotepick" role="menu" aria-label="Emotes">
+                  {emotes.map((e) => <button key={e.id} role="menuitem" id={`em-${e.id.slice(6)}`} className={e.animated ? 'anim' : ''} onClick={() => sendEmote(e.id)}><i aria-hidden="true">{e.glyph}</i>{e.name}</button>)}
+                </div>
+              )}
+              {emote ? <div className={`bubble emote ${EMOTES.find((e) => e.id === emote.id)?.animated ? 'anim' : ''}`} key={emote.n} aria-live="polite"><i aria-hidden="true">{EMOTES.find((e) => e.id === emote.id)?.glyph}</i> {EMOTES.find((e) => e.id === emote.id)?.name}</div>
+                : <div className="bubble" aria-live="polite">{myLine}</div>}
               <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
                 {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
                 <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
@@ -595,8 +625,9 @@ export function MatchScreen(props: MatchProps) {
       {intro && (
         <div className="vs-intro" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
           <div className="vs-side p1">
-            <Bot rig={props.bot.rig} skin={props.looks?.skin} mood="idle" size={170} action={sigMove(props.bot.rig)} />
+            <Bot rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood="idle" size={170} action={sigMove(props.bot.rig)} />
             <b>{props.looks?.emblem && <span className="emblem">{props.looks.emblem}</span>}{props.bot.name}</b><span>{RIGS[me.rig].name}</span>
+            {props.looks?.title && TITLES[props.looks.title] && <span className="ptitle">{TITLES[props.looks.title]}</span>}
             {props.bot.tagline && <q className="vs-tag">{props.bot.tagline}</q>}
           </div>
           <div className="vs-mid"><span className="vs-x">VS</span><span className="vs-go">{tutorial ? 'Training' : 'Jack in!'}</span></div>
@@ -681,8 +712,9 @@ export function MatchScreen(props: MatchProps) {
       {result && (
         <div className={`modal result ${result.winner === 'p1' ? 'w' : result.winner === 'p2' ? 'l' : 'd'}`} role="dialog" aria-modal="true" aria-labelledby="r-title">
           <div className="rays" aria-hidden="true" />
+          {finisher && <div className="finisher" aria-hidden="true"><i className="fs-slash" /><i className="fs-slash s2" /><b>SOLAR-PRIME FINISH</b></div>}
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
-            <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
+            <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} aura={props.looks?.aura} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :

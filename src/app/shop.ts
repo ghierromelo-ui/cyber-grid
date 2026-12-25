@@ -176,7 +176,11 @@ export const lookFor = (w: Wallet | undefined, slot: EquipSlot) => {
 };
 
 /** Everything cosmetic the player has equipped, resolved for rendering. */
-export interface Looks { skin?: string; foil?: string; board?: string; sfx?: string; haptics?: string; emblem?: string; banner?: string; frame?: string }
+export interface Looks {
+  skin?: string; foil?: string; board?: string; sfx?: string; haptics?: string; emblem?: string; banner?: string; frame?: string;
+  /** Rig Mastery cosmetics: aura overlay, title, badge, hit VFX, Chain-Fuse stinger, board trim. */
+  aura?: string; title?: string; badge?: string; hitFx?: string; stinger?: string; trim?: string;
+}
 export function looksOf(w: Wallet, rig: RigId): Looks {
   return {
     skin: lookFor(w, `skin:${rig}`), foil: lookFor(w, 'foil'), board: lookFor(w, 'board'), sfx: lookFor(w, 'sfx'),

@@ -6,6 +6,7 @@ import { applyShards, rollSeason, updateMmr, type LadderState } from './ladder';
 import { isOffMeta } from './missions';
 import { freshBreach, type BreachNode, type ModeId } from './modes';
 import { recordMatch, type Profile, type SavedLoadout } from './profile';
+import { addXp, matchXp, overclockTurnWins, pendingLevels, trackFor, withDamage, type RewardDef, type XpLine } from './mastery';
 
 export interface MatchContext {
   mode: ModeId;
@@ -30,7 +31,14 @@ export interface Report {
   kl: { before: number; after: number };
   breach?: { node: BreachNode; firstClear: boolean; won: boolean };
   season?: { payout: number; tier: string };
+  /** Rig Mastery Telemetry XP for the Rig you played. */
+  mastery?: { rig: RigId; xp: number; weight: number; lines: XpLine[]; from: number; to: number; pending: number; auto: RewardDef[] };
 }
+
+/** A stable key for one match, so settling it twice (reconnect, reload) pays once. */
+export const matchKey = (x: Pick<MatchContext, 'log' | 'result'>) =>
+  x.log ? `${x.log.seed}:${x.log.actions.length}:${x.result.scores.p1}-${x.result.scores.p2}` : undefined;
+const SETTLED_KEPT = 30;
 
 /** Modules you played this match, read from the replay log (cards are numbered in deck-list order). */
 export function playedModules(log: ReplayLog | undefined): string[] {
@@ -47,6 +55,12 @@ export function withSeason(p: Profile, now = new Date()): { profile: Profile; pa
 }
 
 export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { profile: Profile; report: Report } {
+  const key = matchKey(x);
+  if (key && p0.settled?.includes(key)) {
+    // Already paid: report what it would have paid, change nothing.
+    const { report } = settleMatch({ ...p0, settled: [] }, x, now);
+    return { profile: p0, report };
+  }
   const season = withSeason(p0, now);
   let p = season.profile;
   const r = x.result;
@@ -88,6 +102,21 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
   if (k.gain.cred) cred.push({ label: 'Mastery rewards', amount: k.gain.cred });
   p = { ...p, dust: k.purse.dust, collection: k.purse.collection };
 
+  // Rig Mastery: Telemetry XP and the Live Damage Counter
+  let mastery: Report['mastery'];
+  const track = trackFor(x.loadout.rig);
+  if (track) {
+    const finished = !(r.reason === 'disconnect' && r.winner !== 'p1');
+    const xp = matchXp(track, {
+      mode: x.mode, won, finished, streakBefore: p0.stats.streak, fuses: x.fuses,
+      passive: x.tel?.passive?.p1, ocTurns: overclockTurnWins(x.log, track.surges.overclockTurn.tags),
+    });
+    const up = addXp(p, track.rig, xp.total);
+    p = up.profile;
+    if (finished && r.reason === 'score') p = withDamage(p, track.rig, r.scores.p1);
+    mastery = { rig: track.rig, xp: xp.total, weight: xp.weight, lines: xp.lines, from: up.from, to: up.to, auto: up.auto, pending: pendingLevels(p, track.rig).length };
+  }
+
   const credTotal = cred.reduce((a, l) => a + l.amount, 0);
   const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals));
   p = recordMatch(p, {
@@ -96,11 +125,11 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
     mode: x.mode, ...(shards ? { shards: shards.delta } : {}),
   }, sum, now, x.mode !== 'port');
   return {
-    profile: { ...p, mode: x.mode },
+    profile: { ...p, mode: x.mode, ...(key ? { settled: [key, ...(p.settled ?? [])].slice(0, SETTLED_KEPT) } : {}) },
     report: {
       mode: x.mode, cred, credTotal, shards, mmr, dust: k.gain.dust, kernel: k.gain,
       kl: { before: klBefore, after: kernelLevel(p.collection) }, breach,
-      ...(season.payout ? { season: { payout: season.payout, tier: season.tier ?? '' } } : {}),
+      ...(season.payout ? { season: { payout: season.payout, tier: season.tier ?? '' } } : {}), mastery,
     },
   };
 }

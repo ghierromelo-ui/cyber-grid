@@ -112,7 +112,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
         mode={setup?.mode ?? 'ladder'} modeLabel={modeDef(setup?.mode ?? 'ladder').name}
         rivalLabel={setup ? `${modeDef(setup.mode).name} · ${botFor(setup.rating).label}` : undefined}
         ai={setup ? botFor(setup.rating) : undefined} rematchLabel={setup?.mode === 'breach' ? 'Retry node' : setup?.mode === 'port' ? 'Run lobby again' : 'Play again'}
-        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)}
+        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)} emotes={profile.unlocks?.filter((u) => u.startsWith('emote.'))}
         onFinish={onFinish} onRematch={tutorial ? () => play({ mode: 'ladder' }) : rematch} onExit={() => { setScreen('hub'); setMatch(null); }} />
     );
   }

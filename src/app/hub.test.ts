@@ -4,7 +4,7 @@ import {
   newReplayLog, resolveTurn, type MatchState,
 } from '../engine';
 import { TIERS, applyShards, botFor, floorFor, matchRating, newLadder, rollSeason, rootPosition, seasonAt, tierOf, updateMmr } from './ladder';
-import { FINISHES, FORK_COST, MAX_TIER, applyKernelMatch, fork, kernelLevel, masteryLevel, upgrade, type Purse } from './kernel';
+import { FINISHES, FORK_COST, MAX_TIER, applyKernelMatch, fork, forkPool, kernelLevel, masteryLevel, reroll, upgrade, type Purse } from './kernel';
 import { breachNodes, nodeOpen, parsePort, portCode } from './modes';
 import { newProfile } from './profile';
 import { settleMatch } from './settle';
@@ -97,15 +97,35 @@ describe('Kernel Level, Fork and Mastery (cosmetic only)', () => {
     expect(kernelLevel(r.purse.collection)).toBe(FINISHES[1].kl);
     expect(upgrade(purse(0, 5), 'edge-blade').ok).toBe(false);
   });
-  it('only Prime Modules Fork, each look once; Fork frames need their Shop item', () => {
-    expect(fork(purse(999, 99, MAX_TIER - 1), 'edge-blade', 'ink', 'sparks').ok).toBe(false);
-    const r = fork(purse(999, 99, MAX_TIER), 'edge-blade', 'ink', 'sparks');
+  it('Forks roll an unowned look from the pool, deterministically; Fork frames and unlocks widen the pool', () => {
+    const ctx = { seed: 7 };
+    expect(fork(purse(999, 99, MAX_TIER - 1), 'edge-blade', ctx).ok).toBe(false);
+    const r = fork(purse(999, 99, MAX_TIER), 'edge-blade', ctx);
     expect(r.ok).toBe(true);
-    expect(r.purse.collection['edge-blade'].forks).toEqual(['ink:sparks']);
+    expect(r.key).toBe(fork(purse(999, 99, MAX_TIER), 'edge-blade', ctx).key);
+    expect(forkPool(ctx)).toContain(r.key);
+    expect(r.purse.collection['edge-blade'].forks).toEqual([r.key]);
     expect(kernelLevel(r.purse.collection) - kernelLevel(purse(0, 0, MAX_TIER).collection)).toBe(FORK_COST.kl);
-    expect(fork(r.purse, 'edge-blade', 'ink', 'sparks').ok).toBe(false);
-    expect(fork(purse(999, 99, MAX_TIER), 'edge-blade', 'chrome', 'frost').ok).toBe(false);
-    expect(fork(purse(999, 99, MAX_TIER), 'edge-blade', 'chrome', 'frost', { 'fork-chrome': 1 }).ok).toBe(true);
+    const r2 = fork({ ...r.purse, dust: 999, collection: { 'edge-blade': { ...r.purse.collection['edge-blade'], bits: 99 } } }, 'edge-blade', ctx);
+    expect(r2.key).not.toBe(r.key);
+    expect(forkPool(ctx).some((k) => k.startsWith('chrome:'))).toBe(false);
+    expect(forkPool({ seed: 7, owned: { 'fork-chrome': 1 } }).some((k) => k.startsWith('chrome:'))).toBe(true);
+    expect(forkPool({ seed: 7, unlocks: ['fork.halftone-crimson'] }).some((k) => k.startsWith('halftone-crimson:'))).toBe(true);
+    expect(forkPool({ seed: 7, owned: { 'fork-chrome': 1, 'fork-obsidian': 1 }, unlocks: ['fork.halftone-crimson'] }).some((k) => k.includes('prism-foil') || k.includes('gold-lightning'))).toBe(false);
+  });
+  it('Reroll Coins swap the newest roll; universal Sync-Bits top up a Module', () => {
+    const ctx = { seed: 3 };
+    const f = fork(purse(999, 99, MAX_TIER), 'edge-blade', ctx);
+    expect(reroll(f.purse, 'edge-blade', ctx).ok).toBe(false);
+    const r = reroll({ ...f.purse, rerolls: 2 }, 'edge-blade', ctx);
+    expect(r.ok).toBe(true);
+    expect(r.purse.rerolls).toBe(1);
+    expect(r.purse.collection['edge-blade'].forks).toEqual([r.key]);
+    expect(r.key).not.toBe(f.key);
+    const u = upgrade({ dust: 25, ubits: 4, collection: { 'edge-blade': { tier: 0, bits: 1 } } }, 'edge-blade');
+    expect(u.ok).toBe(true);
+    expect(u.purse.ubits).toBe(0);
+    expect(upgrade({ dust: 25, ubits: 3, collection: { 'edge-blade': { tier: 0, bits: 1 } } }, 'edge-blade').ok).toBe(false);
   });
   it('matches give Sync-Bits to the Modules played and pay Mastery levels', () => {
     let p: Purse = { dust: 0, collection: {} };

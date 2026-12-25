@@ -159,7 +159,7 @@ export type BotAction = 'fire' | 'draw' | 'warp' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
-export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose; skin?: string }) {
+export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin, aura }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose; skin?: string; aura?: string }) {
   const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
@@ -170,6 +170,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
     <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p === 'hero' ? 'stand pose-hero' : p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} style={skin ? { filter: skin } : undefined}>
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
+      {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
         {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
       </g>
@@ -178,5 +179,39 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       )}
       {mood === 'think' && <g className="dots" fill={k.E} filter={k.glow}><circle cx="122" cy="24" r="2.5" /><circle cx="131" cy="15" r="3.2" /><circle cx="142" cy="5" r="4" /></g>}
     </svg>
+  );
+}
+
+/** Master Chassis aura: fanned gold-white energy-feather wings and a plasma plume, drawn behind the frame. */
+const FEATHERS = Array.from({ length: 7 }, (_, i) => {
+  const ang = 192 + i * 17, len = 64 - i * 6, rad = (ang * Math.PI) / 180;
+  return { ang, len, cx: 76 + Math.cos(rad) * len * 0.52, cy: 64 + Math.sin(rad) * len * 0.52, ry: 5.2 - i * 0.45 };
+});
+function SolarAura({ uid }: { uid: string }) {
+  const wing = (
+    <>
+      {FEATHERS.map((f, i) => (
+        <g key={i} className="fth" style={{ animationDelay: `${i * 0.12}s` }}>
+          <ellipse cx={f.cx} cy={f.cy} rx={f.len / 2} ry={f.ry} transform={`rotate(${f.ang} ${f.cx} ${f.cy})`} fill={`url(#${uid}wg)`} />
+          <ellipse cx={f.cx} cy={f.cy} rx={f.len / 2 - 2} ry={0.8} transform={`rotate(${f.ang} ${f.cx} ${f.cy})`} fill="#fff" opacity=".9" />
+        </g>
+      ))}
+    </>
+  );
+  return (
+    <g className="aura-solar" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${uid}wg`} cx=".9" cy=".5" r="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".45" stopColor="#ffe08a" stopOpacity=".85" /><stop offset="1" stopColor="#ffb347" stopOpacity=".05" />
+        </radialGradient>
+        <radialGradient id={`${uid}pl`} cx=".5" cy=".2" r=".8">
+          <stop offset="0" stopColor="#fff" /><stop offset=".35" stopColor="#ffd86b" /><stop offset=".8" stopColor="#ff7a1f" stopOpacity=".4" /><stop offset="1" stopColor="#ff4d00" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g className="aw l">{wing}</g>
+      <g className="aw r" transform="translate(160 0) scale(-1 1)">{wing}</g>
+      <ellipse className="plume" cx="80" cy="118" rx="16" ry="40" fill={`url(#${uid}pl)`} />
+      <ellipse className="plume p2" cx="80" cy="112" rx="9" ry="30" fill={`url(#${uid}pl)`} />
+    </g>
   );
 }

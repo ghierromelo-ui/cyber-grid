@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "rigId": "STRIKER-01",
+      "xp": {
+        "complete": 100,
+        "win": 60,
+        "streakStep": 10,
+        "streakCap": 50,
+        "modeWeight": {
+          "ladder": 1,
+          "breach": 1,
+          "sandbox": 0.5,
+          "port": 0
+        }
+      },
+      "surges": {
+        "fuse": 40,
+        "passive": {
+          "keys": [
+            "striker.refund",
+            "striker.finalBoost"
+          ],
+          "xp": 15
+        },
+        "overclockTurn": {
+          "tags": [
+            "blade",
+            "pulse"
+          ],
+          "xp": 30
+        },
+        "collection": {
+          "tags": [
+            "blade",
+            "pulse",
+            "overclock"
+          ],
+          "upgrade": 25,
+          "fork": 60
+        }
+      },
+      "levels": [
+        {
+          "level": 1,
+          "xpRequired": 100,
+          "rewardId": "striker.boot-log",
+          "rewardType": "BADGE",
+          "isClaimable": false
+        },
+        {
+          "level": 2,
+          "xpRequired": 240,
+          "rewardId": "striker.bits-100",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 3,
+          "xpRequired": 420,
+          "rewardId": "striker.title-cadet",
+          "rewardType": "TITLE",
+          "isClaimable": true
+        },
+        {
+          "level": 4,
+          "xpRequired": 640,
+          "rewardId": "striker.reroll-1a",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 5,
+          "xpRequired": 900,
+          "rewardId": "striker.emotes-1",
+          "rewardType": "EMOTE_PACK",
+          "isClaimable": true
+        },
+        {
+          "level": 6,
+          "xpRequired": 1200,
+          "rewardId": "striker.slot-1",
+          "rewardType": "CUSTOM_SLOT",
+          "isClaimable": true
+        },
+        {
+          "level": 7,
+          "xpRequired": 1540,
+          "rewardId": "striker.dust-150",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 8,
+          "xpRequired": 1920,
+          "rewardId": "striker.badge-core",
+          "rewardType": "BADGE",
+          "isClaimable": true
+        },
+        {
+          "level": 9,
+          "xpRequired": 2340,
+          "rewardId": "striker.reroll-1b",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 10,
+          "xpRequired": 2800,
+          "rewardId": "striker.shader-amber",
+          "rewardType": "RIG_SHADER",
+          "isClaimable": true
+        },
+        {
+          "level": 11,
+          "xpRequired": 3300,
+          "rewardId": "striker.bits-150",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 12,
+          "xpRequired": 3840,
+          "rewardId": "striker.hit-crimson",
+          "rewardType": "HIT_VFX",
+          "isClaimable": true
+        },
+        {
+          "level": 13,
+          "xpRequired": 4420,
+          "rewardId": "striker.title-first",
+          "rewardType": "TITLE",
+          "isClaimable": true
+        },
+        {
+          "level": 14,
+          "xpRequired": 5040,
+          "rewardId": "striker.reroll-2a",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 15,
+          "xpRequired": 5700,
+          "rewardId": "striker.emotes-2",
+          "rewardType": "EMOTE_PACK",
+          "isClaimable": true
+        },
+        {
+          "level": 16,
+          "xpRequired": 6400,
+          "rewardId": "striker.slot-2",
+          "rewardType": "CUSTOM_SLOT",
+          "isClaimable": true
+        },
+        {
+          "level": 17,
+          "xpRequired": 7140,
+          "rewardId": "striker.dust-250",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 18,
+          "xpRequired": 7920,
+          "rewardId": "striker.stinger-turbine",
+          "rewardType": "AUDIO_STINGER",
+          "isClaimable": true
+        },
+        {
+          "level": 19,
+          "xpRequired": 8740,
+          "rewardId": "striker.reroll-2b",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 20,
+          "xpRequired": 9600,
+          "rewardId": "striker.skin-valkyrie",
+          "rewardType": "RIG_SKIN",
+          "isClaimable": true
+        },
+        {
+          "level": 21,
+          "xpRequired": 10500,
+          "rewardId": "striker.bits-200",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 22,
+          "xpRequired": 11440,
+          "rewardId": "striker.fork-halftone",
+          "rewardType": "FORK_FINISH",
+          "isClaimable": true
+        },
+        {
+          "level": 23,
+          "xpRequired": 12420,
+          "rewardId": "striker.title-architect",
+          "rewardType": "TITLE",
+          "isClaimable": true
+        },
+        {
+          "level": 24,
+          "xpRequired": 13440,
+          "rewardId": "striker.reroll-2c",
+          "rewardType": "CURRENCY",
+          "isClaimable": true
+        },
+        {
+          "level": 25,
+          "xpRequired": 14500,
+          "rewardId": "striker.emotes-3",
+          "rewardType": "EMOTE_PACK",
+          "isClaimable": true
+        },
+        {
+          "level": 26,
+          "xpRequired": 15600,
+          "rewardId": "striker.trim-bus",
+          "rewardType": "BOARD_TRIM",
+          "isClaimable": true
+        },
+        {
+          "level": 27,
+          "xpRequired": 16740,
+          "rewardId": "striker.god-fork",
+          "rewardType": "GUARANTEED_FORK",
+          "isClaimable": true
+        },
+        {
+          "level": 28,
+          "xpRequired": 17920,
+          "rewardId": "striker.slot-3",
+          "rewardType": "CUSTOM_SLOT",
+          "isClaimable": true
+        },
+        {
+          "level": 29,
+          "xpRequired": 19140,
+          "rewardId": "striker.crest-apex",
+          "rewardType": "BADGE",
+          "isClaimable": true
+        },
+        {
+          "level": 30,
+          "xpRequired": 20400,
+          "rewardId": "striker.master-chassis",
+          "rewardType": "MASTER_CHASSIS",
+          "isClaimable": true
+        }
+      ]
+    }
+  ]
+}

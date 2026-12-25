@@ -12,6 +12,7 @@ import { paintById } from './paints';
 import type { LadderState } from './ladder';
 import type { Collection } from './kernel';
 import type { BreachState, ModeId, PortSetup } from './modes';
+import type { RigMastery } from './mastery';
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
@@ -55,6 +56,18 @@ export interface Profile {
   /** Last Battle Hub mode picked, and the last Port Direct lobby. */
   mode?: ModeId;
   port?: PortSetup;
+  /** Rig Mastery tracks: Telemetry XP, claimed levels, Live Damage Counter. */
+  mastery?: Partial<Record<RigId, RigMastery>>;
+  /** Cosmetics unlocked on Mastery tracks (titles, emotes, badges, paints, VFX, ...). */
+  unlocks?: string[];
+  /** What you show: title, badge, hit VFX, Chain-Fuse stinger, board trim (unlock ids). */
+  wear?: { title?: string; badge?: string; hitFx?: string; stinger?: string; trim?: string };
+  /** Universal Sync-Bits and Fork Reroll Coins. */
+  ubits?: number; rerolls?: number;
+  /** Extra deck slots from Mastery tracks. */
+  slots?: number;
+  /** Matches already settled (replay keys), so a reconnect can't pay twice. */
+  settled?: string[];
 }
 
 export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
@@ -63,10 +76,14 @@ export const rigsOf = (p: Profile) => unlockedRigs(walletOf(p));
 /** Everything cosmetic for a frame: a free paint wins over the equipped Shop skin. */
 export function looksFor(p: Profile, rig: RigId): Looks {
   const l = looksOf(walletOf(p), rig);
-  const paint = paintById(p.paint?.[rig]);
-  return paint ? { ...l, skin: paint.filter || undefined } : l;
+  const pt = paintById(p.paint?.[rig]);
+  // A Mastery paint only counts while it is unlocked and fits this frame.
+  const paint = pt && (!pt.unlock || (p.unlocks?.includes(pt.unlock) && (!pt.rigs || pt.rigs.includes(rig)))) ? pt : undefined;
+  const w = p.wear ?? {};
+  const base = paint ? { ...l, skin: paint.filter || undefined, aura: paint.aura } : l;
+  return { ...base, title: w.title, badge: w.badge, hitFx: w.hitFx, stinger: w.stinger, trim: w.trim };
 }
-export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);
+export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0) + (p.slots ?? 0);
 
 export const MAX_LOADOUTS = 5;
 export const TAGLINE_MAX = 60;

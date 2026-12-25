@@ -7,8 +7,12 @@
 //  • Flux-Dust is shared: earned from matches and Firewall Breach nodes.
 //  • Upgrading spends both, moves the Module one finish up and raises your
 //    Kernel Level (KL). KL is the sum of every upgrade and Fork you own.
-//  • A Module at the top finish (Prime) can Fork: you choose a new finish
-//    and flare for an alternate look. Forks raise KL and Mastery.
+//  • A Module at the top finish (Prime) can Fork: it rolls a finish + flare
+//    you don't own yet from your Fork pool (deterministic per profile, so a
+//    reload can't re-roll it). A Fork Reroll Coin swaps the newest roll for
+//    another. Shop Fork frames and Rig Mastery add finishes to the pool.
+//    Forks raise KL and Mastery.
+//  • Universal Sync-Bits (from Rig Mastery) top up any Module's own bits.
 //  • Mastery: each Module has its own track. Playing it and Forking it earn
 //    Mastery XP; each level pays Flux-Dust, and some pay Cred.
 import { MODULES } from '../engine';
@@ -22,6 +26,9 @@ export interface ModuleProgress {
   show?: string;
   /** Mastery XP. */
   mxp?: number;
+  /** Newest rolled Fork (what a Reroll Coin replaces) and how many re-rolls so far. */
+  last?: string;
+  rolls?: number;
 }
 export type Collection = Record<string, ModuleProgress>;
 
@@ -37,16 +44,37 @@ export const FINISHES: FinishTier[] = [
 ];
 export const MAX_TIER = FINISHES.length - 1;
 
-export interface ForkPart { id: string; name: string; /** Shop entitlement needed (Fork frames). */ item?: string }
+export interface ForkPart {
+  id: string; name: string;
+  /** Shop entitlement needed (Fork frames). */ item?: string;
+  /** Rig Mastery unlock needed. */ unlock?: string;
+  /** Never rolled: only granted by a guaranteed Fork reward. */ exclusive?: boolean;
+}
 export const FORK_FINISHES: ForkPart[] = [
   { id: 'ink', name: 'Ink' }, { id: 'gilded', name: 'Gilded' }, { id: 'negative', name: 'Negative' },
   { id: 'noir', name: 'Neon Noir' }, { id: 'glitch', name: 'Glitch' },
   { id: 'chrome', name: 'Chrome', item: 'fork-chrome' }, { id: 'obsidian', name: 'Obsidian', item: 'fork-obsidian' },
+  { id: 'halftone-crimson', name: 'Halftone Crimson', unlock: 'fork.halftone-crimson' },
+  { id: 'prism-foil', name: 'Prism-Foil', exclusive: true },
 ];
 export const FORK_FLARES: ForkPart[] = [
   { id: 'sparks', name: 'Sparks' }, { id: 'embers', name: 'Embers' }, { id: 'frost', name: 'Frost' },
   { id: 'circuit', name: 'Circuit' }, { id: 'static', name: 'Static' },
+  { id: 'gold-lightning', name: 'Gold Lightning', exclusive: true },
 ];
+export const forkName = (key: string) => {
+  const [a, b] = key.split(':');
+  return `${FORK_FINISHES.find((f) => f.id === a)?.name ?? a} · ${FORK_FLARES.find((f) => f.id === b)?.name ?? b}`;
+};
+/** What a Fork can roll into, given Shop items and Mastery unlocks. */
+export interface ForkCtx { owned?: Record<string, number>; unlocks?: string[]; seed: number }
+const available = (f: ForkPart, c: ForkCtx) => !f.exclusive && (!f.item || !!c.owned?.[f.item]) && (!f.unlock || !!c.unlocks?.includes(f.unlock));
+export function forkPool(c: ForkCtx): string[] {
+  const fins = FORK_FINISHES.filter((f) => available(f, c)), fls = FORK_FLARES.filter((f) => available(f, c));
+  return fins.flatMap((f) => fls.map((l) => `${f.id}:${l.id}`));
+}
+/** FNV-1a: a stable pick, so the same profile and Module always roll the same way. */
+function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 export const FORK_COST = { bits: 25, dust: 150, kl: 2, mxp: 10 } as const;
 
 /** Mastery XP needed for each level (index = level − 1). */
@@ -67,7 +95,17 @@ export function kernelLevel(c: Collection | undefined): number {
   return kl;
 }
 
-export interface Purse { dust: number; collection: Collection }
+export interface Purse {
+  dust: number; collection: Collection;
+  /** Universal Sync-Bits (spent after the Module's own). */ ubits?: number;
+  /** Fork Reroll Coins. */ rerolls?: number;
+}
+/** Pay `need` Sync-Bits: the Module's own first, then universal. */
+function payBits(own: number, ubits: number, need: number): { own: number; ubits: number } | null {
+  if (own + ubits < need) return null;
+  const fromOwn = Math.min(own, need);
+  return { own: own - fromOwn, ubits: ubits - (need - fromOwn) };
+}
 
 export type KernelError = string;
 /** Upgrade one Module one tier. */
@@ -75,30 +113,50 @@ export function upgrade(p: Purse, id: string): { purse: Purse; ok: boolean; erro
   const cur = progressOf(p.collection, id);
   if (cur.tier >= MAX_TIER) return { purse: p, ok: false, error: 'Already Prime. Fork it for a new look.' };
   const next = FINISHES[cur.tier + 1];
-  if (cur.bits < next.bits) return { purse: p, ok: false, error: `Needs ${next.bits - cur.bits} more Sync-Bits (play it in matches).` };
+  const paid = payBits(cur.bits, p.ubits ?? 0, next.bits);
+  if (!paid) return { purse: p, ok: false, error: `Needs ${next.bits - cur.bits - (p.ubits ?? 0)} more Sync-Bits (play it in matches).` };
   if (p.dust < next.dust) return { purse: p, ok: false, error: `Needs ${next.dust - p.dust} more Flux-Dust.` };
-  return { purse: { dust: p.dust - next.dust, collection: { ...p.collection, [id]: { ...cur, tier: cur.tier + 1, bits: cur.bits - next.bits } } }, ok: true };
+  return { purse: { ...p, dust: p.dust - next.dust, ubits: paid.ubits, collection: { ...p.collection, [id]: { ...cur, tier: cur.tier + 1, bits: paid.own } } }, ok: true };
 }
 
-/** Fork a Prime Module into a chosen finish and flare. Returns any Mastery level-ups. */
-export function fork(p: Purse, id: string, finish: string, flare: string, owned: Record<string, number> = {}):
-  { purse: Purse; ok: boolean; error?: KernelError; levels?: number[] } {
+/** Fork a Prime Module: roll an unowned look from the pool. Returns the look and any Mastery level-ups. */
+export function fork(p: Purse, id: string, c: ForkCtx):
+  { purse: Purse; ok: boolean; error?: KernelError; levels?: number[]; key?: string } {
   const cur = progressOf(p.collection, id);
-  const fin = FORK_FINISHES.find((f) => f.id === finish), fl = FORK_FLARES.find((f) => f.id === flare);
-  if (!fin || !fl) return { purse: p, ok: false, error: 'Unknown finish or flare.' };
   if (cur.tier < MAX_TIER) return { purse: p, ok: false, error: 'Upgrade it to Prime first.' };
-  if (fin.item && !owned[fin.item]) return { purse: p, ok: false, error: `${fin.name} needs its Fork frame from the Shop.` };
-  const key = `${finish}:${flare}`;
-  if (cur.forks?.includes(key)) return { purse: p, ok: false, error: 'You already own this Fork.' };
-  if (cur.bits < FORK_COST.bits) return { purse: p, ok: false, error: `Needs ${FORK_COST.bits - cur.bits} more Sync-Bits.` };
+  const options = forkPool(c).filter((x) => !cur.forks?.includes(x));
+  if (!options.length) return { purse: p, ok: false, error: 'You own every look in your Fork pool. Unlock more finishes first.' };
+  const paid = payBits(cur.bits, p.ubits ?? 0, FORK_COST.bits);
+  if (!paid) return { purse: p, ok: false, error: `Needs ${FORK_COST.bits - cur.bits - (p.ubits ?? 0)} more Sync-Bits.` };
   if (p.dust < FORK_COST.dust) return { purse: p, ok: false, error: `Needs ${FORK_COST.dust - p.dust} more Flux-Dust.` };
+  const key = options[hash(`${c.seed}:${id}:${cur.forks?.length ?? 0}:${cur.rolls ?? 0}`) % options.length];
   const before = masteryLevel(cur.mxp), mxp = (cur.mxp ?? 0) + FORK_COST.mxp;
   const levels = range(before + 1, masteryLevel(mxp));
   const dust = p.dust - FORK_COST.dust + levels.reduce((a, l) => a + masteryReward(l).dust, 0);
   return {
-    purse: { dust, collection: { ...p.collection, [id]: { ...cur, bits: cur.bits - FORK_COST.bits, forks: [...(cur.forks ?? []), key], show: key, mxp } } },
-    ok: true, levels,
+    purse: { ...p, dust, ubits: paid.ubits, collection: { ...p.collection, [id]: { ...cur, bits: paid.own, forks: [...(cur.forks ?? []), key], show: key, mxp, last: key } } },
+    ok: true, levels, key,
   };
+}
+
+/** Spend a Fork Reroll Coin: swap this Module's newest Fork roll for another unowned look. */
+export function reroll(p: Purse, id: string, c: ForkCtx): { purse: Purse; ok: boolean; error?: KernelError; key?: string } {
+  const cur = progressOf(p.collection, id);
+  if (!cur.last || !cur.forks?.includes(cur.last)) return { purse: p, ok: false, error: 'Fork this Module first: a coin re-rolls its newest Fork.' };
+  if (!(p.rerolls ?? 0)) return { purse: p, ok: false, error: 'No Fork Reroll Coins. Earn them on a Rig Mastery track.' };
+  const options = forkPool(c).filter((x) => !cur.forks!.includes(x));
+  if (!options.length) return { purse: p, ok: false, error: 'No other look left in your Fork pool.' };
+  const rolls = (cur.rolls ?? 0) + 1;
+  const key = options[hash(`${c.seed}:${id}:reroll:${rolls}`) % options.length];
+  const forks = cur.forks.map((x) => (x === cur.last ? key : x));
+  return { purse: { ...p, rerolls: (p.rerolls ?? 1) - 1, collection: { ...p.collection, [id]: { ...cur, forks, show: key, last: key, rolls } } }, ok: true, key };
+}
+
+/** A guaranteed Fork (reward): adds the look directly, any tier, no cost. */
+export function grantFork(c: Collection, id: string, key: string): Collection {
+  const cur = progressOf(c, id);
+  if (cur.forks?.includes(key)) return c;
+  return { ...c, [id]: { ...cur, forks: [...(cur.forks ?? []), key], show: key } };
 }
 const range = (a: number, b: number) => (b < a ? [] : Array.from({ length: b - a + 1 }, (_, i) => a + i));
 
@@ -125,7 +183,7 @@ export function applyKernelMatch(p: Purse, played: string[], won: boolean, dust:
     collection[id] = { ...cur, bits: cur.bits + b, mxp };
     gain.bits[id] = b;
   }
-  return { purse: { dust: p.dust + gain.dust, collection }, gain };
+  return { purse: { ...p, dust: p.dust + gain.dust, collection }, gain };
 }
 
 /** CSS classes for a card's look: tier finish, or the Fork on display. */

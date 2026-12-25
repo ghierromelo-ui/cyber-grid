@@ -1561,3 +1561,118 @@ details.more > :not(summary){margin-top:6px}
 .inspector{grid-template-rows:auto auto auto;align-content:start}
 .inspector .kpanel{margin-bottom:12px}
 .bc-tier{left:50%;bottom:auto;top:10px;transform:translateX(-50%);padding:2px 6px;border-radius:8px;background:rgba(5,8,40,.7);font-size:9px;white-space:nowrap}
+
+/* ═══ v9: Rig Mastery ═══ */
+/* Lobby: Mastery Frame + Live Damage Counter */
+.portrait.mframe{position:relative}
+.portrait.mframe::before{content:"";position:absolute;inset:-6% 2%;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 0deg,transparent 0 12%,#ff2a4a 18%,#ffd86b 24%,transparent 30% 62%,#ff2a4a 68%,#ffd86b 74%,transparent 80%);
+  -webkit-mask:radial-gradient(closest-side,transparent 92%,#000 94%);mask:radial-gradient(closest-side,transparent 92%,#000 94%);animation:kt-spin 9s linear infinite;opacity:.9}
+.dmgcounter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:16px;text-align:left;color:#fff;
+  background:linear-gradient(100deg,rgba(255,42,74,.22),rgba(10,16,80,.55) 55%);border:1px solid rgba(255,42,74,.55);box-shadow:0 0 18px rgba(255,42,74,.18)}
+.dc-lv{display:grid;justify-items:center;width:58px;height:58px;place-content:center;border-radius:50%;background:radial-gradient(circle,#3a0a18,#12062a);box-shadow:0 0 0 2px #ff2a4a,0 0 14px rgba(255,42,74,.6);line-height:1}
+.dc-lv small{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3c0}.dc-lv b{font-size:24px}
+.dc-main{display:grid;min-width:0;line-height:1.15}
+.dc-main small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ff9aac}
+.dc-num{font-family:ui-monospace,Menlo,monospace;font-size:26px;color:#ffd86b;text-shadow:0 0 10px rgba(255,216,107,.5)}
+.dc-main .dim{font-size:12px}
+.ptitle{display:inline-block;margin:2px 0 4px;padding:2px 10px;border-radius:10px;font-size:13px;font-weight:700;letter-spacing:.04em;color:#ffd86b;background:rgba(255,216,107,.12);box-shadow:inset 0 0 0 1px rgba(255,216,107,.45)}
+.mbadge{display:inline-grid;place-items:center;width:1.3em;height:1.3em;margin-left:8px;border-radius:50%;font-size:.7em;font-style:normal;vertical-align:middle}
+.mbadge.bdg-core{color:#fff;background:radial-gradient(circle,#ff5a7a,#8a0020);animation:bdg-pulse 1.4s ease-in-out infinite}
+.mbadge.bdg-apex{color:#3a2400;background:conic-gradient(#ffd86b,#fff6cf,#ffb347,#ffd86b);animation:bdg-spin 4s linear infinite}
+@keyframes bdg-pulse{50%{box-shadow:0 0 0 4px rgba(255,42,74,.35),0 0 14px #ff2a4a}}
+@keyframes bdg-spin{50%{box-shadow:0 0 14px #ffd86b;filter:brightness(1.25)}}
+
+/* Track */
+.mtrack{display:grid;gap:10px}
+.mt-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+@media(max-width:460px){.mt-head{grid-template-columns:auto minmax(0,1fr)}.mt-head #claim-all{grid-column:1/-1}}
+.mt-lv{display:grid;justify-items:center;line-height:1}.mt-lv b{font-size:34px;color:#ffd86b}.mt-lv small{font-size:11px;color:#b9c0f0}
+.mt-xp{display:grid;gap:4px;min-width:0}
+.mt-nodes{list-style:none;margin:0;padding:6px 2px 10px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;position:relative}
+.mt-nodes li{flex:none;scroll-snap-align:center}
+.mt-node{position:relative;width:92px;min-height:118px;display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 6px;border-radius:14px;color:#fff;text-align:center;
+  background:rgba(255,255,255,.05);border:1px solid var(--edge)}
+.mt-node.big{width:108px;background:linear-gradient(180deg,rgba(255,216,107,.16),rgba(255,255,255,.04))}
+.mt-node .mn-lv{font-size:12px;font-weight:800;color:#b9c0f0}
+.mt-node i{font-style:normal;font-size:28px;line-height:1.1;color:#9fe8ff}
+.mt-node small{font-size:11px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mt-node.locked{opacity:.45}.mt-node.locked i{filter:grayscale(1)}
+.mt-node.next{opacity:.8;border-style:dashed}
+.mt-node.ready{border-color:#ffd86b;box-shadow:0 0 0 2px #ffd86b,0 0 16px rgba(255,216,107,.5);animation:mn-ready 1.6s ease-in-out infinite}
+.mt-node.ready i{color:#ffd86b}
+.mt-node.got{border-color:rgba(61,255,197,.6)}.mt-node.got i{color:var(--mint)}
+.mn-check{position:absolute;top:6px;right:8px;color:var(--mint);font-weight:800}
+.mn-dot{position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:#ff3f86;box-shadow:0 0 8px #ff3f86}
+@keyframes mn-ready{50%{transform:translateY(-3px)}}
+.mt-node.t-master_chassis i,.mt-node.t-guaranteed_fork i{color:#ffd86b;text-shadow:0 0 10px #ffd86b}
+.wardrobe{display:grid;gap:6px}
+.wardrobe .toggle span{display:grid}
+.emote-list{display:flex;flex-wrap:wrap;gap:6px}
+.emote-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;background:rgba(255,255,255,.08);font-size:13px}
+.emote-chip i{font-style:normal}.emote-chip.anim i{animation:bdg-pulse 1.2s infinite;border-radius:50%}
+
+/* Unlock burst */
+.unlockburst{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(3,5,30,.55);animation:bh-in .25s ease-out}
+.ub-rays{position:absolute;width:140vmax;height:140vmax;background:repeating-conic-gradient(rgba(255,216,107,.16) 0 8deg,transparent 8deg 20deg);animation:kt-spin 14s linear infinite;
+  -webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%)}
+.ub-card{position:relative;display:grid;gap:8px;justify-items:center;min-width:260px;max-width:90vw;padding:22px 26px;border-radius:22px;background:linear-gradient(180deg,#1a238f,#0a0f52);
+  box-shadow:0 0 0 3px #ffd86b,0 0 50px rgba(255,216,107,.55);animation:ub-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.ub-kick{font-size:28px;font-weight:800;font-style:italic;letter-spacing:.08em;text-transform:uppercase;color:#ffd86b;text-shadow:0 0 16px #ffd86b}
+.ub-item{display:flex;align-items:center;gap:10px;font-size:16px;opacity:0;animation:ub-item .4s ease-out forwards}
+.ub-item i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(255,216,107,.18);color:#ffd86b}
+@keyframes ub-pop{from{transform:scale(.4);opacity:0}}
+@keyframes ub-item{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Battle: emotes */
+.emotebtn{width:30px!important;height:30px!important;font-size:16px;margin-left:auto}
+.dock-mid{position:relative}
+.emotepick{position:absolute;bottom:100%;left:0;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px;border-radius:14px;background:#0b1160;box-shadow:0 0 0 1px var(--edge),0 10px 30px rgba(0,0,0,.5);min-width:240px}
+.emotepick button{display:flex;align-items:center;gap:6px;padding:8px;border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:13px;text-align:left;min-height:40px}
+.emotepick button i{font-style:normal;font-size:18px}
+.bubble.emote{font-weight:700;animation:ub-pop .35s cubic-bezier(.2,1.6,.4,1)}
+.bubble.emote i{font-style:normal}
+.bubble.emote.anim{background:linear-gradient(90deg,#fff6cf,#ffd86b,#fff6cf);background-size:200% 100%;animation:ub-pop .35s cubic-bezier(.2,1.6,.4,1),emote-shine 1.2s linear infinite}
+@keyframes emote-shine{to{background-position:-200% 0}}
+
+/* Battle: Crimson Spark Arcs hit VFX */
+.tfx.hv-crimson .ring{border-color:#ff2a4a;box-shadow:0 0 16px #ff2a4a,inset 0 0 10px #ff2a4a}
+.tfx .arc{position:absolute;left:50%;top:50%;width:46%;height:3px;transform-origin:0 50%;transform:rotate(var(--a)) scaleX(0);
+  background:linear-gradient(90deg,#fff,#ff2a4a 40%,transparent);filter:drop-shadow(0 0 4px #ff2a4a);clip-path:polygon(0 0,30% 100%,55% 0,80% 100%,100% 50%,0 100%);animation:arc-zap .55s ease-out forwards}
+@keyframes arc-zap{40%{transform:rotate(var(--a)) scaleX(1);opacity:1}100%{transform:rotate(calc(var(--a) + 20deg)) scaleX(1.15);opacity:0}}
+/* Board corner trim: Striker Bus Conduits */
+.trim-c{position:absolute;width:30%;height:30%;pointer-events:none;z-index:1;border:3px solid transparent;filter:drop-shadow(0 0 6px #ff2a4a)}
+.trim-c.tl{top:-5px;left:-5px;border-top-color:#ff2a4a;border-left-color:#ffd86b;border-top-left-radius:18px}
+.trim-c.tr{top:-5px;right:-5px;border-top-color:#ffd86b;border-right-color:#ff2a4a;border-top-right-radius:18px}
+.trim-c.bl{bottom:-5px;left:-5px;border-bottom-color:#ffd86b;border-left-color:#ff2a4a;border-bottom-left-radius:18px}
+.trim-c.br{bottom:-5px;right:-5px;border-bottom-color:#ff2a4a;border-right-color:#ffd86b;border-bottom-right-radius:18px}
+.trim-c::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px #ff2a4a;animation:conduit 2.4s linear infinite}
+.trim-c.tl::after{top:-5px;left:20%}.trim-c.tr::after{top:-5px;right:20%;animation-delay:.6s}
+.trim-c.bl::after{bottom:-5px;left:20%;animation-delay:1.2s}.trim-c.br::after{bottom:-5px;right:20%;animation-delay:1.8s}
+@keyframes conduit{0%,100%{opacity:.2}50%{opacity:1}}
+
+/* Master Chassis aura + Turn-5 finisher */
+.aura-solar .aw{transform-box:fill-box;animation:wing-beat 3.2s ease-in-out infinite}
+.aura-solar .aw.l{transform-origin:100% 80%}
+.aura-solar .aw.r{transform-origin:0% 80%}
+.aura-solar .plume{transform-box:fill-box;transform-origin:50% 0;animation:plume 0.9s ease-in-out infinite alternate;mix-blend-mode:screen}
+.aura-solar .plume.p2{animation-duration:.6s}
+@keyframes wing-beat{50%{filter:drop-shadow(0 0 6px #ffd86b) brightness(1.2)}}
+@keyframes plume{to{transform:scaleY(1.18) scaleX(.9);opacity:.75}}
+.finisher{position:absolute;inset:0;z-index:2;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+.finisher .fs-slash{position:absolute;width:160%;height:10px;background:linear-gradient(90deg,transparent,#fff 45%,#ffd86b 55%,transparent);box-shadow:0 0 30px #ffd86b;transform:rotate(-24deg) translateX(-120%);animation:fs-slash .7s .15s cubic-bezier(.6,0,.2,1) forwards}
+.finisher .fs-slash.s2{transform:rotate(24deg) translateX(120%);animation-name:fs-slash2;animation-delay:.4s}
+.finisher b{font-size:clamp(22px,6vw,44px);font-style:italic;font-weight:900;letter-spacing:.1em;color:#fff;text-shadow:0 0 18px #ffd86b,0 0 40px #ff7a1f;opacity:0;animation:fs-text 2.4s .7s ease-out forwards}
+@keyframes fs-slash{to{transform:rotate(-24deg) translateX(120%)}}
+@keyframes fs-slash2{to{transform:rotate(24deg) translateX(-120%)}}
+@keyframes fs-text{0%{opacity:0;transform:scale(1.6)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+
+/* Result: Rig Mastery */
+.rw-rigm{display:grid;gap:4px;justify-items:center;width:100%;max-width:420px;padding:8px 12px;border-radius:14px;background:rgba(255,42,74,.12);box-shadow:inset 0 0 0 1px rgba(255,42,74,.45);font-size:14px}
+.rw-rigm.up{animation:ub-pop .5s cubic-bezier(.2,1.6,.4,1)}
+.rw-pend{color:#ffd86b;font-weight:700}
+.kp-res em{font-style:normal;font-size:12px;color:#9fe8ff}
+.mint{color:var(--mint)}
+@media(prefers-reduced-motion:reduce){.portrait.mframe::before,.aura-solar *,.ub-rays,.mt-node.ready,.mbadge{animation:none!important}}
+.aura-solar .fth{animation:fth-glow 2.4s ease-in-out infinite}
+@keyframes fth-glow{50%{opacity:.7}}

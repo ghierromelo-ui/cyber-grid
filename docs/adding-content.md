@@ -84,3 +84,27 @@ and add a `.fk-<id>` CSS filter in `styles.css`.
 Rule twists live in `TWISTS` in `src/app/modes.ts`. Each is a `MatchRules`
 object (`overclock`, `finalDouble`, `handBonus`, `bandwidthBonus`). Node 1
 always uses the first twist (standard rules); the others rotate weekly.
+
+## Rig Mastery tracks (adding AEGIS-09 or CHRONO-07)
+
+Tracks are data, not code. To add one:
+
+1. Add rewards to `src/app/data/rewards_registry.json`. Each reward has an
+   `id`, a `type` (one of the 13 reward types), a `name`, a `desc` and a list of
+   `grants`:
+   - `{ "kind": "currency", "currency": "syncBits" | "fluxDust" | "forkReroll", "amount": n }`
+   - `{ "kind": "unlock", "id": "title.…" | "emote.…" | "badge.…" | "paint.…" | "hitfx.…" | "stinger.…" | "fork.…" | "trim.…" | "feature.boot-log.<rig>" }`
+   - `{ "kind": "slot", "amount": n }` (extra deck slots)
+   - `{ "kind": "godFork", "finish": "…", "flare": "…", "cards": ["…"] }` (the player picks the card)
+2. Add a track to `tracks` in `src/app/data/rig_mastery_config.json`, with
+   `rigId` set to the Rig's name (`"AEGIS-09"`), its XP weights, surges (passive
+   keys, Overclocked-turn tags, collection tags) and 30 `levels`.
+   `xpRequired` is cumulative; `isClaimable: false` grants the level automatically.
+3. Give new unlock ids a look: titles, badges, emotes and battle toggles in
+   `src/app/cosmetics.ts`; Rig paints (shaders, chassis palettes, master
+   chassis with an `aura`) in `src/app/paints.ts` with `unlock` and `rigs`; Fork
+   finishes in `FORK_FINISHES` with `unlock`.
+
+`src/app/mastery.test.ts` validates both files against
+`schemas/rig-mastery.schema.json` and `schemas/rewards-registry.schema.json`
+and checks that every `rewardId` exists with a matching type.

@@ -4,9 +4,10 @@ import { CardPic, Glyph } from './Art';
 import { audio } from './audio';
 import { TIPS } from './tips';
 import {
-  FINISHES, FORK_COST, FORK_FINISHES, FORK_FLARES, MASTERY_XP, MAX_TIER, finishClass, fork, masteryLevel, masteryReward, progressOf, upgrade,
-  type ModuleProgress,
+  FINISHES, FORK_COST, MASTERY_XP, MAX_TIER, finishClass, fork, forkName, forkPool, masteryLevel, masteryReward, progressOf, reroll, upgrade,
+  type ModuleProgress, type Purse,
 } from './kernel';
+import { withCollectionXp } from './mastery';
 import type { Profile } from './profile';
 
 /** Profile access for the Kernel controls (upgrade, Fork, Mastery). */
@@ -156,25 +157,33 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
 function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
   const { profile, save } = kit;
   const pr = progressOf(profile.collection, id);
-  const dust = profile.dust ?? 0;
-  const purse = { dust, collection: profile.collection ?? {} };
+  const dust = profile.dust ?? 0, ubits = profile.ubits ?? 0, rerolls = profile.rerolls ?? 0;
+  const purse: Purse = { dust, ubits, rerolls, collection: profile.collection ?? {} };
+  const ctx = { owned: profile.owned, unlocks: profile.unlocks, seed: profile.createdAt };
   const [msg, setMsg] = useState('');
-  const [fin, setFin] = useState(FORK_FINISHES[0].id);
-  const [fl, setFl] = useState(FORK_FLARES[0].id);
   const next = FINISHES[pr.tier + 1];
   const mlv = masteryLevel(pr.mxp);
   const mNext = MASTERY_XP[mlv];
-  const commit = (r: { purse: typeof purse; ok: boolean; error?: string }, ok: string, cred = 0) => {
+  const pool = forkPool(ctx);
+  const left = pool.filter((k) => !pr.forks?.includes(k)).length;
+  const commit = (r: { purse: Purse; ok: boolean; error?: string }, ok: string, opts: { cred?: number; surge?: 'upgrade' | 'fork' } = {}) => {
     if (!r.ok) { setMsg(r.error ?? 'Not yet.'); audio.sfx('debuff'); return; }
-    save({ ...profile, dust: r.purse.dust, collection: r.purse.collection, cred: profile.cred + cred }); setMsg(ok); audio.sfx('buff');
+    let p: Profile = { ...profile, dust: r.purse.dust, ubits: r.purse.ubits, rerolls: r.purse.rerolls, collection: r.purse.collection, cred: profile.cred + (opts.cred ?? 0) };
+    let note = ok;
+    if (opts.surge) {
+      // Collection surge: upgrading a tagged Module from a Rig's deck feeds that Rig's Mastery track.
+      const c = withCollectionXp(p, id, opts.surge);
+      p = c.profile;
+      for (const g of c.gains) note += ` +${g.xp} ${RIGS[g.rig].name} Mastery XP${g.to > g.from ? ` (Lv ${g.to}!)` : ''}.`;
+    }
+    save(p); setMsg(note); audio.sfx('buff');
   };
   const show = (key: string) => save({ ...profile, collection: { ...purse.collection, [id]: { ...pr, show: key } } });
-  const owned = profile.owned ?? {};
   return (
     <div className="kpanel" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
       <div className="kp-row">
         <span className="kp-tier"><small>Finish</small><b>{FINISHES[pr.tier].name}</b><i aria-hidden="true">{'◆'.repeat(pr.tier)}{'◇'.repeat(MAX_TIER - pr.tier)}</i></span>
-        <span className="kp-res"><small>Sync-Bits</small><b id="kp-bits">{pr.bits}</b></span>
+        <span className="kp-res"><small>Sync-Bits</small><b id="kp-bits">{pr.bits}{ubits > 0 && <em title="Universal Sync-Bits"> +{ubits}</em>}</b></span>
         <span className="kp-res"><small>Flux-Dust</small><b>{dust}</b></span>
         <span className="kp-res"><small>Mastery</small><b id="kp-mastery">{mlv}</b></span>
       </div>
@@ -182,34 +191,31 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
       {next ? (
         <div className="kp-up">
           <span><b>Next: {next.name}</b> <small className="dim">{next.blurb}</small></span>
-          <button className="primary" id="kp-upgrade" disabled={pr.bits < next.bits || dust < next.dust}
-            onClick={() => commit(upgrade(purse, id), `Upgraded to ${next.name}! Kernel Level +${next.kl}.`)}>
+          <button className="primary" id="kp-upgrade" disabled={pr.bits + ubits < next.bits || dust < next.dust}
+            onClick={() => commit(upgrade(purse, id), `Upgraded to ${next.name}! Kernel Level +${next.kl}.`, { surge: 'upgrade' })}>
             Upgrade · {next.bits} Bits · {next.dust} Dust
           </button>
         </div>
       ) : (
         <div className="kp-fork">
-          <span><b>Fork</b> <small className="dim">Make an alternate look of this Prime card: +{FORK_COST.kl} Kernel Level and +{FORK_COST.mxp} Mastery XP.</small></span>
-          <div className="filters scroller" aria-label="Finish">
-            {FORK_FINISHES.map((f) => <button key={f.id} className={`chip ${fin === f.id ? 'on' : ''}`} aria-pressed={fin === f.id} onClick={() => setFin(f.id)}>{f.name}{f.item && !owned[f.item] ? ' 🔒' : ''}</button>)}
+          <span><b>Fork</b> <small className="dim">Roll a new look you don't own from your Fork pool ({left} of {pool.length} left): +{FORK_COST.kl} Kernel Level and +{FORK_COST.mxp} Mastery XP.</small></span>
+          <div className="row">
+            <button className="primary" id="kp-fork" disabled={!left} onClick={() => {
+              const r = fork(purse, id, ctx);
+              const cred = (r.levels ?? []).reduce((a, l) => a + masteryReward(l).cred, 0);
+              commit(r, r.key ? `Forked: ${forkName(r.key)}!` : '', { cred, surge: 'fork' });
+            }}>Fork · {FORK_COST.bits} Bits · {FORK_COST.dust} Dust</button>
+            {pr.last && <button className="ghostbtn" id="kp-reroll" disabled={!rerolls || !left}
+              onClick={() => { const r = reroll(purse, id, ctx); commit(r, r.key ? `Re-rolled: ${forkName(r.key)}!` : ''); }}>
+              Reroll · {rerolls} coin{rerolls === 1 ? '' : 's'}
+            </button>}
           </div>
-          <div className="filters scroller" aria-label="Flare">
-            {FORK_FLARES.map((f) => <button key={f.id} className={`chip ${fl === f.id ? 'on' : ''}`} aria-pressed={fl === f.id} onClick={() => setFl(f.id)}>{f.name}</button>)}
-          </div>
-          <button className="primary" id="kp-fork" onClick={() => {
-            const r = fork(purse, id, fin, fl, owned);
-            const cred = (r.levels ?? []).reduce((a, l) => a + masteryReward(l).cred, 0);
-            commit(r, `Forked: ${FORK_FINISHES.find((f) => f.id === fin)!.name} with ${FORK_FLARES.find((f) => f.id === fl)!.name}.`, cred);
-          }}>Fork · {FORK_COST.bits} Bits · {FORK_COST.dust} Dust</button>
         </div>
       )}
       {(pr.forks?.length ?? 0) > 0 && (
         <div className="filters scroller" aria-label="Look on display">
-          <button className={`chip ${!pr.show ? 'on' : ''}`} onClick={() => show('')}>Prime</button>
-          {pr.forks!.map((k) => {
-            const [a, b] = k.split(':');
-            return <button key={k} className={`chip ${pr.show === k ? 'on' : ''}`} onClick={() => show(k)}>{FORK_FINISHES.find((f) => f.id === a)?.name} · {FORK_FLARES.find((f) => f.id === b)?.name}</button>;
-          })}
+          <button className={`chip ${!pr.show ? 'on' : ''}`} onClick={() => show('')}>{FINISHES[pr.tier].name}</button>
+          {pr.forks!.map((k) => <button key={k} className={`chip ${pr.show === k ? 'on' : ''}`} onClick={() => show(k)}>{forkName(k)}</button>)}
         </div>
       )}
       {msg && <span className="kp-msg" role="status">{msg}</span>}

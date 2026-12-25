@@ -9,7 +9,9 @@ export type Section = 'menu' | 'early' | 'mid' | 'final' | 'win' | 'lose';
 export type Edge = 'core' | 'bright' | 'dark';
 export type Sfx =
   | 'tap' | 'place' | 'lock' | 'reveal' | 'buff' | 'debuff' | 'destroy' | 'collide' | 'fuse'
-  | 'overclock' | 'tick' | 'fire' | 'slash' | 'win' | 'lose' | 'turn' | 'deal' | 'blocked' | 'freeze';
+  | 'overclock' | 'tick' | 'fire' | 'slash' | 'win' | 'lose' | 'turn' | 'deal' | 'blocked' | 'freeze'
+  /** Rig Mastery stinger: Turbine Redline (replaces the Chain-Fuse hit). */
+  | 'turbine';
 
 const BPM = 140;
 const STEP = 60 / BPM / 4; // one 16th note
@@ -333,6 +335,7 @@ class Engine {
       case 'destroy': this.noiseHit(t, 'lowpass', 3000, 200, 0.3, 0.5); sq([55, 48], 0.07, 0.1); break;
       case 'collide': sq([72, 66], 0.03, 0.06); break;
       case 'fuse': sq([60, 64, 67, 72, 76, 79, 84], 0.05, 0.07); break;
+      case 'turbine': sq([48, 55, 60, 67, 72, 79, 84, 91, 96], 0.035, 0.06); break;
       case 'overclock': sq([84, 79, 84, 79, 91], 0.08, 0.07); break;
       case 'tick': sq([100], 0, 0.02, 0.05); break;
       case 'fire': sq([96, 84, 72], 0.03, 0.04); break;
@@ -360,6 +363,13 @@ class Engine {
       case 'freeze': this.noiseHit(t, 'highpass', 9000, 3000, 0.5, 0.25); [88, 91, 95].forEach((n, i) => this.tone(t + i * 0.06, 'sine', midi(n), midi(n), 0.3, 0.06)); break;
       case 'destroy': this.impact(t, 0.9, this.fx); this.noiseHit(t, 'lowpass', 6000, 120, 0.6, 0.6); break;
       case 'collide': this.tone(t, 'square', 523, 480, 0.18, 0.14); this.tone(t, 'square', 789, 700, 0.18, 0.1); this.noiseHit(t, 'highpass', 3000, 3000, 0.12, 0.35); break;
+      case 'turbine':
+        // Turbine spool-up whine into a redline scream and a heavy hit.
+        this.tone(t, 'sawtooth', 90, 1400, 0.75, 0.07);
+        this.tone(t + 0.05, 'square', 180, 2800, 0.7, 0.035);
+        this.noiseHit(t, 'bandpass', 400, 6000, 0.8, 0.25);
+        [45, 52, 57, 64].forEach((n) => this.tone(t + 0.75, 'sawtooth', midi(n + 12), midi(n), 0.6, 0.07));
+        this.impact(t + 0.75, 1.2, this.fx); break;
       case 'fuse':
         this.riser(t, 0.5, 0.4);
         [57, 64, 69, 72, 76].forEach((n) => this.tone(t + 0.5, 'sawtooth', midi(n), midi(n), 0.9, 0.06));
