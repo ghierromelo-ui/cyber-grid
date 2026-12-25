@@ -5,6 +5,11 @@
 import { emptyAdjacent, enemyNeighbours, friendlyNeighbours, neighbours, column, unitsOf, opponent } from './board';
 import { fuseDef, isFuseId, moduleDef } from './content';
 import { hasPassive } from './passives';
+
+/** Stakes from Overclocks alone (the final-turn double removed). */
+export const overclockStakes = (s: MatchState) => (s.finalDoubled ? s.stakes / 2 : s.stakes);
+/** At least one Overclock was accepted this match. */
+export const isOverclocked = (s: MatchState) => overclockStakes(s) > 1;
 import type { MatchState, ModuleDef, Tag, TileId, Unit } from './types';
 
 export function unitName(u: Unit) {
@@ -97,7 +102,7 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   if (og === 'edge' && friendlyNeighbours(s, u).some((n) => tagsOf(n).includes('blade'))) lines.push({ label: 'Blade link', amount: 1 });
   if (og === 'lance' && unitsOf(s, opponent(u.owner)).some((e) => column(e.tile) === column(u.tile))) lines.push({ label: 'Enemy in column', amount: 2 });
   if (og === 'hydro' && neighbours(s, u).some((n) => tagsOf(n).some((t) => t === 'volt' || t === 'cryo'))) lines.push({ label: 'Hydro reaction', amount: 3 });
-  if (og === 'flux' && s.stakes > 1) lines.push({ label: 'Overclocked', amount: 3 });
+  if (og === 'flux' && isOverclocked(s)) lines.push({ label: 'Overclocked', amount: 3 });
   if (og === 'cadence' && s.players[opponent(u.owner)].delayed) lines.push({ label: 'Enemy delayed', amount: 2 });
   if (og === 'sync' && syncPartner(s, u)) lines.push({ label: 'Sync link', amount: 2 });
 

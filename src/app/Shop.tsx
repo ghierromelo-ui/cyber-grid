@@ -17,7 +17,9 @@ const CATS: { id: Cat; label: string }[] = [
 function Preview({ item }: { item: ShopItem }) {
   switch (item.category) {
     case 'skin': return <span className="sp-bot"><Bot rig={item.rig!} mood="idle" size={74} pose="stand" skin={item.look} /></span>;
-    case 'foil': return <span className={`sp-card ${item.look}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>;
+    case 'foil': return item.id.startsWith('fork-')
+      ? <span className={`sp-card fork-prev fk-${item.id.slice(5)}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>
+      : <span className={`sp-card ${item.look}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>;
     case 'board': return <span className={`sp-board board ${item.look}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={i === 4 ? 'p1' : i === 2 ? 'p2' : ''} />)}</span>;
     case 'profile': return <span className={`sp-prof ${item.slot === 'banner' ? item.look : ''} ${item.slot === 'frame' ? `portrait ${item.look}` : ''}`}>{item.slot === 'emblem' ? <b className="emblem big">{item.look}</b> : <Bot rig="striker" mood="idle" size={54} pose="stand" />}</span>;
     case 'audio': return <span className="sp-icon" aria-hidden="true">{item.slot === 'sfx' ? '♫' : '〰'}</span>;
@@ -68,7 +70,7 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     <div className="shop">
       <header className="pg-head">
         <h2>Shop</h2>
-        <p className="dim">Spend the Cred you earn. Cosmetic only, never Power; nothing random, nothing to pay for.</p>
+        <p className="dim">Spend the Cred you earn. Everything here is cosmetic or convenience: never Power, Energy, cards or Rigs, and nothing random. Every Rig unlocks free with Cred.</p>
       </header>
 
       <div className="filters scroller" role="tablist">
@@ -123,6 +125,12 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
                 {st === 'locked' && item.price && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
                 {st === 'available' && item.price && (
                   <button className="primary" disabled={profile.cred < item.price.cred} onClick={() => buy(item)}>{item.price.cred} Cred{item.maxOwned && count ? ` (${count}/${item.maxOwned})` : ''}</button>
+                )}
+                {st === 'available' && item.price?.store && (
+                  // Optional store purchase for cosmetics. No payment provider is connected in the web build.
+                  <button className="ghostbtn storebtn" disabled title="Store purchases arrive with the mobile apps" data-sku={item.price.store.sku}>
+                    ${item.price.store.usd.toFixed(2)} · in the app
+                  </button>
                 )}
                 {(st === 'owned' || st === 'equipped') && item.slot && (
                   <button className={st === 'equipped' ? 'primary' : 'ghostbtn'} aria-pressed={st === 'equipped'} onClick={() => equip(item)}>{st === 'equipped' ? 'Equipped' : 'Equip'}</button>

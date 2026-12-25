@@ -3,6 +3,14 @@ import { FUSES, MODULES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Load
 import { CardPic, Glyph } from './Art';
 import { audio } from './audio';
 import { TIPS } from './tips';
+import {
+  FINISHES, FORK_COST, FORK_FINISHES, FORK_FLARES, MASTERY_XP, MAX_TIER, finishClass, fork, masteryLevel, masteryReward, progressOf, upgrade,
+  type ModuleProgress,
+} from './kernel';
+import type { Profile } from './profile';
+
+/** Profile access for the Kernel controls (upgrade, Fork, Mastery). */
+export interface Kit { profile: Profile; save: (p: Profile) => void }
 
 // ── Shared card filters (Library and deck editor) ──
 export interface CardFilter { q: string; owner: 'all' | 'neutral' | RigId; cost: number; kind: 'all' | 'reveal' | 'ongoing' | 'vanilla' | 'piece'; sort: 'cost' | 'power' | 'name' }
@@ -49,14 +57,14 @@ export function FilterBar({ f, set, owners = true, count }: { f: CardFilter; set
 }
 
 // ── Big art card ──
-export function BigCard({ id }: { id: string }) {
+export function BigCard({ id, pr }: { id: string; pr?: ModuleProgress }) {
   const fuse = isFuseId(id) ? fuseDef(id) : null;
   const m = fuse ? null : moduleDef(id);
   const rig = (fuse ?? m)!.rig;
   // Holographic shine only for Chain-Fuses and legendary or special-edition Modules.
   const holo = !!fuse || !!m?.edition;
   return (
-    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''} ${holo ? 'holo' : ''} ${m?.edition ? `ed-${m.edition}` : ''}`}>
+    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''} ${holo ? 'holo' : ''} ${m?.edition ? `ed-${m.edition}` : ''} ${m ? finishClass(pr) : ''}`}>
       <div className="bc-art"><CardPic id={id} size={120} /></div>
       {m && <span className="bc-cost">{m.cost}</span>}
       <span className="bc-pow">{(fuse ?? m)!.power}</span>
@@ -64,12 +72,14 @@ export function BigCard({ id }: { id: string }) {
       <div className="bc-name"><b>{(fuse ?? m)!.name}</b><small>{fuse ? 'Chain-Fuse' : rig ? RIGS[rig].name : 'Neutral'}</small></div>
       {holo && <><div className="bc-holo" /><div className="bc-glare" /></>}
       {m?.edition && <span className="bc-ed">{m.edition === 'legendary' ? 'Legendary' : 'Special edition'}</span>}
+      {m && pr && pr.tier > 0 && <span className="bc-tier" aria-label={`${FINISHES[pr.tier].name} finish`}>{'◆'.repeat(pr.tier)}</span>}
+      {m && pr?.show && <span className="bc-flare" aria-hidden="true">{Array.from({ length: 6 }, (_, k) => <i key={k} />)}</span>}
     </div>
   );
 }
 
 /** Full-screen card viewer: tilt it, flip it, swipe through the list. */
-export function CardInspect({ ids, start, active, onClose }: { ids: string[]; start: number; active?: Loadout; onClose: () => void }) {
+export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[]; start: number; active?: Loadout; onClose: () => void; kit?: Kit }) {
   const [i, setI] = useState(start);
   const [flip, setFlip] = useState(false);
   const card = useRef<HTMLDivElement>(null);
@@ -113,7 +123,7 @@ export function CardInspect({ ids, start, active, onClose }: { ids: string[]; st
       <div className="in-stage">
         <button className="iconbtn in-nav" aria-label="Previous card" onClick={() => go(-1)}>‹</button>
         <div className={`ci-card ${flip ? 'flipped' : ''}`} key={id} ref={card} onPointerMove={tilt} onPointerLeave={untilt}>
-          {!flip ? <div className="ci-front" key="f"><BigCard id={id} /></div> : <div className="ci-back" key="b">
+          {!flip ? <div className="ci-front" key="f"><BigCard id={id} pr={kit && m ? progressOf(kit.profile.collection, m.id) : undefined} /></div> : <div className="ci-back" key="b">
             <b>{(fuse ?? m)!.name}</b>
             {fuse && <p>Pieces: {fuse.pieces.map((p) => moduleDef(p).name).join(' + ')}, in a row, column or diagonal.</p>}
             {inFuse && <p className="fuse-note"><Glyph id={inFuse.id} size={18} /><span>Piece of <b>{inFuse.name}</b>: {inFuse.pieces.map((p) => moduleDef(p).name).join(' + ')}</span></p>}
@@ -135,8 +145,75 @@ export function CardInspect({ ids, start, active, onClose }: { ids: string[]; st
         </p>
         <p className="in-text">{(fuse ?? m)!.text}</p>
         {active && m && <p className="dim small">{copies ? `In your active deck${copies > 1 ? ` ×${copies}` : ''}.` : m.rig && m.rig !== active.rig ? `Only for ${RIGS[m.rig].name} decks.` : 'Not in your active deck.'}</p>}
+        {kit && m && <KernelPanel kit={kit} id={m.id} />}
         <p className="dim small in-hint">Tilt the card, tap it to flip, swipe for the next one.</p>
       </div>
+    </div>
+  );
+}
+
+/** Upgrade, Fork and Mastery: purely cosmetic, paid with Sync-Bits and Flux-Dust. */
+function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
+  const { profile, save } = kit;
+  const pr = progressOf(profile.collection, id);
+  const dust = profile.dust ?? 0;
+  const purse = { dust, collection: profile.collection ?? {} };
+  const [msg, setMsg] = useState('');
+  const [fin, setFin] = useState(FORK_FINISHES[0].id);
+  const [fl, setFl] = useState(FORK_FLARES[0].id);
+  const next = FINISHES[pr.tier + 1];
+  const mlv = masteryLevel(pr.mxp);
+  const mNext = MASTERY_XP[mlv];
+  const commit = (r: { purse: typeof purse; ok: boolean; error?: string }, ok: string, cred = 0) => {
+    if (!r.ok) { setMsg(r.error ?? 'Not yet.'); audio.sfx('debuff'); return; }
+    save({ ...profile, dust: r.purse.dust, collection: r.purse.collection, cred: profile.cred + cred }); setMsg(ok); audio.sfx('buff');
+  };
+  const show = (key: string) => save({ ...profile, collection: { ...purse.collection, [id]: { ...pr, show: key } } });
+  const owned = profile.owned ?? {};
+  return (
+    <div className="kpanel" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+      <div className="kp-row">
+        <span className="kp-tier"><small>Finish</small><b>{FINISHES[pr.tier].name}</b><i aria-hidden="true">{'◆'.repeat(pr.tier)}{'◇'.repeat(MAX_TIER - pr.tier)}</i></span>
+        <span className="kp-res"><small>Sync-Bits</small><b id="kp-bits">{pr.bits}</b></span>
+        <span className="kp-res"><small>Flux-Dust</small><b>{dust}</b></span>
+        <span className="kp-res"><small>Mastery</small><b id="kp-mastery">{mlv}</b></span>
+      </div>
+      {mNext !== undefined && <span className="m-bar" title={`Mastery XP ${pr.mxp ?? 0} / ${mNext}`} aria-hidden="true"><i style={{ width: `${((pr.mxp ?? 0) / mNext) * 100}%` }} /></span>}
+      {next ? (
+        <div className="kp-up">
+          <span><b>Next: {next.name}</b> <small className="dim">{next.blurb}</small></span>
+          <button className="primary" id="kp-upgrade" disabled={pr.bits < next.bits || dust < next.dust}
+            onClick={() => commit(upgrade(purse, id), `Upgraded to ${next.name}! Kernel Level +${next.kl}.`)}>
+            Upgrade · {next.bits} Bits · {next.dust} Dust
+          </button>
+        </div>
+      ) : (
+        <div className="kp-fork">
+          <span><b>Fork</b> <small className="dim">Make an alternate look of this Prime card: +{FORK_COST.kl} Kernel Level and +{FORK_COST.mxp} Mastery XP.</small></span>
+          <div className="filters scroller" aria-label="Finish">
+            {FORK_FINISHES.map((f) => <button key={f.id} className={`chip ${fin === f.id ? 'on' : ''}`} aria-pressed={fin === f.id} onClick={() => setFin(f.id)}>{f.name}{f.item && !owned[f.item] ? ' 🔒' : ''}</button>)}
+          </div>
+          <div className="filters scroller" aria-label="Flare">
+            {FORK_FLARES.map((f) => <button key={f.id} className={`chip ${fl === f.id ? 'on' : ''}`} aria-pressed={fl === f.id} onClick={() => setFl(f.id)}>{f.name}</button>)}
+          </div>
+          <button className="primary" id="kp-fork" onClick={() => {
+            const r = fork(purse, id, fin, fl, owned);
+            const cred = (r.levels ?? []).reduce((a, l) => a + masteryReward(l).cred, 0);
+            commit(r, `Forked: ${FORK_FINISHES.find((f) => f.id === fin)!.name} with ${FORK_FLARES.find((f) => f.id === fl)!.name}.`, cred);
+          }}>Fork · {FORK_COST.bits} Bits · {FORK_COST.dust} Dust</button>
+        </div>
+      )}
+      {(pr.forks?.length ?? 0) > 0 && (
+        <div className="filters scroller" aria-label="Look on display">
+          <button className={`chip ${!pr.show ? 'on' : ''}`} onClick={() => show('')}>Prime</button>
+          {pr.forks!.map((k) => {
+            const [a, b] = k.split(':');
+            return <button key={k} className={`chip ${pr.show === k ? 'on' : ''}`} onClick={() => show(k)}>{FORK_FINISHES.find((f) => f.id === a)?.name} · {FORK_FLARES.find((f) => f.id === b)?.name}</button>;
+          })}
+        </div>
+      )}
+      {msg && <span className="kp-msg" role="status">{msg}</span>}
+      <span className="dim small">Looks only: upgrades never change Power, cost or effects. Earn Sync-Bits by playing this Module.</span>
     </div>
   );
 }
@@ -146,7 +223,7 @@ export function CardDetail({ id, active, onClose }: { id: string; active?: Loado
   return <CardInspect ids={[id]} start={0} active={active} onClose={onClose} />;
 }
 
-export function Library({ active }: { active: Loadout }) {
+export function Library({ active, kit }: { active: Loadout; kit?: Kit }) {
   const [f, setF] = useState<CardFilter>(NO_FILTER);
   const [open, setOpen] = useState<number | null>(null);
   const mods = useMemo(() => filterModules(f), [f]);
@@ -159,7 +236,7 @@ export function Library({ active }: { active: Loadout }) {
       <div className="lib-grid big">
         {mods.map((m, k) => (
           <button key={m.id} className={`libcard ${inDeck.has(m.id) ? 'indeck' : ''}`} onClick={() => setOpen(k)} aria-label={`${m.name} details`}>
-            <BigCard id={m.id} />
+            <BigCard id={m.id} pr={kit ? progressOf(kit.profile.collection, m.id) : undefined} />
             {inDeck.has(m.id) && <span className="in-deck">In deck</span>}
           </button>
         ))}
@@ -175,7 +252,7 @@ export function Library({ active }: { active: Loadout }) {
           </div>
         </>
       )}
-      {open !== null && <CardInspect ids={ids} start={open} active={active} onClose={() => setOpen(null)} />}
+      {open !== null && <CardInspect ids={ids} start={open} active={active} kit={kit} onClose={() => setOpen(null)} />}
     </div>
   );
 }

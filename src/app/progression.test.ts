@@ -7,9 +7,9 @@ import rigSchema from '../../schemas/rig.schema.json';
 import queueSchema from '../../schemas/timing-queue.schema.json';
 import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
-import { credFor } from './economy';
+import { credFor, dustFor, shardsFor } from './economy';
 import { EVENTS, activeEvent, activeMissions, applyMatch, claim, isOffMeta, weekKey } from './missions';
-import { CATALOG, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
+import { CATALOG, STORE_CATEGORIES, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
 const check = (schema: object, data: unknown) => {
@@ -45,12 +45,20 @@ describe('schemas', () => {
 });
 
 describe('non-pay-to-win guarantees', () => {
-  it('free to play: every item is earned with Cred or from an event, never real money', () => {
+  it('free to play: every item can be earned with Cred or from an event; nothing is money-only', () => {
     for (const i of CATALOG) {
-      if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price)).toEqual(['cred']); }
+      if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price).every((k) => k === 'cred' || k === 'store')).toBe(true); }
       else { expect(i.source).toBe('event'); expect(EVENTS.some((e) => e.id === i.event && e.tiers.some((t) => t.item === i.id))).toBe(true); }
     }
     for (const i of CATALOG.filter((x) => x.category === 'rig')) expect(i.price?.cred).toBeGreaterThan(0);
+  });
+  it('store offers only on cosmetics: never Rigs, currencies or upgrade materials', () => {
+    for (const i of CATALOG) if (i.price?.store) {
+      expect(STORE_CATEGORIES).toContain(i.category);
+      expect(i.category).not.toBe('rig');
+      expect(i.price.store.sku).toMatch(/^cg\.cosmetic\./);
+    }
+    expect(CATALOG.some((i) => /cred|shard|bit|dust|kernel/i.test(i.id))).toBe(false);
   });
   it('every event reward exists and is event-only', () => {
     for (const e of EVENTS) for (const t of e.tiers) if (t.item) expect(itemById(t.item)?.source).toBe('event');
@@ -65,20 +73,33 @@ const res = (winner: 'p1' | 'p2' | 'draw', stakes = 1, reason: MatchResult['reas
   ({ winner, reason, stakes, scores: { p1: 0, p2: 0 }, tiles: { p1: 0, p2: 0 } });
 
 describe('Cred economy', () => {
-  it('wins pay by stakes plus a capped streak bonus; 1x losses cost nothing', () => {
+  it('Cred is never lost; ranked wins pay by stakes plus a capped streak bonus', () => {
     expect(credFor(res('p1'), 'p1', 0).total).toBe(10 + 20);
-    expect(credFor(res('p1', 4), 'p1', 3).total).toBe(10 + 80 + 15);
+    expect(credFor(res('p1', 4), 'p1', 3).total).toBe(10 + 35 + 15);
     expect(credFor(res('p1'), 'p1', 20).total).toBe(10 + 20 + 25);
     expect(credFor(res('p2'), 'p1', 0).total).toBe(10);
-    expect(credFor(res('p2', 4), 'p1', 0).total).toBe(10 - 30);
+    expect(credFor(res('p2', 8), 'p1', 0).total).toBe(10);
     expect(credFor(res('p2', 1, 'disconnect'), 'p1', 0).total).toBe(0);
     expect(credFor(res('draw'), 'p1', 0).total).toBe(10);
+  });
+  it('Sandbox pays a flat win; Breach and Port Direct pay no match Cred', () => {
+    expect(credFor(res('p1', 8), 'p1', 5, 'sandbox').total).toBe(10 + 20);
+    expect(credFor(res('p1', 8), 'p1', 5, 'breach').total).toBe(0);
+    expect(credFor(res('p1', 8), 'p1', 5, 'port').total).toBe(0);
+  });
+  it('Clock-Shards move only on the Ladder', () => {
+    expect(shardsFor(res('p1', 4), 'p1', 'ladder')).toBe(4);
+    expect(shardsFor(res('p2', 8), 'p1', 'ladder')).toBe(-8);
+    expect(shardsFor(res('draw', 2), 'p1', 'ladder')).toBe(0);
+    expect(shardsFor(res('p1', 4), 'p1', 'sandbox')).toBe(0);
+    expect(dustFor(res('p1', 2), 'p1', 'ladder')).toBe(20);
+    expect(dustFor(res('p1', 2), 'p1', 'port')).toBe(0);
   });
 });
 
 describe('missions', () => {
   const now = new Date(2026, 11, 21);
-  const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 2, fuses: 1, stasis: 0, detonations: 0, rewound: false, offMeta: true };
+  const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 1, stasis: 0, detonations: 0, rewound: false, offMeta: true };
   it('3 dailies + 2 weeklies, stable per date, never needing a locked Rig', () => {
     const a = activeMissions(now, ['striker', 'aegis']);
     expect(a.daily).toHaveLength(3); expect(a.weekly).toHaveLength(2);
@@ -113,7 +134,7 @@ describe('weekly events', () => {
     expect(ids[3]).toBe(ids[0]);
     expect(activeEvent(new Date(2026, 11, 27)).id).toBe(ids[0]); // Sunday: same week
     const now = mondays[0], ev = activeEvent(now);
-    const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 2, fuses: 2, stasis: 0, detonations: 0, rewound: false, offMeta: true };
+    const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 2, stasis: 0, detonations: 0, rewound: false, offMeta: true };
     let st = applyMatch(undefined, sum, now, ['striker', 'aegis']);
     for (let i = 0; i < 6; i++) st = applyMatch(st, sum, now, ['striker', 'aegis']);
     const last = ev.tiers[ev.tiers.length - 1];

@@ -6,11 +6,11 @@
 import { adjacent, column, emptyAdjacent, enemyNeighbours, mirrorTile, opponent, row, unitAt, unitsOf } from './board';
 import { FUSES, RIGS, fuseDef, moduleDef } from './content';
 import { countPassive, hasPassive } from './passives';
-import { inStasis, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
+import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
 import { rollInt } from './rng';
-import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, TileId, Unit } from './types';
-import { LINES, MAX_TURNS, REWIND_MARGIN, TILES } from './types';
-import { drawCards } from './match';
+import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
+import { LINES, MAX_STAKES, MAX_TURNS, REWIND_MARGIN, TILES } from './types';
+import { bandwidthBonus, drawCards } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
 
@@ -389,10 +389,10 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       tel.rewinds[loser]++;
       fired(loser, 'chrono.rewind');
       const stakesDown = s.stakes > 1;
-      if (stakesDown) s.stakes = (s.stakes / 2) as 1 | 2;
+      if (stakesDown) s.stakes = (s.stakes / 2) as Stakes;
       const tc = r.tiles;
       const winner = tc.p1 !== tc.p2 ? (tc.p1 > tc.p2 ? 'p1' : 'p2') : 'draw';
-      r = { ...r, winner, stakes: s.stakes, rewound: loser };
+      r = { ...r, winner, stakes: s.stakes, overclock: overclockStakes(s), rewound: loser };
       const outcome = winner === 'draw' ? 'a draw' : winner === loser ? `a win on tiles (${tc[loser]}–${tc[opponent(loser)]})` : `still a loss on tiles (${tc[loser]}–${tc[opponent(loser)]})`;
       emit({ kind: 'rewind', text: `Temporal Buffer! ${does(loser, 'rewind')} the final scan`,
         tiles: TILES.filter((x) => s.tiles[x].unit && s.units[s.tiles[x].unit!].owner === loser), owner: loser,
@@ -403,13 +403,21 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     emit({ kind: 'step', text: 'Final scan', tiles: [] });
   } else {
     s.turn = t + 1;
+    const fluxDraw = s.turn === MAX_TURNS && !isOverclocked(s);
+    // Final turn: the stakes double once more (not an Overclock; Flux-Capacitor ignores it).
+    if (s.turn === MAX_TURNS && s.rules?.finalDouble !== false && !s.finalDoubled) {
+      s.stakes = Math.min(MAX_STAKES, s.stakes * 2) as Stakes;
+      s.finalDoubled = true;
+      emit({ kind: 'info', text: `Final turn: stakes double to ${s.stakes}x`, tiles: [],
+        detail: `The final turn has started, so the stakes double automatically to ${s.stakes}x. Aborting now still costs only ${s.stakes / 2}x.` });
+    }
     for (const p of PLAYERS) {
       const ps = s.players[p];
       let extra = ps.extraDrawNext;
-      if (s.turn === MAX_TURNS && s.stakes === 1) extra += unitsOf(s, p).filter((u) => ongoingOf(u, s) === 'flux').length;
+      if (fluxDraw) extra += unitsOf(s, p).filter((u) => ongoingOf(u, s) === 'flux').length;
       drawCards(s, p, 1 + extra);
       ps.extraDrawNext = 0;
-      ps.bandwidth = Math.max(s.turn, RIGS[ps.rig].baseBandwidth) + ps.bonusBandwidthNext;
+      ps.bandwidth = Math.max(s.turn, RIGS[ps.rig].baseBandwidth) + ps.bonusBandwidthNext + bandwidthBonus(s);
       ps.bonusBandwidthNext = 0;
     }
   }
@@ -419,7 +427,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
 function finalScan(s: MatchState): MatchResult {
   const sc = scores(s), tc = tileCounts(s);
   const winner: PlayerId | 'draw' = sc.p1 !== sc.p2 ? (sc.p1 > sc.p2 ? 'p1' : 'p2') : tc.p1 !== tc.p2 ? (tc.p1 > tc.p2 ? 'p1' : 'p2') : 'draw';
-  return { winner, reason: 'score', scores: sc, tiles: tc, stakes: s.stakes };
+  return { winner, reason: 'score', scores: sc, tiles: tc, stakes: s.stakes, overclock: overclockStakes(s) };
 }
 
 /** Remove a unit from the board; Modules go to the discard pile (fused units vanish). Pass `gone` to record a destruction. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves,
-  disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  abortStakes, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
@@ -11,7 +11,9 @@ import { Backdrop, SoundToggles } from './Fx';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
 import { CutIn, Feed, FuseCine, HOLD, type FeedTurn } from './BattleFx';
-import { CRED, credFor } from './economy';
+import type { Report } from './settle';
+import { RewardReport } from './Rewards';
+import type { ModeId } from './modes';
 import type { Looks } from './shop';
 import { RIG_INFO, RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
@@ -51,12 +53,16 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
 }
 
 export interface MatchProps {
-  match: MatchState; setMatch: (m: MatchState) => void; cred: number; streak: number; looks?: Looks;
+  match: MatchState; setMatch: (m: MatchState) => void; looks?: Looks;
+  /** Battle Hub mode and how strong the Rival bot plays. */
+  mode: ModeId; modeLabel: string; rivalLabel?: string; ai?: { samples: number; noise: number };
   bot: { name: string; rig: RigId; tagline?: string };
   tutorial: boolean;
   /** Seed + loadouts for this match; moves are appended here as they happen. Null in the tutorial. */
   replay?: ReplayLog | null;
-  onFinish: (r: MatchResult, fuses: number, log?: ReplayLog, tel?: MatchState['telemetry'], rival?: RigId) => void; onRematch: () => void; onExit: () => void;
+  /** Settle the match; returns what was earned, for the result screen. */
+  onFinish: (r: MatchResult, fuses: number, log?: ReplayLog, tel?: MatchState['telemetry'], rival?: RigId) => Report | undefined;
+  onRematch: () => void; onExit: () => void; rematchLabel?: string;
 }
 
 export function MatchScreen(props: MatchProps) {
@@ -67,6 +73,8 @@ export function MatchScreen(props: MatchProps) {
   const [cryoFor, setCryoFor] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [feed, setFeed] = useState<FeedTurn[]>([]);
+  const [report, setReport] = useState<Report | null>(null);
+  const ranked = props.mode === 'ladder';
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed'>(null);
@@ -183,7 +191,7 @@ export function MatchScreen(props: MatchProps) {
           used.add(c.uid);
           return { cardUid: c.uid, tile };
         });
-      } else plays = chooseMoves(match, 'p2', { samples: 160 });
+      } else plays = chooseMoves(match, 'p2', { samples: props.ai?.samples ?? 160, noise: props.ai?.noise ?? 0 });
       aiPlan.current = { turn: match.turn, plays };
       setTimeLeft(TURN_SECONDS);
     }
@@ -201,7 +209,7 @@ export function MatchScreen(props: MatchProps) {
       const next = answerOverclock(match, accept);
       rec({ t: 'ans', a: accept });
       setMatch(next);
-      flash(accept ? `Rival accepts. Stakes now ${next.stakes}x` : 'Rival disconnected!');
+      flash(accept ? `Rival accepts. Stakes now ${next.stakes}x` : 'Rival aborted!');
     }, 1100);
     return () => clearTimeout(id);
   }, [match, setMatch, flash, tutorial]);
@@ -261,7 +269,8 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (match.phase === 'ended' && !playback && match.result && !finished.current) {
       finished.current = true;
-      props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions: [...moves.current] } : undefined, match.telemetry, match.players.p2.rig);
+      const rep = props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions: [...moves.current] } : undefined, match.telemetry, match.players.p2.rig);
+      if (rep) setReport(rep);
     }
   }, [match, playback, props]);
 
@@ -413,7 +422,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="bar rival" aria-label="Rival">
             <div className="who">
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={46} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
-              <span className="tag p2">Rival</span>
+              <span className="tag p2">Rival</span>{!tutorial && <span className="modetag" title={props.modeLabel}>{props.rivalLabel ?? props.modeLabel}</span>}
               <b>{RIGS[rival.rig].name}</b>
               <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span>
             </div>
@@ -427,7 +436,7 @@ export function MatchScreen(props: MatchProps) {
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
             <button id="overclock" className={`oc ${coach?.overclock && match.stakes < 2 ? 'glow' : ''}`}
               disabled={!planning || !canOverclock(match, 'p1') || (tutorial && !coach?.overclock)}
-              onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Disconnect.">
+              onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Abort.">
               Overclock
             </button>
             <button className="iconbtn" id="help" onClick={() => setSheet('help')} aria-label="How to play">?</button>
@@ -550,7 +559,7 @@ export function MatchScreen(props: MatchProps) {
             <button className="ghostbtn feedbtn" id="feed" onClick={() => setSheet('feed')} aria-label="Live feed">Feed</button>
             {tutorial
               ? <button className="ghostbtn" id="tut-exit" onClick={props.onExit}>Exit</button>
-              : <button className="ghostbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Disconnect</button>}
+              : <button className="ghostbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Abort</button>}
             {playback ? (
               <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
             ) : (
@@ -640,14 +649,15 @@ export function MatchScreen(props: MatchProps) {
             {match.pendingRaiseBy === 'p2' ? (
               <>
                 <h2 id="oc-title">Rival Overclocked</h2>
-                <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b>. A win would pay <b>+{CRED.complete + CRED.winPerStake * match.stakes * 2}</b> Cred, a loss would cost <b>{CRED.lossPerExtraStake * (match.stakes * 2 - 1) - CRED.complete}</b>. Or Disconnect now: you lose the match{match.stakes > 1 ? ` and ${CRED.lossPerExtraStake * (match.stakes - 1)} Cred` : ', no Cred lost'}.</p>
+                <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b>{match.finalDoubled ? '' : ' (the final turn doubles them again)'}.{' '}
+                  {ranked ? <>Win and you gain more Clock-Shards, lose and you drop more. Or Abort now and lose only <b>{abortStakes(match)} Clock-Shard{abortStakes(match) > 1 ? 's' : ''}</b>.</> : <>{props.modeLabel} has no Clock-Shards at stake, so this is for bragging rights. Abort ends the match as a loss.</>}</p>
                 <div className="row">
-                  <button className="ghostbtn" id="oc-decline" onClick={() => { rec({ t: 'ans', a: false }); setMatch(answerOverclock(match, false)); }}>Disconnect</button>
+                  <button className="ghostbtn" id="oc-decline" onClick={() => { rec({ t: 'ans', a: false }); setMatch(answerOverclock(match, false)); }}>Abort</button>
                   <button className="primary" id="oc-accept" onClick={() => { rec({ t: 'ans', a: true }); setMatch(answerOverclock(match, true)); }}>Accept {match.stakes * 2}x</button>
                 </div>
               </>
             ) : (
-              <><h2 id="oc-title">Overclock sent</h2><p>Stakes {match.stakes}x → {match.stakes * 2}x. Waiting for the Rival to accept or Disconnect…</p></>
+              <><h2 id="oc-title">Overclock sent</h2><p>Stakes {match.stakes}x → {match.stakes * 2}x. Waiting for the Rival to accept or Abort…</p></>
             )}
           </div>
         </div>
@@ -656,11 +666,13 @@ export function MatchScreen(props: MatchProps) {
       {sheet === 'quit' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="q-title">
           <div className="sheet">
-            <h2 id="q-title">Disconnect?</h2>
-            <p>You retreat and the Rival wins{match.stakes > 1 ? `. At ${match.stakes}x you lose ${CRED.lossPerExtraStake * (match.stakes - 1)} Cred` : '. At 1x you lose no Cred, but earn none either'}.</p>
+            <h2 id="q-title">Abort the match?</h2>
+            <p>You retreat and the Rival wins.{' '}
+              {ranked ? <>Aborting costs <b>{abortStakes(match)} Clock-Shard{abortStakes(match) > 1 ? 's' : ''}</b>, while losing at the final scan costs <b>{match.finalDoubled ? match.stakes : Math.min(8, match.stakes * 2)}</b>{match.finalDoubled ? '' : ' (the final turn doubles the stakes)'}. Cred is never lost, but you skip the completion reward.</>
+                : <>Nothing is lost in {props.modeLabel}, but you skip the completion rewards.</>}</p>
             <div className="row">
               <button className="ghostbtn" onClick={() => setSheet(null)}>Stay</button>
-              <button className="primary" id="q-yes" onClick={() => { setSheet(null); rec({ t: 'dc', p: 'p1' }); setMatch(disconnect(match, 'p1')); }}>Disconnect</button>
+              <button className="primary" id="q-yes" onClick={() => { setSheet(null); rec({ t: 'dc', p: 'p1' }); setMatch(disconnect(match, 'p1')); }}>Abort</button>
             </div>
           </div>
         </div>
@@ -674,7 +686,7 @@ export function MatchScreen(props: MatchProps) {
             <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
-                result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival disconnected.' : 'You disconnected.') :
+                result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival aborted.' : 'You aborted.') :
                 result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : 'Final Grid Power after Turn 5.'}
             </p>
             <div className="final">
@@ -683,19 +695,11 @@ export function MatchScreen(props: MatchProps) {
               <span className="p2"><b>{result.scores.p2}</b>Rival</span>
             </div>
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
-            {!tutorial && (() => {
-              const c = credFor(result, 'p1', props.streak);
-              return (
-                <div className="credline">
-                  <span className="cl-lines">{c.lines.map((l) => <span key={l.label}>{l.label} <b className={l.amount < 0 ? 'minus' : 'plus'}>{l.amount >= 0 ? '+' : '−'}{Math.abs(l.amount)}</b></span>)}</span>
-                  <span>Stakes {result.stakes}x · <b>{c.total >= 0 ? '+' : '−'}{Math.abs(c.total)} Cred</b> · balance {props.cred}{fuseCount.current > 0 && ` · ${fuseCount.current} fuse${fuseCount.current > 1 ? 's' : ''}`}</span>
-                </div>
-              );
-            })()}
+            {!tutorial && report && <RewardReport report={report} stakes={result.stakes} fuses={fuseCount.current} />}
             <div className="row">
-              <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Rig-Link</button>
+              <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Battle Hub</button>
               {props.replay && <button className="ghostbtn" id="review" onClick={() => setReview(true)}>Review grid</button>}
-              <button className="primary" id="rematch" onClick={props.onRematch} autoFocus>{tutorial ? 'Play a real match' : 'Rematch'}</button>
+              <button className="primary" id="rematch" onClick={props.onRematch} autoFocus>{tutorial ? 'Play a real match' : props.rematchLabel ?? 'Rematch'}</button>
             </div>
           </div>
         </div>

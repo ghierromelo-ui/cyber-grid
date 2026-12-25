@@ -13,7 +13,7 @@ export const DAILY: MissionDef[] = [
   { id: 'd-play3', text: 'Finish 3 matches', metric: 'finished', goal: 3, reward: 40 },
   { id: 'd-win2', text: 'Win 2 matches', metric: 'wins', goal: 2, reward: 60 },
   { id: 'd-fuse1', text: 'Land a Chain-Fuse', metric: 'fuses', goal: 1, reward: 50 },
-  { id: 'd-oc', text: 'Win an Overclocked match (2x or more)', metric: 'ocWins', goal: 1, reward: 60 },
+  { id: 'd-oc', text: 'Win a match after an accepted Overclock', metric: 'ocWins', goal: 1, reward: 60 },
   { id: 'd-stasis2', text: 'Put 2 enemy Modules in Stasis', metric: 'stasis', goal: 2, reward: 50, needsRig: 'chrono' },
   { id: 'd-mine', text: 'Detonate an Hourglass-Mine', metric: 'detonations', goal: 1, reward: 50, needsRig: 'chrono' },
 ];
@@ -89,7 +89,7 @@ const gain = (m: Metric, x: MatchSummary): number => {
     case 'fuses': return x.fuses;
     case 'stasis': return x.stasis;
     case 'detonations': return x.detonations;
-    case 'ocWins': return x.won && x.stakes >= 2 ? 1 : 0;
+    case 'ocWins': return x.won && x.overclock >= 2 ? 1 : 0;
     case 'offMetaWins': return x.won && x.offMeta ? 1 : 0;
     case 'rewinds': return x.rewound ? 1 : 0;
   }

@@ -3,9 +3,9 @@ import { countPassive } from './passives';
 import { isLocked } from './board';
 import { RIGS, moduleDef, NEUTRAL_IDS, neutralSlots } from './content';
 import { shuffle } from './rng';
-import { scores, tileCounts } from './power';
-import type { Card, MatchState, Play, PlayerId, RigId, Tile, TileId } from './types';
-import { HAND_LIMIT, TILES } from './types';
+import { overclockStakes, scores, tileCounts } from './power';
+import type { Card, MatchRules, MatchState, Play, PlayerId, RigId, Stakes, Tile, TileId } from './types';
+import { HAND_LIMIT, MAX_STAKES, TILES } from './types';
 
 export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, copies allowed up to each card's copyCap
 
@@ -27,11 +27,11 @@ export function deckList(l: Loadout): string[] {
 }
 
 /** fixedOrder: exact deck order per player (tutorials); otherwise decks are shuffled. */
-export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>): MatchState {
+export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules): MatchState {
   const tiles = Object.fromEntries(TILES.map((id) => [id, { id, unit: null, lockedOnTurn: null } as Tile])) as Record<TileId, Tile>;
   const s: MatchState = {
     rng: seed >>> 0, uidCounter: 0, turn: 1, phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
-    tiles, units: {}, result: null, queue: [],
+    tiles, units: {}, result: null, queue: [], ...(rules && Object.keys(rules).length ? { rules: { ...rules } } : {}),
     telemetry: { fuses: { p1: 0, p2: 0 }, rewinds: { p1: 0, p2: 0 }, stasis: { p1: 0, p2: 0 }, detonations: { p1: 0, p2: 0 } },
     players: {
       p1: { id: 'p1', rig: p1.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0, lastPlaced: [] },
@@ -42,11 +42,15 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
     const list = fixedOrder?.[p] ?? deckList(l);
     const cards: Card[] = list.map((defId, i) => ({ uid: `${p}c${i}`, defId }));
     s.players[p].deck = fixedOrder ? cards : shuffle(s, cards);
-    drawCards(s, p, RIGS[s.players[p].rig].openingHand);
-    s.players[p].bandwidth = RIGS[s.players[p].rig].baseBandwidth;
+    drawCards(s, p, RIGS[s.players[p].rig].openingHand + clampBonus(rules?.handBonus));
+    s.players[p].bandwidth = RIGS[s.players[p].rig].baseBandwidth + clampBonus(rules?.bandwidthBonus);
   }
   return s;
 }
+
+const clampBonus = (n?: number) => Math.max(0, Math.min(2, Math.floor(n ?? 0)));
+/** Extra Bandwidth per turn from custom rules. */
+export const bandwidthBonus = (s: MatchState) => clampBonus(s.rules?.bandwidthBonus);
 
 export function drawCards(s: MatchState, p: PlayerId, n: number) {
   const ps = s.players[p];
@@ -83,7 +87,7 @@ export function playCost(s: MatchState, p: PlayerId, plays: Play[]) {
 
 // ── Overclock: doubling-cube rules ──
 export function canOverclock(s: MatchState, p: PlayerId) {
-  return s.phase === 'planning' && s.stakes < 4 && s.lastRaiser !== p;
+  return s.phase === 'planning' && s.rules?.overclock !== false && s.stakes < MAX_STAKES && s.lastRaiser !== p;
 }
 
 export function overclock(s: MatchState, p: PlayerId): MatchState {
@@ -91,19 +95,22 @@ export function overclock(s: MatchState, p: PlayerId): MatchState {
   return { ...s, phase: 'overclock-response', pendingRaiseBy: p };
 }
 
-/** The non-raising player answers. accept → stakes double; decline → they Disconnect at the old stakes. */
+/** The non-raising player answers. accept → stakes double; decline → they Abort at the reduced stakes. */
 export function answerOverclock(s: MatchState, accept: boolean): MatchState {
   if (s.phase !== 'overclock-response' || !s.pendingRaiseBy) return s;
   const raiser = s.pendingRaiseBy;
-  if (accept) return { ...s, phase: 'planning', stakes: (s.stakes * 2) as 2 | 4, lastRaiser: raiser, pendingRaiseBy: null };
+  if (accept) return { ...s, phase: 'planning', stakes: (s.stakes * 2) as Stakes, lastRaiser: raiser, pendingRaiseBy: null };
   return disconnect({ ...s, pendingRaiseBy: null }, raiser === 'p1' ? 'p2' : 'p1');
 }
 
-/** Voluntary retreat: the quitter loses at the current stakes. */
+/** Stakes an Abort would cost now: the final-turn double is not charged, so retreating always costs less than losing. */
+export const abortStakes = (s: MatchState): Stakes => overclockStakes(s) as Stakes;
+
+/** Abort (voluntary retreat): the quitter loses at the reduced stakes (see abortStakes). */
 export function disconnect(s: MatchState, quitter: PlayerId): MatchState {
   const winner: PlayerId = quitter === 'p1' ? 'p2' : 'p1';
   return {
     ...s, phase: 'ended', pendingRaiseBy: null,
-    result: { winner, reason: 'disconnect', scores: scores(s), tiles: tileCounts(s), stakes: s.stakes },
+    result: { winner, reason: 'disconnect', scores: scores(s), tiles: tileCounts(s), stakes: abortStakes(s), overclock: overclockStakes(s) },
   };
 }

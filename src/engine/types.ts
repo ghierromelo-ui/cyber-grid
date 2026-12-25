@@ -164,8 +164,23 @@ export interface MatchResult {
   scores: Record<PlayerId, number>;
   tiles: Record<PlayerId, number>;
   stakes: number;
+  /** Stakes from accepted Overclocks only (without the final-turn double). */
+  overclock?: number;
   /** CHRONO-07's Temporal Buffer rewound the final turn for this player. */
   rewound?: PlayerId;
+}
+
+export type Stakes = 1 | 2 | 4 | 8;
+/** Rule toggles for custom matches. Every field is optional; unset means the standard rule. */
+export interface MatchRules {
+  /** Overclock raises allowed (default true). */
+  overclock?: boolean;
+  /** Stakes double when the final turn starts (default true). */
+  finalDouble?: boolean;
+  /** Extra cards in both opening hands (0-2). */
+  handBonus?: number;
+  /** Extra Bandwidth every turn for both players (0-2). */
+  bandwidthBonus?: number;
 }
 
 export interface MatchState {
@@ -173,7 +188,12 @@ export interface MatchState {
   uidCounter: number;
   turn: number; // 1..5
   phase: 'planning' | 'overclock-response' | 'ended';
-  stakes: 1 | 2 | 4;
+  /** 1x base; Overclock doubles (cap MAX_STAKES); the final turn doubles once more. */
+  stakes: Stakes;
+  /** The final-turn auto-double has been applied (it does not count as an Overclock). */
+  finalDoubled?: boolean;
+  /** Custom rules (Port Direct lobbies). Unset: standard rules. */
+  rules?: MatchRules;
   lastRaiser: PlayerId | null;
   pendingRaiseBy: PlayerId | null;
   tiles: Record<TileId, Tile>;
@@ -211,6 +231,8 @@ export const LINES: [TileId, TileId, TileId][] = [
   [1, 5, 9], [3, 5, 7],
 ];
 export const MAX_TURNS = 5;
+/** Highest stakes: two Overclocks plus the final-turn double (1 → 2 → 4 → 8). */
+export const MAX_STAKES = 8;
 /** Default opening hand (each Rig sets its own: RigDef.openingHand). */
 export const OPENING_HAND = 4;
 /** Draws past this stay in the deck (a safety rule; normal play never reaches it). */

@@ -34,7 +34,7 @@
       "type": "string"
     },
     "price": {
-      "description": "Cred price, or null for event-only rewards. There is no real-money currency.",
+      "description": "Cred price (always present for shop items), or null for event-only rewards. Cosmetic items may also list an optional store offer; Rigs, currencies and upgrade materials never do.",
       "oneOf": [
         {
           "type": "null"
@@ -49,6 +49,24 @@
             "cred": {
               "type": "integer",
               "minimum": 1
+            },
+            "store": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sku",
+                "usd"
+              ],
+              "properties": {
+                "sku": {
+                  "type": "string",
+                  "pattern": "^cg\\.cosmetic\\.[a-z0-9.-]+$"
+                },
+                "usd": {
+                  "type": "number",
+                  "minimum": 0.99
+                }
+              }
             }
           }
         }

@@ -9,6 +9,9 @@ import type { CredLine, MatchSummary } from './economy';
 import { applyMatch, type MissionState } from './missions';
 import { looksOf, unlockedRigs, type EquipSlot, type Looks, type Wallet } from './shop';
 import { paintById } from './paints';
+import type { LadderState } from './ladder';
+import type { Collection } from './kernel';
+import type { BreachState, ModeId, PortSetup } from './modes';
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
@@ -19,6 +22,10 @@ export interface HistoryEntry {
   rewound?: boolean;
   /** Seed + moves to rebuild the match (kept for the most recent REPLAYS_KEPT matches). */
   replay?: ReplayLog;
+  /** Battle Hub mode (unset on old entries: ranked). */
+  mode?: ModeId;
+  /** Clock-Shards won or lost (Pulse Ladder). */
+  shards?: number;
 }
 export interface Stats { matches: number; wins: number; losses: number; draws: number; streak: number; bestStreak: number; fuses: number }
 /** Match telemetry per Rig (local): win rate, Chain-Fuses, rewinds and time-effect usage. */
@@ -37,6 +44,17 @@ export interface Profile {
   rigStats?: Partial<Record<RigId, RigStat>>;
   /** Free paint per frame (a PAINTS id). Unset: the equipped Shop skin, if any. */
   paint?: Partial<Record<RigId, string>>;
+  /** Pulse Ladder: rank, Clock-Shards, season and hidden MMR. */
+  ladder?: LadderState;
+  /** Flux-Dust: shared cosmetic upgrade material. */
+  dust?: number;
+  /** Per-Module finish tier, Sync-Bits, Forks and Mastery. */
+  collection?: Collection;
+  /** This week's Firewall Breach progress. */
+  breach?: BreachState;
+  /** Last Battle Hub mode picked, and the last Port Direct lobby. */
+  mode?: ModeId;
+  port?: PortSetup;
 }
 
 export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
@@ -71,7 +89,8 @@ export function newProfile(handle: string, botName: string, rig: RigId, tagline 
 
 export const newLoadoutId = uid;
 
-export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now = new Date()): Profile {
+/** countMissions: false for Port Direct practice, which never advances missions. */
+export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now = new Date(), countMissions = true): Profile {
   const st = { ...p.stats, matches: p.stats.matches + 1, fuses: p.stats.fuses + h.fuses };
   if (h.outcome === 'win') { st.wins++; st.streak = Math.max(1, st.streak + 1); }
   else if (h.outcome === 'loss') { st.losses++; st.streak = Math.min(-1, st.streak - 1); }
@@ -86,7 +105,7 @@ export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now
       rewinds: r.rewinds + (sum.rewound ? 1 : 0), stasis: r.stasis + sum.stasis, detonations: r.detonations + sum.detonations,
     };
   }
-  const missions = sum ? applyMatch(p.missions, sum, now, rigsOf(p)) : p.missions;
+  const missions = sum && countMissions ? applyMatch(p.missions, sum, now, rigsOf(p)) : p.missions;
   return { ...p, cred: Math.max(0, p.cred + h.cred), stats: st, rigStats, missions, history: JSON.parse(JSON.stringify(history)) };
 }
 

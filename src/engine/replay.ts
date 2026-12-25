@@ -7,7 +7,7 @@
 import { answerOverclock, createMatch, disconnect, overclock, type Loadout } from './match';
 import { scores } from './power';
 import { resolveTurn } from './resolve';
-import type { GameEvent, MatchState, Play, PlayerId, TileId } from './types';
+import type { GameEvent, MatchRules, MatchState, Play, PlayerId, TileId } from './types';
 import { moduleDef } from './content';
 
 export type ReplayAction =
@@ -17,8 +17,8 @@ export type ReplayAction =
   | { t: 'dc'; p: PlayerId };
 
 /** v2: rules with CHRONO-07 and the time mechanics. v1 logs were recorded under older rules and are not replayable. */
-export const REPLAY_VERSION = 3; // 3: reworked Rig passives and opening hands
-export interface ReplayLog { v: 1 | 2 | 3; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[] }
+export const REPLAY_VERSION = 4; // 3: reworked Rig passives and opening hands. 4: final-turn double, 8x stakes, custom rules
+export interface ReplayLog { v: 1 | 2 | 3 | 4; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[]; rules?: MatchRules }
 
 export interface PlayedCard { defId: string; tile: TileId }
 export interface ReplayStep {
@@ -34,13 +34,14 @@ export interface ReplayStep {
 }
 
 const lite = (l: Loadout): Loadout => ({ rig: l.rig, neutrals: [...l.neutrals] });
-export const newReplayLog = (seed: number, p1: Loadout, p2: Loadout): ReplayLog => ({ v: REPLAY_VERSION, seed, p1: lite(p1), p2: lite(p2), actions: [] });
+export const newReplayLog = (seed: number, p1: Loadout, p2: Loadout, rules?: MatchRules): ReplayLog =>
+  ({ v: REPLAY_VERSION, seed, p1: lite(p1), p2: lite(p2), actions: [], ...(rules && Object.keys(rules).length ? { rules: { ...rules } } : {}) });
 
 const who = (p: PlayerId) => (p === 'p1' ? 'You' : 'Rival');
 
 /** Re-run a logged match and return its timeline. Throws if the log is unusable. */
 export function buildReplay(log: ReplayLog): ReplayStep[] {
-  let s = createMatch(log.seed, log.p1, log.p2);
+  let s = createMatch(log.seed, log.p1, log.p2, undefined, log.rules);
   const steps: ReplayStep[] = [{ kind: 'start', turn: 1, text: 'Match start: an empty grid, 5 turns to fill it.', state: s }];
   for (const a of log.actions) {
     if (s.phase === 'ended') break;
@@ -51,10 +52,10 @@ export function buildReplay(log: ReplayLog): ReplayStep[] {
       const by = s.pendingRaiseBy;
       s = answerOverclock(s, a.a);
       const answerer = by === 'p1' ? 'Rival' : 'You';
-      steps.push({ kind: 'stakes', turn: s.turn, text: a.a ? `${answerer} accepted. Stakes now ${s.stakes}x.` : `${answerer} refused the Overclock and disconnected.`, state: s });
+      steps.push({ kind: 'stakes', turn: s.turn, text: a.a ? `${answerer} accepted. Stakes now ${s.stakes}x.` : `${answerer} refused the Overclock and aborted.`, state: s });
     } else if (a.t === 'dc') {
       s = disconnect(s, a.p);
-      steps.push({ kind: 'stakes', turn: s.turn, text: `${who(a.p)} disconnected.`, state: s });
+      steps.push({ kind: 'stakes', turn: s.turn, text: `${who(a.p)} aborted the match.`, state: s });
     } else {
       const played = (p: PlayerId): PlayedCard[] => a[p].flatMap((pl) => {
         const c = s.players[p].hand.find((h) => h.uid === pl.cardUid);
@@ -78,7 +79,7 @@ export function buildReplay(log: ReplayLog): ReplayStep[] {
   if (s.result) {
     const r = s.result;
     const head = r.winner === 'draw' ? 'Draw' : r.winner === 'p1' ? 'Victory' : 'Defeat';
-    const how = r.reason === 'disconnect' ? (r.winner === 'p1' ? 'Rival disconnected' : 'You disconnected') : `${r.scores.p1}–${r.scores.p2}, tiles ${r.tiles.p1}–${r.tiles.p2}`;
+    const how = r.reason === 'disconnect' ? (r.winner === 'p1' ? 'Rival aborted' : 'You aborted') : `${r.scores.p1}–${r.scores.p2}, tiles ${r.tiles.p1}–${r.tiles.p2}`;
     steps.push({ kind: 'result', turn: Math.min(s.turn, 5), text: `${head}: ${how}. Stakes ${r.stakes}x.`, state: s });
   }
   return steps;

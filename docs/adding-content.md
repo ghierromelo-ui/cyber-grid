@@ -50,3 +50,37 @@ read `fuseDef(id)`.
    Premium skins use slot `skin:<id>`, which is typed automatically.
 
 Free paints (`src/app/paints.ts`) work on every frame with no extra art.
+
+## Shop items and store offers
+
+Every Shop item has a Cred price (`price.cred`), or is an event reward with
+`price: null`. A cosmetic item may also carry an optional store offer:
+
+```ts
+price: { cred: 250, store: { sku: 'cg.cosmetic.fork-chrome', usd: 1.99 } }
+```
+
+Rules, enforced by `src/app/progression.test.ts`:
+
+- Store offers are allowed only on `STORE_CATEGORIES` (skins, Fork and foil
+  frames, arena themes, SFX/haptics, profile items, deck slots). Never on Rigs.
+- Every item stays buyable with Cred, so nothing is money-only.
+- Cred, Clock-Shards, Sync-Bits, Flux-Dust and Kernel Level are never sold.
+
+The web build has no payment provider, so store buttons show as disabled
+("in the app"). When the game is wrapped for iOS/Android, wire the SKUs to the
+platform store billing and grant the item through `shopReduce` on a verified
+receipt.
+
+## Fork frames
+
+A Fork frame unlocks an extra finish in the Fork menu of every Prime Module.
+Add the finish to `FORK_FINISHES` in `src/app/kernel.ts` with `item` set to the
+Shop item id, add a `fork-<id>` item to `CATALOG` (category `foil`, no slot),
+and add a `.fk-<id>` CSS filter in `styles.css`.
+
+## Firewall Breach twists
+
+Rule twists live in `TWISTS` in `src/app/modes.ts`. Each is a `MatchRules`
+object (`overclock`, `finalDouble`, `handBonus`, `bandwidthBonus`). Node 1
+always uses the first twist (standard rules); the others rotate weekly.

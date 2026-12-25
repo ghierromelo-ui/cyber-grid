@@ -1,3 +1,7 @@
+import { BattleHub } from './BattleHub';
+import type { PlayRequest } from './App';
+import { kernelLevel } from './kernel';
+import { modeDef } from './modes';
 import { useEffect, useState, type ReactElement } from 'react';
 import { REPLAY_VERSION, RIGS, type RigId } from '../engine';
 import { Bot, botLine } from './Bot';
@@ -238,7 +242,7 @@ function DeckSheet({ profile, save, onClose, manage }: { profile: Profile; save:
   );
 }
 
-function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: Profile; save: (p: Profile) => void; onPlay: () => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void; openGuide: () => void }) {
+function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void; openGuide: () => void }) {
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
   const st = profile.stats;
   const mood = st.streak >= 2 ? 'hype' : st.streak <= -2 ? 'worried' : 'idle';
@@ -274,13 +278,11 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
         <div className="bubble big">{greet}</div>
       </section>
 
-      <section className="playbar">
-        <button className="primary play" id="play" onClick={onPlay}><span>Jack in</span><small>Ranked bot battle · about 3 min</small></button>
+      <BattleHub profile={profile} save={save} onPlay={onPlay} deckChip={
         <button className="deckchip" id="deck-pick" onClick={() => setPick(true)} aria-label={`Active deck: ${active.name}. Change deck`}>
           <Bot rig={active.rig} mood="idle" size={34} pose="stand" />
           <span><small>Deck</small><b>{active.name}</b></span><i aria-hidden="true">▾</i>
-        </button>
-      </section>
+        </button>} />
 
       {!profile.tutorialDone && (
         <button className="tutcard" id="tutorial" onClick={onTutorial}>
@@ -314,9 +316,9 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
       {last ? (
         <button className={`lastmatch ${last.outcome}`} onClick={() => go('profile', 'record')}>
           <span className="p-kicker">Last match</span>
-          <b>{last.outcome === 'win' ? 'Win' : last.outcome === 'loss' ? 'Loss' : 'Draw'} {last.reason === 'disconnect' ? '(disconnect)' : `${last.you}–${last.them}`}</b>
-          <span className="dim">vs {RIGS[last.rival].name}</span>
-          <em className={last.cred >= 0 ? 'plus' : 'minus'}>{last.cred >= 0 ? '+' : '−'}{Math.abs(last.cred)} Cred</em>
+          <b>{last.outcome === 'win' ? 'Win' : last.outcome === 'loss' ? 'Loss' : 'Draw'} {last.reason === 'disconnect' ? '(aborted)' : `${last.you}–${last.them}`}</b>
+          <span className="dim">{modeDef(last.mode ?? 'ladder').name} · vs {RIGS[last.rival].name}</span>
+          <em className={last.cred >= 0 ? 'plus' : 'minus'}>{last.cred >= 0 ? '+' : '−'}{Math.abs(last.cred)} Cred{last.shards ? ` · ${last.shards > 0 ? '+' : '−'}${Math.abs(last.shards)} Shards` : ''}</em>
         </button>
       ) : null}
 
@@ -337,7 +339,7 @@ function Collection({ profile, save, sub, setSub }: { profile: Profile; save: (p
     <div className="pg">
       <header className="pg-head"><h2>Collection</h2><p className="dim">Build decks and browse every card.</p></header>
       <Seg id="col" value={sub} set={setSub} items={[{ id: 'decks', label: 'Decks' }, { id: 'cards', label: 'Cards' }]} />
-      {sub === 'decks' ? <Decks profile={profile} save={save} /> : <Library active={profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0]} />}
+      {sub === 'decks' ? <Decks profile={profile} save={save} /> : <Library active={profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0]} kit={{ profile, save }} />}
     </div>
   );
 }
@@ -560,7 +562,8 @@ function ProfileTab(props: { profile: Profile; save: (p: Profile | null) => void
 
 export function Hub(props: {
   profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string;
-  tab: Tab; setTab: (t: Tab) => void; onPlay: () => void; onTutorial: () => void; onLogout: () => void;
+  tab: Tab; setTab: (t: Tab) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; onLogout: () => void;
+  note?: string | null; clearNote?: () => void;
 }) {
   const { profile, tab, setTab } = props;
   const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub }>({ missions: 'daily', collection: 'decks', profile: 'bot' });
@@ -576,7 +579,9 @@ export function Hub(props: {
       <Backdrop />
       <header className="dev-top">
         <span className="brand" aria-label="Cyber-Grid"><i aria-hidden="true" />Cyber<b>Grid</b></span>
-        <span className="credpill" id="cred" aria-label={`${profile.cred} Cred`}><i aria-hidden="true">◆</i>{profile.cred}</span>
+        <span className="klpill" id="kl" title="Kernel Level: total cosmetic upgrades across your Modules" aria-label={`Kernel Level ${kernelLevel(profile.collection)}`}><small>KL</small>{kernelLevel(profile.collection)}</span>
+        <span className="credpill dust" id="dust" title="Flux-Dust" aria-label={`${profile.dust ?? 0} Flux-Dust`}><i aria-hidden="true">✦</i>{profile.dust ?? 0}</span>
+        <span className="credpill" id="cred" title="Cred" aria-label={`${profile.cred} Cred`}><i aria-hidden="true">◆</i>{profile.cred}</span>
         <button type="button" className="iconbtn" id="open-guide" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
         <SoundToggles compact />
       </header>
@@ -598,6 +603,14 @@ export function Hub(props: {
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} />}
         </div>
       </div>
+      {props.note && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sn-title" onClick={props.clearNote}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h2 id="sn-title">New season</h2><p>{props.note}</p>
+            <div className="row"><button className="primary" id="season-ok" onClick={props.clearNote}>Jack in</button></div>
+          </div>
+        </div>
+      )}
       {guide && (
         <div className="modal guidesheet" role="dialog" aria-modal="true" aria-labelledby="gd-title" onClick={() => setGuide(false)}>
           <div className="sheet wide" onClick={(e) => e.stopPropagation()}>

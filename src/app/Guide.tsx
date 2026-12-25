@@ -124,12 +124,23 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       </section>
     </>
   ) },
-  { id: 'cred', title: 'Overclock & Cred', body: () => (
+  { id: 'cred', title: 'Stakes & modes', body: () => (
     <>
       <section>
-        <h3>Overclock and Cred</h3>
-        <p>Any time before Turn 5 resolves, either player can hit <b>Overclock</b> to double the stakes (1x → 2x → 4x). The other player must accept or <b>Disconnect</b>. Disconnecting loses the match at the old stakes. After someone raises, only the other player can raise next.</p>
-        <p><b>Cred</b> is earned by playing, never bought: +10 for finishing a match, +20 × stakes for a win, a bonus for win streaks, and more from daily and weekly missions and the weekly event. A 1x loss costs nothing; Overclocked losses cost 10 per extra stake level. Spend Cred in the Shop on new Rigs and cosmetics. Cyber-Grid is completely free to play: there is no real-money currency, and each weekly event ends with an exclusive cosmetic you can only earn.</p>
+        <h3>Stakes, Overclock and Abort</h3>
+        <p>Every match starts at <b>1x</b>. When Turn 5 begins the stakes <b>double automatically</b>. Before that, either player can hit <b>Overclock</b> to double them again (up to 8x). The other player must accept or <b>Abort</b>. After someone raises, only the other player can raise next.</p>
+        <p><b>Abort</b> retreats: you lose the match, but only at the stakes before the final-turn double, so retreating from a lost Turn 5 costs half as much as losing it.</p>
+      </section>
+      <section>
+        <h3>Battle Hub modes</h3>
+        <p><b>Pulse Ladder</b> is ranked. Win to gain Clock-Shards equal to the stakes, lose to drop them. Every 10 Shards is a rank, from Node (1) through Relay, Packet, Bus, Cache, Proxy, Daemon, Kernel, Overlord, Singularity and Apex to <b>Root</b> (100), where Shards become Root points on the leaderboard. From Packet up you cannot fall below a tier you reached. Seasons last 4 or 5 weeks and pay Cred for your best tier; you then restart 8 ranks lower.</p>
+        <p><b>Sandbox Link</b> is unranked: pick any Rival and test decks with no Shards at stake. <b>Firewall Breach</b> is six weekly event nodes with rule twists and a boss, each paying a Cred, Sync-Bits and Flux-Dust bounty once. <b>Port Direct</b> is a custom lobby: toggle rules, pick a Rival and strength, and share the port code.</p>
+      </section>
+      <section>
+        <h3>Cred, Kernel Level and Forks</h3>
+        <p><b>Cred</b> is earned by playing and never lost: +10 for finishing, more for wins (by stakes on the Ladder), streak bonuses, missions, events and season payouts. Every Rig, CHRONO-07 included, unlocks with Cred.</p>
+        <p>Modules you play earn <b>Sync-Bits</b>, and matches pay <b>Flux-Dust</b>. Spend both in the card inspector to upgrade a Module's finish from Stock to Prime; every upgrade raises your <b>Kernel Level</b>. A Prime Module can <b>Fork</b> into alternate finishes and flares, and playing it fills its <b>Mastery</b> track. All of this is looks only: no upgrade changes Power, cost or effects. Matchmaking uses your hidden rating, blended a little with your Kernel bracket.</p>
+        <p>The Shop is cosmetic and convenience only. Items can be bought with Cred; some cosmetics will also have an optional store price in the mobile apps. Nothing sold changes stats, Energy or what you can unlock.</p>
       </section>
     </>
   ) },

@@ -11,7 +11,8 @@ import { rollInt } from './rng';
 import type { MatchState, Play, PlayerId, TileId } from './types';
 import { LINES, MAX_TURNS, TILES } from './types';
 
-export interface AiOptions { samples?: number; seed?: number }
+/** samples: plans tried (search breadth). noise: random value added per plan (0 = sharpest), for weaker bots. */
+export interface AiOptions { samples?: number; seed?: number; noise?: number }
 
 function openTiles(s: MatchState): TileId[] {
   return TILES.filter((t) => !s.tiles[t].unit && !isLocked(s, t));
@@ -125,7 +126,7 @@ export function chooseMoves(s: MatchState, p: PlayerId, opts: AiOptions = {}): P
   for (let i = 0; i < samples; i++) candidates.push(randomPlan(s, p, r));
   let best = candidates[0], bestV = -Infinity;
   for (const c of candidates) {
-    const v = simulate(s, p, c, []) + 0.01 * rollInt(r, 50);
+    const v = simulate(s, p, c, []) + 0.01 * rollInt(r, 50) + (opts.noise ? rollInt(r, opts.noise * 100) / 100 : 0);
     if (v > bestV) { bestV = v; best = c; }
   }
   return best;

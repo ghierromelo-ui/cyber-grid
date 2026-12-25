@@ -1,25 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
-import { createMatch, createTutorialMatch, newReplayLog, PRESETS, RIGS, replayFinal, type MatchResult, type MatchState, type ReplayLog, type RigId, type Telemetry } from '../engine';
+import { createMatch, createTutorialMatch, newReplayLog, PRESETS, RIGS, replayFinal, type MatchResult, type MatchRules, type MatchState, type ReplayLog, type RigId, type Telemetry } from '../engine';
 import { Hub, Onboard, normTab, type Tab } from './Hub';
 import { Start } from './Start';
 import { MatchScreen } from './Match';
 import { audio } from './audio';
-import { credFor, summarise } from './economy';
-import { isOffMeta } from './missions';
-import { looksFor, recordMatch, useProfile, type SavedLoadout } from './profile';
+import { kernelLevel } from './kernel';
+import { STRENGTHS, botFor, matchRating, newLadder, seasonAt } from './ladder';
+import { breachNodes, modeDef, type ModeId, type PortSetup } from './modes';
+import { looksFor, useProfile, type Profile, type SavedLoadout } from './profile';
+import { settleMatch, withSeason } from './settle';
 
-export interface Saved { started?: boolean; screen: 'hub' | 'match'; tab: Tab; match: MatchState | null; matchId: number; tutorial: boolean; loadoutId: string | null; replay?: ReplayLog | null }
+/** What the Battle Hub asks for. */
+export type PlayRequest =
+  | { mode: 'ladder' } | { mode: 'sandbox'; rival?: RigId } | { mode: 'breach'; node: string } | { mode: 'port'; port: PortSetup };
+/** A resolved match setup: Rival, bot strength and rules. */
+export interface MatchSetup { mode: ModeId; rival: RigId; rating: number; rules?: MatchRules; node?: string; seed?: number; request: PlayRequest }
+
+export interface Saved { started?: boolean; screen: 'hub' | 'match'; tab: Tab; match: MatchState | null; matchId: number; tutorial: boolean; loadoutId: string | null; replay?: ReplayLog | null; setup?: MatchSetup | null }
 
 type Hot = { snapshot: (fn: () => unknown) => void };
 const hot = (globalThis as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 /** The Rival is one of the other Rigs (every Rig can appear as a Rival, unlocked or not). */
 const rivalFor = (r: RigId, seed: number): RigId => { const others = (Object.keys(RIGS) as RigId[]).filter((x) => x !== r); return others[seed % others.length]; };
-function newMatch(l: SavedLoadout) {
+/** Resolve a hub request into a concrete setup (matchmaking for Ladder and Sandbox). */
+function resolveSetup(p: Profile, l: SavedLoadout, req: PlayRequest): MatchSetup {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  const rr = rivalFor(l.rig, seed);
-  const rival = { rig: rr, neutrals: PRESETS[rr] };
-  return { state: createMatch(seed, l, rival), log: newReplayLog(seed, l, rival) };
+  const mm = matchRating((p.ladder ?? newLadder(seasonAt(new Date()).id)).mmr, kernelLevel(p.collection));
+  switch (req.mode) {
+    case 'ladder': return { mode: 'ladder', rival: rivalFor(l.rig, seed), rating: mm, seed, request: req };
+    case 'sandbox': return { mode: 'sandbox', rival: req.rival ?? rivalFor(l.rig, seed), rating: mm, seed, request: req };
+    case 'breach': {
+      const n = breachNodes(new Date()).find((x) => x.id === req.node) ?? breachNodes(new Date())[0];
+      return { mode: 'breach', rival: n.rival, rating: n.rating, rules: n.rules, node: n.id, seed, request: req };
+    }
+    case 'port': return { mode: 'port', rival: req.port.rival, rating: STRENGTHS[req.port.strength]?.rating ?? 1000, rules: req.port.rules, seed: req.port.seed, request: req };
+  }
+}
+function newMatch(l: SavedLoadout, st: MatchSetup) {
+  const seed = st.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  const rival = { rig: st.rival, neutrals: PRESETS[st.rival] };
+  return { state: createMatch(seed, l, rival, undefined, st.rules), log: newReplayLog(seed, l, rival, st.rules) };
 }
 /** Keep a replay only if re-running it reproduces the real result exactly. */
 function verified(log: ReplayLog | undefined, r: MatchResult): ReplayLog | undefined {
@@ -39,8 +60,16 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   const [tutorial, setTutorial] = useState(saved.tutorial ?? false);
   const [loadoutId, setLoadoutId] = useState<string | null>(saved.loadoutId ?? null);
   const [replay, setReplay] = useState<ReplayLog | null>(saved.replay ?? null);
-  const latest = useRef<Saved>({ started, screen, tab, match, matchId, tutorial, loadoutId, replay });
-  latest.current = { started, screen, tab, match, matchId, tutorial, loadoutId, replay };
+  const [setup, setSetup] = useState<MatchSetup | null>(saved.setup ?? null);
+  const latest = useRef<Saved>({ started, screen, tab, match, matchId, tutorial, loadoutId, replay, setup });
+  latest.current = { started, screen, tab, match, matchId, tutorial, loadoutId, replay, setup };
+  // Season rollover: pay the finished season when the hub opens.
+  const [seasonNote, setSeasonNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!profile || screen !== 'hub') return;
+    const r = withSeason(profile);
+    if (r.profile !== profile) { save(r.profile); if (r.payout) setSeasonNote(`Season over: you finished at ${r.tier}. +${r.payout} Cred.`); }
+  }, [profile, screen, save]);
   useEffect(() => { hot?.snapshot(() => latest.current); }, []);
   // Global cosmetics: card foil, sound pack, haptics.
   const looks = profile ? looksFor(profile, profile.botRig) : {};
@@ -56,30 +85,40 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   if (!profile) return <Onboard mode={link.mode} onBack={() => setStarted(false)} onCreate={(p) => { save(p); setTab('home'); }} />;
 
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
-  const startMatch = () => { const m = newMatch(active); setTutorial(false); setLoadoutId(active.id); setMatch(m.state); setReplay(m.log); setMatchId((n) => n + 1); setScreen('match'); };
+  const play = (req: PlayRequest) => {
+    const st = resolveSetup(profile, active, req);
+    const m = newMatch(active, st);
+    setSetup(st); setTutorial(false); setLoadoutId(active.id); setMatch(m.state); setReplay(m.log); setMatchId((n) => n + 1); setScreen('match');
+  };
+  // Rematch: same mode; a new Rival and seed (Port Direct replays the same lobby).
+  const rematch = () => play(setup?.request ?? { mode: 'ladder' });
   const startTutorial = () => { setTutorial(true); setReplay(null); setMatch(createTutorialMatch()); setMatchId((n) => n + 1); setScreen('match'); };
 
   const onFinish = (r: MatchResult, fuses: number, log?: ReplayLog, tel?: Telemetry, rival?: RigId) => {
-    if (tutorial) { if (!profile.tutorialDone) save({ ...profile, tutorialDone: true }); return; }
+    if (tutorial) { if (!profile.tutorialDone) save({ ...profile, tutorialDone: true }); return undefined; }
     const l = profile.loadouts.find((x) => x.id === loadoutId) ?? active;
-    const outcome = r.winner === 'p1' ? 'win' : r.winner === 'p2' ? 'loss' : 'draw';
-    const c = credFor(r, 'p1', profile.stats.streak);
-    const sum = summarise(r, l.rig, tel, isOffMeta(l.neutrals));
-    save(recordMatch(profile, {
-      at: Date.now(), rig: l.rig, rival: rival ?? log?.p2.rig ?? 'striker', outcome, reason: r.reason, you: r.scores.p1, them: r.scores.p2,
-      stakes: r.stakes, cred: c.total, credLines: c.lines, fuses, rewound: r.rewound === 'p1', replay: verified(log, r),
-    }, sum));
+    const st = setup ?? { mode: 'ladder' as const, rival: rival ?? 'striker', rating: 1000, request: { mode: 'ladder' as const } };
+    const node = st.node ? breachNodes(new Date()).find((n) => n.id === st.node) : undefined;
+    const { profile: next, report } = settleMatch(profile, {
+      mode: st.mode, result: r, loadout: l, rival: rival ?? log?.p2.rig ?? st.rival, rivalRating: st.rating, fuses, log: verified(log, r), tel, node,
+    });
+    save(next);
+    return report;
   };
 
   if (screen === 'match' && match) {
     return (
-      <MatchScreen key={matchId} match={match} setMatch={setMatch} cred={profile.cred} streak={profile.stats.streak} tutorial={tutorial} replay={tutorial ? null : replay}
+      <MatchScreen key={matchId} match={match} setMatch={setMatch} tutorial={tutorial} replay={tutorial ? null : replay}
+        mode={setup?.mode ?? 'ladder'} modeLabel={modeDef(setup?.mode ?? 'ladder').name}
+        rivalLabel={setup ? `${modeDef(setup.mode).name} · ${botFor(setup.rating).label}` : undefined}
+        ai={setup ? botFor(setup.rating) : undefined} rematchLabel={setup?.mode === 'breach' ? 'Retry node' : setup?.mode === 'port' ? 'Run lobby again' : 'Play again'}
         bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)}
-        onFinish={onFinish} onRematch={startMatch} onExit={() => { setScreen('hub'); setMatch(null); }} />
+        onFinish={onFinish} onRematch={tutorial ? () => play({ mode: 'ladder' }) : rematch} onExit={() => { setScreen('hub'); setMatch(null); }} />
     );
   }
   return (
     <Hub profile={profile} save={save} mode={link.mode} saving={link.saving} status={link.status}
-      tab={tab} setTab={setTab} onPlay={startMatch} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }} />
+      tab={tab} setTab={setTab} onPlay={play} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }}
+      note={seasonNote} clearNote={() => setSeasonNote(null)} />
   );
 }

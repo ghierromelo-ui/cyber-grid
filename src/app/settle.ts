@@ -1,0 +1,106 @@
+// ─── Settle a finished match: every reward, per Battle Hub mode ──────────────
+import { deckList, type MatchResult, type ReplayLog, type RigId, type Telemetry } from '../engine';
+import { credFor, dustFor, shardsFor, summarise, type CredLine } from './economy';
+import { applyKernelMatch, kernelLevel, type KernelGain } from './kernel';
+import { applyShards, rollSeason, updateMmr, type LadderState } from './ladder';
+import { isOffMeta } from './missions';
+import { freshBreach, type BreachNode, type ModeId } from './modes';
+import { recordMatch, type Profile, type SavedLoadout } from './profile';
+
+export interface MatchContext {
+  mode: ModeId;
+  result: MatchResult;
+  loadout: SavedLoadout;
+  rival: RigId;
+  /** Rating of the Rival bot (MMR update). */
+  rivalRating: number;
+  fuses: number;
+  log?: ReplayLog;
+  tel?: Telemetry;
+  node?: BreachNode;
+}
+export interface Report {
+  mode: ModeId;
+  cred: CredLine[];
+  credTotal: number;
+  shards?: { delta: number; before: LadderState; after: LadderState };
+  mmr?: { before: number; after: number };
+  dust: number;
+  kernel: KernelGain;
+  kl: { before: number; after: number };
+  breach?: { node: BreachNode; firstClear: boolean; won: boolean };
+  season?: { payout: number; tier: string };
+}
+
+/** Modules you played this match, read from the replay log (cards are numbered in deck-list order). */
+export function playedModules(log: ReplayLog | undefined): string[] {
+  if (!log) return [];
+  const list = deckList(log.p1);
+  return log.actions.flatMap((a) => (a.t === 'turn' ? a.p1.map((pl) => list[Number(pl.cardUid.replace(/^p1c/, ''))]).filter(Boolean) : []));
+}
+
+/** Season rollover on its own (opening the hub): pays the finished season. */
+export function withSeason(p: Profile, now = new Date()): { profile: Profile; payout: number; tier?: string } {
+  const r = rollSeason(p.ladder, now);
+  if (r.ladder === p.ladder) return { profile: p, payout: 0 };
+  return { profile: { ...p, ladder: r.ladder, cred: p.cred + r.payout }, payout: r.payout, tier: r.ended?.tier };
+}
+
+export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { profile: Profile; report: Report } {
+  const season = withSeason(p0, now);
+  let p = season.profile;
+  const r = x.result;
+  const won = r.winner === 'p1';
+  const outcome = won ? 'win' : r.winner === 'p2' ? 'loss' : 'draw';
+
+  // Cred (never negative)
+  const c = credFor(r, 'p1', p.stats.streak, x.mode);
+  const cred = [...c.lines];
+  // Breach: bounty for the first clear of a node this week
+  let breach: Report['breach'];
+  let bountyBits = 0, bountyDust = 0;
+  if (x.mode === 'breach' && x.node) {
+    const b = freshBreach(p.breach, now);
+    const firstClear = won && !b.cleared.includes(x.node.id);
+    if (firstClear) {
+      cred.push({ label: `${x.node.name} bounty`, amount: x.node.bounty.cred });
+      bountyBits = x.node.bounty.bits; bountyDust = x.node.bounty.dust;
+      p = { ...p, breach: { ...b, cleared: [...b.cleared, x.node.id] } };
+    } else p = { ...p, breach: b };
+    breach = { node: x.node, firstClear, won };
+  }
+
+  // Clock-Shards and MMR (Ladder)
+  let shards: Report['shards'], mmr: Report['mmr'];
+  if (x.mode === 'ladder' && p.ladder) {
+    const delta = shardsFor(r, 'p1', x.mode);
+    const after = applyShards(p.ladder, delta);
+    const m = updateMmr(p.ladder.mmr, x.rivalRating, won ? 1 : r.winner === 'draw' ? 0.5 : 0);
+    shards = { delta, before: p.ladder, after: { ...after, mmr: m } };
+    mmr = { before: p.ladder.mmr, after: m };
+    p = { ...p, ladder: { ...after, mmr: m, played: after.played + 1 } };
+  }
+
+  // Kernel: Sync-Bits, Flux-Dust, Mastery
+  const klBefore = kernelLevel(p.collection);
+  const dust = dustFor(r, 'p1', x.mode) + bountyDust;
+  const k = applyKernelMatch({ dust: p.dust ?? 0, collection: p.collection ?? {} }, playedModules(x.log), won, dust, 1 + bountyBits);
+  if (k.gain.cred) cred.push({ label: 'Mastery rewards', amount: k.gain.cred });
+  p = { ...p, dust: k.purse.dust, collection: k.purse.collection };
+
+  const credTotal = cred.reduce((a, l) => a + l.amount, 0);
+  const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals));
+  p = recordMatch(p, {
+    at: now.getTime(), rig: x.loadout.rig, rival: x.rival, outcome, reason: r.reason, you: r.scores.p1, them: r.scores.p2,
+    stakes: r.stakes, cred: credTotal, credLines: cred, fuses: x.fuses, rewound: r.rewound === 'p1', replay: x.log,
+    mode: x.mode, ...(shards ? { shards: shards.delta } : {}),
+  }, sum, now, x.mode !== 'port');
+  return {
+    profile: { ...p, mode: x.mode },
+    report: {
+      mode: x.mode, cred, credTotal, shards, mmr, dust: k.gain.dust, kernel: k.gain,
+      kl: { before: klBefore, after: kernelLevel(p.collection) }, breach,
+      ...(season.payout ? { season: { payout: season.payout, tier: season.tier ?? '' } } : {}),
+    },
+  };
+}

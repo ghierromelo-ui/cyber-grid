@@ -49,7 +49,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     text: 'Edge, Arc and Lance in one line fuse into OMNI-BLADE. Place Edge-Blade on tile 1 to finish the row, and Volt-Node on tile 4 to boost your Pulse-1. You are ahead, so press Overclock to double the stakes.',
     expect: [{ defId: 'edge-blade', tile: 1 }, { defId: 'volt-node', tile: 4 }], overclock: true },
   { turn: 4, phase: 'info', title: 'OMNI-BLADE!',
-    text: 'The three Blades fused into a 14-Power unit on the middle tile. That freed tiles 1 and 3, and the fusion shredded the weak enemy beside it. The Rival accepted your Overclock, so the stakes are now 2x.' },
+    text: 'The three Blades fused into a 14-Power unit on the middle tile. That freed tiles 1 and 3, and the fusion shredded the weak enemy beside it. The Rival accepted your Overclock, so the stakes are now 2x, and the final turn doubles them again to 4x.' },
   { turn: 5, phase: 'plan', title: 'The finisher',
     text: 'Giga-Core has 10 Power but loses 2 for each empty tile beside it. Tile 5 is almost surrounded, so it is safe there. Play it and lock in the final turn.',
     expect: [{ defId: 'giga-core', tile: 5 }] },
