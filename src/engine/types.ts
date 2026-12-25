@@ -189,7 +189,12 @@ export interface GameEvent {
     | 'step' | 'place' | 'collide' | 'bounce' | 'reveal' | 'buff' | 'debuff'
     | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info'
     | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind' | 'passive';
+  /** Short headline (on-board banner). */
   text: string;
+  /** Full sentence for the live feed: who did what, where, and the result. */
+  detail?: string;
+  /** For 'fuse' events: which Chain-Fuse formed. */
+  fuseId?: string;
   tiles: TileId[];
   owner?: PlayerId;
   /** Board after this event (units + tiles), for frame-by-frame playback. */

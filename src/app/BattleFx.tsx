@@ -1,0 +1,84 @@
+// ─── Battle presentation: Chain-Fuse cinematic, passive cut-ins, live feed ───
+import { FUSES, RIGS, fuseDef, moduleDef, type GameEvent, type PlayerId, type RigId } from '../engine';
+import { CardPic } from './Art';
+import { Bot } from './Bot';
+import { RIVAL_COLOR, SIG_ACTION } from './rigInfo';
+
+/** How long each event stays on screen (ms): enough to read it. */
+export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
+  step: 750, place: 1000, collide: 1900, buff: 1300, debuff: 1400, blocked: 1600, lock: 1400, disable: 1600,
+  destroy: 1700, info: 1300, stasis: 1900, timer: 1700, detonate: 2300, echo: 1700, passive: 3200, rewind: 4000, fuse: 4600,
+};
+
+/** Full-screen Chain-Fuse: the three pieces fly together, flash, and the fuse slams in. */
+export function FuseCine({ ev, rig, skin, onDone }: { ev: GameEvent; rig: RigId; skin?: string; onDone: () => void }) {
+  const fd = ev.fuseId ? fuseDef(ev.fuseId) : FUSES.find((f) => ev.text.includes(f.name));
+  if (!fd) return null;
+  const mine = ev.owner === 'p1';
+  return (
+    <div className={`fusecine ${ev.owner ?? ''}`} role="status" aria-label={ev.text} onClick={onDone}>
+      <div className="fc-bg" />
+      <div className="fc-rays" />
+      <div className="fc-pieces" aria-hidden="true">
+        {fd.pieces.map((p, i) => (
+          <span key={p} className={`fc-piece k${i}`}><CardPic id={p} size={64} /><b>{moduleDef(p).name}</b></span>
+        ))}
+      </div>
+      <div className="fc-flash" />
+      <div className="fc-ring" /><div className="fc-ring r2" />
+      <div className="fc-core" aria-hidden="true"><CardPic id={fd.id} size={140} /></div>
+      <div className="fc-title">
+        <small>{mine ? 'Chain-Fuse' : 'Rival Chain-Fuse'}</small>
+        <b>{fd.name.split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</b>
+        <em>{fd.power} Power</em>
+        <p>{fd.text}</p>
+      </div>
+      <div className="fc-bot" aria-hidden="true">
+        <Bot rig={rig} color={mine ? undefined : RIVAL_COLOR} skin={mine ? skin : undefined} mood="hype" size={170} flip={!mine} action={SIG_ACTION[rig]} />
+      </div>
+      <span className="fc-tap">Tap to continue</span>
+    </div>
+  );
+}
+
+/** Passive and rewind callouts: the bot slides in with the passive's name and what it did. */
+export function CutIn({ ev, rig, skin, onDone }: { ev: GameEvent; rig: RigId; skin?: string; onDone: () => void }) {
+  const mine = ev.owner === 'p1';
+  const name = ev.kind === 'rewind' ? RIGS[rig].passiveName : ev.text.split(':')[0];
+  return (
+    <div className={`cutin ${ev.kind} ${ev.owner ?? ''}`} role="status" onClick={onDone}>
+      <span className="ci-bot"><Bot rig={rig} color={mine ? undefined : RIVAL_COLOR} skin={mine ? skin : undefined} mood="hype" size={120} flip={!mine} /></span>
+      <div className="ci-text">
+        <small>{mine ? 'Your passive' : 'Rival passive'} · {RIGS[rig].name}</small>
+        <b>{name}</b>
+        <p>{ev.detail ?? ev.text}</p>
+      </div>
+    </div>
+  );
+}
+
+export interface FeedTurn { turn: number; events: GameEvent[]; score?: Record<PlayerId, number> }
+const PHASE: Record<string, string> = { Reveal: 'Placement', 'On-Reveal': 'On-Reveal effects', 'Chain-Fuse!': 'Chain-Fuses', Timers: 'Timers', 'Final scan': 'Final scan' };
+const ICON: Partial<Record<GameEvent['kind'], string>> = {
+  place: '▣', collide: '⚔', buff: '▲', debuff: '▼', blocked: '⛨', lock: '❄', disable: '⏻', fuse: '✦', destroy: '✖',
+  info: 'ⓘ', stasis: '⧖', timer: '⧗', detonate: '✸', echo: '↺', rewind: '↺', passive: '★',
+};
+
+/** Turn-by-turn log in plain sentences, newest turn first. */
+export function Feed({ turns, live }: { turns: FeedTurn[]; live?: boolean }) {
+  if (!turns.length) return <p className="dim">Both players lock in, then everything reveals at once. Each move and its result is written out here.</p>;
+  return (
+    <div className="feed">
+      {turns.slice().reverse().map((ft, k) => (
+        <section key={ft.turn} className={`ft ${k === 0 && live ? 'live' : ''}`}>
+          <h3>Turn {ft.turn}{ft.score && <span className="ft-score"><i className="p1">You {ft.score.p1}</i><i className="p2">Rival {ft.score.p2}</i></span>}</h3>
+          <ol>
+            {ft.events.map((e, i) => e.kind === 'step'
+              ? (PHASE[e.text] && e.text !== 'Reveal' ? <li key={i} className="ph">{PHASE[e.text]}</li> : null)
+              : <li key={i} className={`${e.kind} ${e.owner ?? 'n'}`}><span className="fi" aria-hidden="true">{ICON[e.kind] ?? '•'}</span><span>{e.detail ?? e.text}</span></li>)}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}

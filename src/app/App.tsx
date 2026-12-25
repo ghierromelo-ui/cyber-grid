@@ -6,8 +6,7 @@ import { MatchScreen } from './Match';
 import { audio } from './audio';
 import { credFor, summarise } from './economy';
 import { isOffMeta } from './missions';
-import { recordMatch, useProfile, walletOf, type SavedLoadout } from './profile';
-import { looksOf } from './shop';
+import { looksFor, recordMatch, useProfile, type SavedLoadout } from './profile';
 
 export interface Saved { started?: boolean; screen: 'hub' | 'match'; tab: Tab; match: MatchState | null; matchId: number; tutorial: boolean; loadoutId: string | null; replay?: ReplayLog | null }
 
@@ -44,7 +43,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   latest.current = { started, screen, tab, match, matchId, tutorial, loadoutId, replay };
   useEffect(() => { hot?.snapshot(() => latest.current); }, []);
   // Global cosmetics: card foil, sound pack, haptics.
-  const looks = profile ? looksOf(walletOf(profile), profile.botRig) : {};
+  const looks = profile ? looksFor(profile, profile.botRig) : {};
   useEffect(() => {
     const b = document.body;
     b.classList.forEach((c) => c.startsWith('foil-') && b.classList.remove(c));
@@ -75,7 +74,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   if (screen === 'match' && match) {
     return (
       <MatchScreen key={matchId} match={match} setMatch={setMatch} cred={profile.cred} streak={profile.stats.streak} tutorial={tutorial} replay={tutorial ? null : replay}
-        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksOf(walletOf(profile), match.players.p1.rig)}
+        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)}
         onFinish={onFinish} onRematch={startMatch} onExit={() => { setScreen('hub'); setMatch(null); }} />
     );
   }

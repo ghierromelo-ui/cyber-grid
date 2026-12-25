@@ -10,6 +10,7 @@ import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
+import { CutIn, Feed, FuseCine, HOLD, type FeedTurn } from './BattleFx';
 import { CRED, credFor } from './economy';
 import type { Looks } from './shop';
 import { RIG_INFO, RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
@@ -65,10 +66,10 @@ export function MatchScreen(props: MatchProps) {
   const [inspect, setInspect] = useState<Inspect>(null);
   const [cryoFor, setCryoFor] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
-  const [lastLog, setLastLog] = useState<GameEvent[]>([]);
+  const [feed, setFeed] = useState<FeedTurn[]>([]);
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help'>(null);
+  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed'>(null);
   const [drag, setDrag] = useState<{ uid: string; x: number; y: number } | null>(null);
   const [hoverTile, setHoverTile] = useState<TileId | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
@@ -119,7 +120,7 @@ export function MatchScreen(props: MatchProps) {
     audio.sfx('turn');
     const a = setTimeout(() => audio.sfx(SIG_SFX[props.bot.rig]), 650);
     const b = setTimeout(() => audio.sfx(SIG_SFX[rival.rig]), 1100);
-    const c = setTimeout(() => setIntro(false), reduced ? 600 : 2900);
+    const c = setTimeout(() => setIntro(false), reduced ? 600 : 4300);
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intro]);
@@ -129,7 +130,7 @@ export function MatchScreen(props: MatchProps) {
     bannerTurn.current = match.turn;
     setTurnFx(match.turn);
     audio.sfx('turn');
-    const id = setTimeout(() => setTurnFx(null), 1500);
+    const id = setTimeout(() => setTurnFx(null), 2300);
     return () => clearTimeout(id);
   }, [intro, playback, match.phase, match.turn]);
   // ── Overclock slam ──
@@ -138,7 +139,7 @@ export function MatchScreen(props: MatchProps) {
       setOcFx({ stakes: match.stakes, by: match.pendingRaiseBy ?? 'p1' });
       audio.sfx('overclock');
       setTimeout(() => shake(12, 'main'), 600);
-      const id = setTimeout(() => setOcFx(null), 1700);
+      const id = setTimeout(() => setOcFx(null), 2600);
       lastStakes.current = match.stakes;
       return () => clearTimeout(id);
     }
@@ -151,6 +152,13 @@ export function MatchScreen(props: MatchProps) {
     if (fx) audio.sfx(fx);
     const px = SHAKE[ev.kind];
     if (px) shake(px, ev.kind === 'fuse' ? 'main' : 'board');
+    if (ev.kind === 'fuse' && !reduced) {
+      // Cinematic beats: pieces collide, the fuse slams in.
+      setTimeout(() => { audio.sfx('destroy'); shake(16, 'main'); }, 950);
+      setTimeout(() => audio.sfx('fuse'), 1400);
+      setTimeout(() => audio.sfx('overclock'), 1900);
+    }
+    if ((ev.kind === 'passive' || ev.kind === 'rewind') && !reduced) setTimeout(() => audio.sfx('overclock'), 250);
     const attacker: PlayerId | null = !ev.owner ? null
       : ev.kind === 'destroy' || ev.kind === 'debuff' || ev.kind === 'disable' || ev.kind === 'stasis' ? opponent(ev.owner)
       : ev.kind === 'fuse' || ev.kind === 'collide' || ev.kind === 'detonate' || ev.kind === 'rewind' ? ev.owner : null;
@@ -225,24 +233,29 @@ export function MatchScreen(props: MatchProps) {
   }, [planning, tutorial]);
   useEffect(() => { if (planning && !tutorial && timeLeft <= 0) lockIn(); }, [timeLeft, planning, lockIn, tutorial]);
   useEffect(() => { if (planning && !tutorial && timeLeft > 0 && timeLeft <= 5) audio.sfx('tick'); }, [timeLeft, planning, tutorial]);
-  useEffect(() => { if (!revealFx) return; const id = setTimeout(() => setRevealFx(0), 900); return () => clearTimeout(id); }, [revealFx]);
+  useEffect(() => { if (!revealFx) return; const id = setTimeout(() => setRevealFx(0), 1300); return () => clearTimeout(id); }, [revealFx]);
 
   // ── Resolution playback ──
   const finishPlayback = useCallback((pb: Playback) => {
-    setLastLog(pb.events.filter((e) => e.kind !== 'step'));
+    setFeed((f) => [...f, { turn: pb.before.turn, events: pb.events, score: scores(pb.after) }]);
     setMatch(pb.after);
     setPlayback(null);
   }, [setMatch]);
   useEffect(() => {
     if (!playback) return;
     const e = playback.events[playback.idx];
-    const ms = reduced ? 240 : (playback.idx === 0 ? 500 : 0) + (e.kind === 'step' ? 600 : e.kind === 'fuse' ? 1600 : e.kind === 'destroy' ? 950 : 800);
-    const id = setTimeout(() => {
-      if (playback.idx + 1 < playback.events.length) setPlayback({ ...playback, idx: playback.idx + 1 });
-      else finishPlayback(playback);
-    }, ms);
+    const ms = reduced ? 240 : (playback.idx === 0 ? 500 : 0) + (HOLD[e.kind] ?? 1100);
+    const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback, finishPlayback]);
+  /** Next event now (tap on a cinematic or cut-in). */
+  function advance() {
+    if (!playback) return;
+    if (playback.idx + 1 < playback.events.length) setPlayback({ ...playback, idx: playback.idx + 1 });
+    else finishPlayback(playback);
+  }
+  const liveFeed: FeedTurn[] = playback ? [...feed, { turn: playback.before.turn, events: playback.events.slice(0, playback.idx + 1) }] : feed;
 
   // ── Report the result once ──
   useEffect(() => {
@@ -417,7 +430,6 @@ export function MatchScreen(props: MatchProps) {
               onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Disconnect.">
               Overclock
             </button>
-            <SoundToggles compact />
             <button className="iconbtn" id="help" onClick={() => setSheet('help')} aria-label="How to play">?</button>
           </section>
 
@@ -463,7 +475,7 @@ export function MatchScreen(props: MatchProps) {
                 </svg>
               )}
             </div>
-            {ev && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
+            {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
             {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
           </section>
         </div>
@@ -497,7 +509,9 @@ export function MatchScreen(props: MatchProps) {
           </section>
 
           <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''}`} aria-live="polite">
-            {cryoFor ? (
+            {ev ? (
+              <p className={`narrate ${ev.kind} ${ev.owner ?? ''}`} key={`n${playback?.idx}`}>{ev.kind === 'step' ? <b>{ev.text}</b> : ev.detail ?? ev.text}</p>
+            ) : cryoFor ? (
               <span className="cryo-ask">Tap a glowing tile to freeze it next turn. <button className="ghostbtn" onClick={() => setCryoFor(null)}>Random</button></span>
             ) : inspectInfo ? (
               <>
@@ -512,7 +526,7 @@ export function MatchScreen(props: MatchProps) {
                 )}
               </>
             ) : (
-              <span className="dim">Drag a Module onto an open tile, or tap a card and then a tile. Tap anything to inspect it. Tap a queued card to take it back.</span>
+              <span className="dim">Drag a card onto a tile, or tap a card then a tile. Tap anything on the grid to inspect it.</span>
             )}
           </section>
 
@@ -533,6 +547,7 @@ export function MatchScreen(props: MatchProps) {
 
           <section className="actions">
             <button className="ghostbtn" id="deck" onClick={() => setSheet('deck')}>Deck {me.deck.length}</button>
+            <button className="ghostbtn feedbtn" id="feed" onClick={() => setSheet('feed')} aria-label="Live feed">Feed</button>
             {tutorial
               ? <button className="ghostbtn" id="tut-exit" onClick={props.onExit}>Exit</button>
               : <button className="ghostbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Disconnect</button>}
@@ -548,18 +563,11 @@ export function MatchScreen(props: MatchProps) {
       </div>
 
       <aside className="side">
-        <h2>Last reveal</h2>
-        {lastLog.length ? (
-          <ol className="log">{lastLog.map((e, i) => <li key={i} className={`${e.kind} ${e.owner ?? ''}`}>{e.text}</li>)}</ol>
-        ) : <p className="dim">Both players lock in, then everything reveals at once: placement, On-Reveal, Chain-Fuse, then Ongoing.</p>}
-        <h2>Chain-Fuses</h2>
-        <ul className="fuses">
-          {(['omni-blade', 'zero-kelvin', 'rail-beam', 'paradox-edge'] as const).map((f) => {
-            const d = describeDef(f);
-            return <li key={f}><Glyph id={f} size={22} /><span><b>{d.name}</b> {d.power}. {d.extra}. {d.text}</span></li>;
-          })}
-        </ul>
+        <h2>Live feed</h2>
+        <Feed turns={liveFeed} live={!!playback} />
       </aside>
+      {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {drag && handCard(drag.uid) && (
         <div className="card dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><CardFace defId={handCard(drag.uid)!.defId} /></div>
@@ -607,9 +615,19 @@ export function MatchScreen(props: MatchProps) {
         </div>
       )}
 
+      {sheet === 'feed' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fd-title" onClick={() => setSheet(null)}>
+          <div className="sheet wide scrolly" onClick={(e) => e.stopPropagation()}>
+            <h2 id="fd-title">Live feed</h2>
+            <Feed turns={liveFeed} live={!!playback} />
+            <div className="row stick"><button className="primary" onClick={() => setSheet(null)} autoFocus>Back to the match</button></div>
+          </div>
+        </div>
+      )}
       {sheet === 'help' && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={() => setSheet(null)}>
           <div className="sheet wide scrolly" onClick={(e) => e.stopPropagation()}>
+            <div className="row"><span className="dim">Sound</span><SoundToggles /></div>
             <Guide />
             <div className="row stick"><button className="primary" onClick={() => setSheet(null)} autoFocus>Back to the match</button></div>
           </div>

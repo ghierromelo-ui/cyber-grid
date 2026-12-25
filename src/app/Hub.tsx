@@ -8,11 +8,12 @@ import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
 import { activeMissions, claim, freshState, type MissionDef } from './missions';
-import { ABOUT_MAX, TAGLINE_MAX, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { ABOUT_MAX, TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop } from './Shop';
-import { itemById, looksOf, shopReduce } from './shop';
+import { PaintPicker, PaintSheet } from './Customize';
+import { freeRigs, itemById, shopReduce } from './shop';
 
 export type Tab = 'home' | 'missions' | 'collection' | 'shop' | 'profile';
 /** Older saves stored other tab names. */
@@ -33,23 +34,54 @@ export function SaveBadge({ mode, saving, status }: { mode: LinkMode; saving: bo
   return <span className={`savebadge ${mode}`}>{mode === 'cloud' ? (saving ? 'Saving…' : 'Saved to your account') : 'Guest · saved on this device'}</span>;
 }
 
-/** Frame picker: portrait cards with the bot art, name and play style. Locked Rigs show their Cred price. */
-function RigPicker({ rig, setRig, owned }: { rig: RigId; setRig: (r: RigId) => void; owned: RigId[] }) {
+/** One frame card: portrait, name and play style. Locked frames show their Cred price. */
+function RigCard({ r, on, locked, onPick }: { r: RigId; on: boolean; locked: boolean; onPick: () => void }) {
   return (
-    <div className="rigpick" role="radiogroup" aria-label="Bot frame">
-      {(Object.keys(RIGS) as RigId[]).map((r) => {
-        const locked = !owned.includes(r);
-        return (
-          <button type="button" key={r} id={`rig-${r}`} role="radio" aria-checked={rig === r} aria-disabled={locked}
-            className={`rigcard r-${r} ${rig === r ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => !locked && setRig(r)}>
-            <span className="rc-art"><Bot rig={r} mood={rig === r ? 'happy' : 'idle'} size={84} pose="stand" /></span>
-            <b>{RIGS[r].name}</b>
-            <span>{RIG_INFO[r].title}</span>
-            <small>{locked ? `${itemById(`rig-${r}`)?.price?.cred ?? '?'} Cred · Shop` : RIGS[r].style}</small>
-          </button>
-        );
-      })}
-    </div>
+    <button type="button" id={`rig-${r}`} role="radio" aria-checked={on} aria-disabled={locked}
+      className={`rigcard r-${r} ${on ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => !locked && onPick()}>
+      <span className="rc-art"><Bot rig={r} mood={on ? 'happy' : 'idle'} size={84} pose="stand" /></span>
+      <b>{RIGS[r].name}</b>
+      <span>{RIG_INFO[r].title}</span>
+      <small>{locked ? `${itemById(`rig-${r}`)?.price?.cred ?? '?'} Cred · Shop` : RIGS[r].style}</small>
+    </button>
+  );
+}
+
+/** Frame picker: a scrolling row of frames, plus a searchable browser for large rosters. */
+function RigPicker({ rig, setRig, owned }: { rig: RigId; setRig: (r: RigId) => void; owned: RigId[] }) {
+  const all = Object.keys(RIGS) as RigId[];
+  const [browse, setBrowse] = useState(false);
+  const [q, setQ] = useState('');
+  const [style, setStyle] = useState('all');
+  const [mineOnly, setMineOnly] = useState(false);
+  // Selected and owned frames first, so the row starts with what you can use.
+  const row = [...all].sort((a, b) => Number(b === rig) - Number(a === rig) || Number(owned.includes(b)) - Number(owned.includes(a)));
+  const styles = [...new Set(all.map((r) => RIGS[r].style.split(' / ')[0]))];
+  const hits = all.filter((r) => (style === 'all' || RIGS[r].style.startsWith(style)) && (!mineOnly || owned.includes(r))
+    && `${RIGS[r].name} ${RIG_INFO[r].title} ${RIGS[r].style} ${RIGS[r].passiveName}`.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <>
+      <div className={`rigpick ${all.length > 3 ? 'scroller many' : ''}`} role="radiogroup" aria-label="Bot frame">
+        {row.map((r) => <RigCard key={r} r={r} on={rig === r} locked={!owned.includes(r)} onPick={() => setRig(r)} />)}
+      </div>
+      <button type="button" className="linkbtn browse" id="browse-frames" onClick={() => setBrowse(true)}>Browse all {all.length} frames ({owned.length} unlocked)</button>
+      {browse && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fb-title" onClick={() => setBrowse(false)}>
+          <div className="sheet wide framebrowser" onClick={(e) => e.stopPropagation()}>
+            <div className="gs-head"><h2 id="fb-title">Frames</h2><button className="iconbtn" aria-label="Close" onClick={() => setBrowse(false)}>✕</button></div>
+            <input id="frame-search" type="search" placeholder="Search name, style or passive" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="filters scroller">
+              {['all', ...styles].map((s) => <button key={s} className={`chip ${style === s ? 'on' : ''}`} onClick={() => setStyle(s)}>{s === 'all' ? 'All styles' : s}</button>)}
+              <button className={`chip ${mineOnly ? 'on' : ''}`} aria-pressed={mineOnly} onClick={() => setMineOnly(!mineOnly)}>Unlocked only</button>
+            </div>
+            <div className="fb-grid" role="radiogroup">
+              {hits.map((r) => <RigCard key={r} r={r} on={rig === r} locked={!owned.includes(r)} onPick={() => { setRig(r); setBrowse(false); }} />)}
+              {!hits.length && <p className="dim">No frames match.</p>}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -152,7 +184,7 @@ export function Onboard({ mode, onCreate, onBack }: { mode: LinkMode; onCreate: 
         <button type="button" className={`ob-bot r-${rig}`} aria-label="Show signature move" onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
           <Bot key={`${rig}-${shot}`} rig={rig} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={170} action={SIG_ACTION[rig]} />
           {bot.trim() && <span className="ob-name">{bot.trim()}</span>}
-          {booting && <span className="boot-msg">{rig === 'striker' ? 'Cannon online!' : rig === 'aegis' ? 'Blade online!' : 'Clock online!'}</span>}
+          {booting && <span className="boot-msg">{RIGS[rig].name} online!</span>}
         </button>
         {step === 1 ? (
           <form onSubmit={(e) => { e.preventDefault(); if (ok) setStep(2); }}>
@@ -172,9 +204,9 @@ export function Onboard({ mode, onCreate, onBack }: { mode: LinkMode; onCreate: 
           <form onSubmit={(e) => { e.preventDefault(); boot(); }}>
             <span className="p-kicker">Step 2 of 2</span>
             <h1>Choose a frame</h1>
-            <RigPicker rig={rig} setRig={pickRig} owned={['striker', 'aegis']} />
+            <RigPicker rig={rig} setRig={pickRig} owned={freeRigs()} />
             <p className="ob-passive"><b>{RIGS[rig].passiveName}.</b> {RIGS[rig].passiveText}</p>
-            <span className="dim small">You can switch frames any time. CHRONO-07 unlocks with Cred you earn by playing.</span>
+            <span className="dim small">You can switch frames any time. More frames unlock with Cred you earn by playing.</span>
             <button className="primary big" id="ob-create" disabled={!ok || booting} type="submit">{booting ? 'Booting…' : 'Boot up'}</button>
             <button type="button" className="linkbtn" onClick={() => setStep(1)} disabled={booting}>Back</button>
           </form>
@@ -193,7 +225,7 @@ function DeckSheet({ profile, save, onClose, manage }: { profile: Profile; save:
         <div className="dk-list" role="radiogroup">
           {profile.loadouts.map((l) => (
             <button key={l.id} role="radio" aria-checked={l.id === profile.active} className={`dk-item ${l.id === profile.active ? 'on' : ''}`}
-              onClick={() => { save({ ...profile, active: l.id }); onClose(); }}>
+              onClick={() => { audio.sfx(SIG_SFX[l.rig]); save({ ...profile, active: l.id, botRig: l.rig }); onClose(); }}>
               <Bot rig={l.rig} mood="idle" size={48} pose="stand" />
               <span><b>{l.name}</b><small>{RIGS[l.rig].name} · {RIGS[l.rig].style}</small></span>
               {l.id === profile.active && <em>Active</em>}
@@ -212,8 +244,13 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
   const mood = st.streak >= 2 ? 'hype' : st.streak <= -2 ? 'worried' : 'idle';
   const [shot, setShot] = useState(0);
   const [pick, setPick] = useState(false);
+  const [paint, setPaint] = useState(false);
+  const [tip, setTip] = useState(0);
+  // The bot on Play is the frame of the selected deck.
+  const rig = active.rig;
+  const info = RIG_INFO[rig];
   const greet = profile.tutorialDone ? botLine(mood, st.matches) : `Hi ${profile.handle}! I'm ${profile.botName}. Want a quick tutorial first?`;
-  const looks = looksOf(walletOf(profile), profile.botRig);
+  const looks = looksFor(profile, rig);
   const ms = missionState(profile);
   const ready = ms.count(ms.daily) + ms.count(ms.weekly) + ms.count(ms.event.tiers);
   const next = [...ms.daily, ...ms.weekly].find((m) => !ms.st.claimed.includes(m.id) && !ms.ready(m));
@@ -221,13 +258,16 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
   const last = profile.history[0];
   return (
     <div className="home">
-      <section className={`stagehero r-${profile.botRig} ${looks.banner ?? ''}`}>
-        <button type="button" className="sh-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[profile.botRig]); }}>
+      <section className={`stagehero r-${rig} ${looks.banner ?? ''}`}>
+        <button type="button" className="sh-bot" aria-label={`${profile.botName}: show signature move`} onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
           <span className="st-ring" /><span className="st-floor" />
-          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={shot} rig={profile.botRig} mood={mood} size={230} pose="hero" action={SIG_ACTION[profile.botRig]} skin={looks.skin} /></span>
+          <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood={mood} size={230} pose="hero" action={SIG_ACTION[rig]} skin={looks.skin} /></span>
+        </button>
+        <button type="button" className="iconbtn paintbtn" id="open-paint" aria-label="Paint your bot" title="Paint your bot" onClick={() => setPaint(true)}>
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 4 L28 12 L15 25 L7 17 Z" /><path d="M7 17 Q3 21 5 27 Q11 29 15 25" /></svg>
         </button>
         <div className="sh-id">
-          <span className="sh-rig">{RIGS[profile.botRig].name}</span>
+          <span className="sh-rig">{RIGS[rig].name}</span>
           <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}</h2>
           {profile.tagline && <q className="h-tag">{profile.tagline}</q>}
         </div>
@@ -247,6 +287,15 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
           <b>New here? Play the tutorial</b><span>Learn the basics in a 2-minute guided match.</span>
         </button>
       )}
+
+      <section className="tipcard">
+        <span className="p-kicker">Playing {RIGS[rig].name} · {RIGS[rig].passiveName}</span>
+        <p key={`${rig}${tip}`}>{info.tips[tip % info.tips.length]}</p>
+        <div className="row">
+          <button className="linkbtn" id="tip-next" onClick={() => setTip((n) => n + 1)}>Next tip ({(tip % info.tips.length) + 1}/{info.tips.length})</button>
+          <button className="linkbtn" onClick={() => go('profile', 'bot')}>Frame guide</button>
+        </div>
+      </section>
 
       <div className="quick">
         <button className="qtile" id="q-missions" onClick={() => go('missions', 'daily')}>
@@ -275,6 +324,7 @@ function Home({ profile, save, onPlay, onTutorial, go, openGuide }: { profile: P
         <button className="linkbtn" onClick={openGuide}>How to play</button>
         {profile.tutorialDone && <button className="linkbtn" id="tutorial" onClick={onTutorial}>Replay tutorial</button>}
       </div>
+      {paint && <PaintSheet profile={profile} save={save} rig={rig} onClose={() => setPaint(false)} onShop={() => { setPaint(false); go('shop'); }} />}
       {pick && <DeckSheet profile={profile} save={save} onClose={() => setPick(false)} manage={() => { setPick(false); go('collection', 'decks'); }} />}
     </div>
   );
@@ -349,7 +399,7 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
   const rig = profile.botRig;
   const info = RIG_INFO[rig];
   const fuse = rigFuse(rig);
-  const looks = looksOf(walletOf(profile), rig);
+  const looks = looksFor(profile, rig);
   const owned = rigsOf(profile);
   const move = () => { setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[rig]); };
   return (
@@ -403,7 +453,16 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
 
       <section className="panel">
         <span className="p-kicker">Change frame</span>
-        <RigPicker rig={rig} owned={owned} setRig={(r) => { save({ ...profile, botRig: r }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]); }} />
+        <RigPicker rig={rig} owned={owned} setRig={(r) => {
+          // Keep Play in sync: switch to a deck built for this frame, if there is one.
+          const cur = profile.loadouts.find((l) => l.id === profile.active);
+          const deck = cur?.rig === r ? cur : profile.loadouts.find((l) => l.rig === r);
+          save({ ...profile, botRig: r, active: deck?.id ?? profile.active }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]);
+        }} />
+      </section>
+      <section className="panel" id="paint-panel">
+        <span className="p-kicker">Colours</span>
+        <PaintPicker profile={profile} save={save} rig={rig} />
       </section>
     </>
   );

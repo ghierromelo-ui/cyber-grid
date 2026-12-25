@@ -3,7 +3,7 @@ import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, valid
 import { Glyph } from './Art';
 import { Bot } from './Bot';
 import { CardFace } from './CardView';
-import { CardDetail } from './Library';
+import { CardDetail, FilterBar, NO_FILTER, filterModules, type CardFilter } from './Library';
 import { maxLoadouts, newLoadoutId, rigsOf, type Profile, type SavedLoadout } from './profile';
 
 /** Cost curve + fuse readiness for a deck. */
@@ -37,6 +37,9 @@ export function DeckStats({ l }: { l: SavedLoadout }) {
 function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; owned: RigId[]; onSave: (l: SavedLoadout) => void; onCancel: () => void }) {
   const [l, setL] = useState(initial);
   const [peek, setPeek] = useState<string | null>(null);
+  const [f, setF] = useState<CardFilter>(NO_FILTER);
+  const neutrals = MODULES.filter((m) => m.rig === null);
+  const shown = filterModules(f, neutrals);
   const slots = neutralSlots(l.rig);
   const err = validateLoadout(l) ?? (l.name.trim() ? null : 'Give the deck a name.');
   const copies = (id: string) => l.neutrals.filter((n) => n === id).length;
@@ -75,8 +78,9 @@ function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; o
           <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: [] })}>Clear</button>
         </div>
       </div>
+      <FilterBar f={f} set={setF} owners={false} count={`${shown.length} of ${neutrals.length} neutral Modules · tap to add, tap i for details`} />
       <div className="pool">
-        {MODULES.filter((m) => m.rig === null).map((m) => (
+        {shown.map((m) => (
           <div key={m.id} className="poolitem">
             <button className={`card ${copies(m.id) ? 'picked' : 'unpicked'}`} aria-pressed={copies(m.id) > 0} onClick={() => toggle(m.id)} aria-label={`Toggle ${m.name}, ${copies(m.id)} of ${m.copyCap}`}>
               <CardFace defId={m.id} />
@@ -125,7 +129,7 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
               <header>
                 <Bot rig={l.rig} mood={active ? 'happy' : 'idle'} size={54} pose="stand" />
                 <div><h3>{l.name}</h3><span className="dim">{RIGS[l.rig].name} · {RIGS[l.rig].style}</span></div>
-                {active ? <span className="pill">Active</span> : <button className="ghostbtn" onClick={() => save({ ...profile, active: l.id })}>Use</button>}
+                {active ? <span className="pill">Active</span> : <button className="ghostbtn" onClick={() => save({ ...profile, active: l.id, botRig: l.rig })}>Use</button>}
               </header>
               <div className="deckcards">
                 {deckList(l).sort((a, b) => moduleDef(a).cost - moduleDef(b).cost).map((id, i) => (

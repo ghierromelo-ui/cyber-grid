@@ -15,7 +15,12 @@ import { drawCards } from './match';
 export interface Resolution { state: MatchState; events: GameEvent[] }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const who = (p: PlayerId) => (p === 'p1' ? 'You' : 'Rival');
+/** "You play" / "Rival plays". */
+const does = (p: PlayerId, verb: string) => (p === 'p1' ? `You ${verb}` : `Rival ${verb}s`);
+const ownerOf = (p: PlayerId) => (p === 'p1' ? 'your' : "Rival's");
+const whose = (u: Unit) => `${ownerOf(u.owner)} ${unitName(u)}`;
+const at = (u: Unit) => `${whose(u)} on tile ${u.tile}`;
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const PLAYERS: PlayerId[] = ['p1', 'p2'];
 
 /** Fill in fields that saves from older versions may lack. */
@@ -79,19 +84,24 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     const list = byTile.get(tile)!;
     if (list.length === 1) {
       place(list[0].p, list[0].play, list[0].card);
-      emit({ kind: 'place', text: `${who(list[0].p)}: ${moduleDef(list[0].card.defId).name}`, tiles: [tile], owner: list[0].p });
+      const d = moduleDef(list[0].card.defId);
+      emit({ kind: 'place', text: `${does(list[0].p, 'play')} ${d.name} on tile ${tile}`, tiles: [tile], owner: list[0].p,
+        detail: `${does(list[0].p, 'play')} ${d.name} on tile ${tile} (${d.power} Power).${d.onReveal ? ' Its On-Reveal fires below.' : d.ongoing ? ' Its Ongoing effect works for as long as it stays.' : ''}` });
       continue;
     }
     const [a, b] = list;
     const ca = moduleDef(a.card.defId), cb = moduleDef(b.card.defId);
     if (ca.cost === cb.cost) {
       bounce(a.p, a.card); bounce(b.p, b.card);
-      emit({ kind: 'collide', text: `Collision on tile ${tile}: ${ca.name} vs ${cb.name}. Equal cost, both bounce`, tiles: [tile] });
+      emit({ kind: 'collide', text: `Tile ${tile} clash: both bounce`, tiles: [tile],
+        detail: `${cap(ownerOf(a.p))} ${ca.name} and ${ownerOf(b.p)} ${cb.name} both cost ${ca.cost}, so neither lands. Both go back to hand, and each player gets +${ca.cost} Bandwidth next turn.` });
     } else {
       const [win, lose] = ca.cost > cb.cost ? [a, b] : [b, a];
       place(win.p, win.play, win.card);
       bounce(lose.p, lose.card);
-      emit({ kind: 'collide', text: `Collision on tile ${tile}: ${moduleDef(win.card.defId).name} wins, ${moduleDef(lose.card.defId).name} bounces`, tiles: [tile], owner: win.p });
+      const wd = moduleDef(win.card.defId), ld = moduleDef(lose.card.defId);
+      emit({ kind: 'collide', text: `Tile ${tile} clash: ${ownerOf(win.p)} ${wd.name} wins`, tiles: [tile], owner: win.p,
+        detail: `Both players picked tile ${tile}. ${cap(ownerOf(win.p))} ${wd.name} (cost ${wd.cost}) beats ${ownerOf(lose.p)} ${ld.name} (cost ${ld.cost}), which goes back to hand. ${lose.p === 'p1' ? 'You get' : 'Rival gets'} +${ld.cost} Bandwidth next turn.` });
     }
   }
 
@@ -102,24 +112,29 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     if (!hasPassive(s, target.owner, 'aegis.firstBlock') || ps.kernelUsed) return false;
     ps.kernelUsed = true;
     fired(target.owner, 'aegis.firstBlock');
-    emit({ kind: 'passive', text: `Hardened Kernel blocks ${source} on ${unitName(target)}`, tiles: [target.tile], owner: target.owner });
+    emit({ kind: 'passive', text: `Hardened Kernel blocks ${source}`, tiles: [target.tile], owner: target.owner,
+      detail: `AEGIS-09's passive cancels the first enemy debuff or Stasis each match: ${at(target)} is untouched.` });
     return true;
   };
   const applyDelta = (target: Unit, amount: number, source: string): boolean => {
     if (amount < 0) {
       if (isUndebuffable(s, target)) {
-        emit({ kind: 'blocked', text: `${unitName(target)} is shielded from ${source}`, tiles: [target.tile], owner: target.owner });
+        emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner,
+          detail: `${cap(at(target))} is protected (shield icon), so ${source} does nothing to it.` });
         return false;
       }
       if (kernelBlocks(target, source)) return false;
     }
+    const before = power(s, target);
     target.permMods.push({ amount, source, turn: t });
-    emit({ kind: amount < 0 ? 'debuff' : 'buff', text: `${source}: ${unitName(target)} ${amount > 0 ? '+' : ''}${amount}`, tiles: [target.tile], owner: target.owner });
+    const src = `${cap(ownerOf(amount < 0 ? opponent(target.owner) : target.owner))} ${source}`;
+    emit({ kind: amount < 0 ? 'debuff' : 'buff', text: `${source}: ${whose(target)} ${amount > 0 ? '+' : ''}${amount}`, tiles: [target.tile], owner: target.owner,
+      detail: `${src} ${amount < 0 ? 'hits' : 'boosts'} ${at(target)}: ${Math.max(0, before)} → ${Math.max(0, power(s, target))} Power.` });
     return true;
   };
   const applyStasis = (target: Unit, source: Unit) => {
     if (isUndebuffable(s, target)) {
-      emit({ kind: 'blocked', text: `${unitName(target)} is shielded from Stasis`, tiles: [target.tile], owner: target.owner });
+      emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner, detail: `${cap(at(target))} is protected, so Stasis does nothing to it.` });
       return false;
     }
     if (kernelBlocks(target, 'Stasis')) return false;
@@ -127,7 +142,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     target.stasisUntil = t + 1;
     victim.delayed = true;
     tel.stasis[source.owner]++;
-    emit({ kind: 'stasis', text: `${unitName(source)} locks ${unitName(target)} in Stasis`, tiles: [target.tile, source.tile], owner: target.owner });
+    emit({ kind: 'stasis', text: `${cap(whose(target))} locked in Stasis`, tiles: [target.tile, source.tile], owner: target.owner,
+      detail: `${cap(whose(source))} freezes ${at(target)} until the end of next turn: -1 Power, Ongoing off, On-Reveal skipped, and it can't Chain-Fuse.` });
     return true;
   };
 
@@ -145,7 +161,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const tile = want && empty.includes(want) ? want : empty.length ? empty[rollInt(s, empty.length)] : null;
         if (tile) {
           s.tiles[tile].lockedOnTurn = t + 1;
-          emit({ kind: 'lock', text: `${name} freezes tile ${tile} for next turn`, tiles: [tile], owner: u.owner });
+          emit({ kind: 'lock', text: `${name} freezes tile ${tile}`, tiles: [tile], owner: u.owner, detail: `${cap(whose(u))} ices tile ${tile}: nobody can place a Module there next turn.` });
         }
         break;
       }
@@ -156,7 +172,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       }
       case 'scout':
         p.extraDrawNext++;
-        emit({ kind: 'info', text: `${name}: +1 draw next turn`, tiles: [u.tile], owner: u.owner });
+        emit({ kind: 'info', text: `${name}: +1 draw next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} scouts ahead: ${u.owner === 'p1' ? 'you draw' : 'Rival draws'} an extra card next turn.` });
         break;
       case 'virus': {
         const pool = unitsOf(s, opponent(u.owner)).filter((e) => !isUndebuffable(s, e)).sort((a, b) => a.tile - b.tile);
@@ -165,13 +181,13 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       }
       case 'ocmod':
         p.bonusBandwidthNext++;
-        emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner });
+        emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} charges up: ${u.owner === 'p1' ? 'you have' : 'Rival has'} 1 extra Bandwidth next turn.` });
         break;
       case 'emp':
         for (const e of enemyNeighbours(s, u)) {
           if (e.kind === 'module' && moduleDef(e.defId).ongoing && !e.ongoingDisabled) {
             e.ongoingDisabled = true;
-            emit({ kind: 'disable', text: `${name} shuts down ${unitName(e)}'s Ongoing effect`, tiles: [e.tile], owner: e.owner });
+            emit({ kind: 'disable', text: `${name} shuts down ${whose(e)}`, tiles: [e.tile], owner: e.owner, detail: `${cap(whose(u))} switches off the Ongoing effect of ${at(e)} for good. Its Power stays.` });
           }
         }
         break;
@@ -257,7 +273,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     s.units[uid] = fu;
     s.tiles[mid].unit = uid;
     fused.push(fu);
-    emit({ kind: 'fuse', text: `${who(fz.p)} fuse ${fuseDef(fz.fuseId).name}!`, tiles: [...fz.line], owner: fz.p });
+    const fd = fuseDef(fz.fuseId);
+    emit({ kind: 'fuse', text: `${does(fz.p, 'fuse')} ${fd.name}!`, tiles: [...fz.line], owner: fz.p, fuseId: fz.fuseId,
+      detail: `${fd.pieces.map((x) => moduleDef(x).name).join(', ')} line up on tiles ${fz.line.join('-')} and merge into ${fd.name} (${fd.power} Power) on tile ${mid}. The other two tiles are freed. ${fd.text}` });
     tel.fuses[fz.p]++;
   }
   // Resolve On-Fuse targets from a snapshot taken after all fusions land
@@ -270,8 +288,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         for (const v of victims) {
           if (!s.units[v.uid]) continue;
           if (isIndestructible(s, v)) {
-            emit({ kind: 'blocked', text: `${unitName(v)} survives OMNI-BLADE`, tiles: [v.tile], owner: v.owner });
-          } else { removeUnit(s, v, gone); emit({ kind: 'destroy', text: `OMNI-BLADE shreds ${unitName(v)}`, tiles: [v.tile], owner: v.owner }); }
+            emit({ kind: 'blocked', text: `${cap(whose(v))} survives OMNI-BLADE`, tiles: [v.tile], owner: v.owner, detail: `${cap(at(v))} is protected, so OMNI-BLADE can't destroy it.` });
+          } else { removeUnit(s, v, gone); emit({ kind: 'destroy', text: `OMNI-BLADE shreds ${whose(v)}`, tiles: [v.tile], owner: v.owner, detail: `OMNI-BLADE destroys enemy neighbours with 3 Power or less: ${at(v)} is gone.` }); }
         }
       });
     } else if (fd.onFuse === 'zero') {
@@ -282,7 +300,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const v = crosshair(s, fu.tile, fu.owner)[0];
         if (v) applyDelta(v, -5, 'PARADOX-EDGE');
         s.queue!.push({ id: `q${fu.uid}`, kind: 'afterimage', owner: fu.owner, tile: fu.tile, ticks: 2, power: 5 });
-        emit({ kind: 'timer', text: 'PARADOX-EDGE leaves an afterimage (fires at the end of next turn)', tiles: [fu.tile], owner: fu.owner });
+        emit({ kind: 'timer', text: 'PARADOX-EDGE leaves an afterimage', tiles: [fu.tile], owner: fu.owner, detail: 'A 5-Power afterimage on its tile strikes again at the end of next turn (watch the ⧗ timer).' });
       });
     }
   }
@@ -308,18 +326,20 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       tel.detonations[q.owner]++;
       if (q.kind === 'mine') {
         const hits = [crosshair(s, q.tile, q.owner, 'row')[0], crosshair(s, q.tile, q.owner, 'column')[0]].filter((x): x is Unit => !!x);
-        emit({ kind: 'detonate', text: `Hourglass-Mine detonates${buffered ? ' early (Temporal Buffer)' : ''}`, tiles: [q.tile, ...hits.map((h) => h.tile)], owner: q.owner });
+        emit({ kind: 'detonate', text: `${cap(ownerOf(q.owner))} Hourglass-Mine detonates`, tiles: [q.tile, ...hits.map((h) => h.tile)], owner: q.owner,
+          detail: `${buffered ? 'Ticked early by Temporal Buffer. ' : ''}The mine on tile ${q.tile} blasts the strongest enemy in its row and column for -${q.power} Power${hits.length ? `: ${hits.map(at).join(' and ')}` : ', but there was nobody there'}.` });
         for (const h of hits) {
           if (s.units[h.uid] && applyDelta(h, -q.power, 'Hourglass-Mine')) {
             const victim = s.players[h.owner];
             victim.slowNext = true; victim.delayed = true;
-            emit({ kind: 'stasis', text: `${unitName(h)} is Slowed: ${who(h.owner)} reveal last next turn`, tiles: [h.tile], owner: h.owner });
+            emit({ kind: 'stasis', text: `${cap(whose(h))} is Slowed`, tiles: [h.tile], owner: h.owner, detail: `Slowed: ${h.owner === 'p1' ? 'your' : "Rival's"} On-Reveals resolve last next turn.` });
           }
         }
         if (src && s.units[src.uid]) removeUnit(s, src, null);
       } else {
         const v = crosshair(s, q.tile, q.owner)[0];
-        emit({ kind: 'detonate', text: `PARADOX-EDGE afterimage strikes${buffered ? ' early (Temporal Buffer)' : ''}`, tiles: v ? [q.tile, v.tile] : [q.tile], owner: q.owner });
+        emit({ kind: 'detonate', text: 'PARADOX-EDGE afterimage strikes', tiles: v ? [q.tile, v.tile] : [q.tile], owner: q.owner,
+          detail: `${buffered ? 'Ticked early by Temporal Buffer. ' : ''}The afterimage hits the strongest enemy in its row or column for -${q.power} Power${v ? `: ${at(v)}` : ', but there was nobody there'}.` });
         if (v) applyDelta(v, -q.power, 'Afterimage');
       }
     }
@@ -338,7 +358,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ps.busUsed = true;
       ps.bonusBandwidthNext++;
       fired(p, 'striker.refund');
-      emit({ kind: 'passive', text: `Adrenaline Bus: ${fusedNow ? 'first Chain-Fuse' : 'first full line'}, +1 Bandwidth next turn`, tiles: line ? [...line] : fused.filter((f) => f.owner === p).map((f) => f.tile), owner: p });
+      emit({ kind: 'passive', text: `Adrenaline Bus: ${fusedNow ? 'first Chain-Fuse' : 'first full line'}, +1 Bandwidth next turn`, tiles: line ? [...line] : fused.filter((f) => f.owner === p).map((f) => f.tile), owner: p,
+        detail: `STRIKER-01's passive: ${p === 'p1' ? 'you' : 'Rival'} ${fusedNow ? 'landed a Chain-Fuse' : `hold a full line on tiles ${line!.join('-')}`} for the first time, so ${p === 'p1' ? 'you get' : 'Rival gets'} 1 extra Bandwidth next turn. Once per match.` });
     }
   }
 
@@ -356,7 +377,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const got = unitsOf(s, p).filter((u) => powerBreakdown(s, u).lines.some((l) => l.label === label)).sort((a, b) => a.tile - b.tile);
       if (!got.length) continue;
       got.forEach(() => fired(p, clause));
-      emit({ kind: 'passive', text: `${label}: ${what}, +${got.length} Power`, tiles: got.map((u) => u.tile), owner: p });
+      emit({ kind: 'passive', text: `${label}: ${what}, +${got.length} Power`, tiles: got.map((u) => u.tile), owner: p,
+        detail: `${RIGS[s.players[p].rig].name}'s passive ${label} gives +1 Power to ${got.map((u) => `${unitName(u)} (tile ${u.tile})`).join(', ')} for the final scan.` });
     }
     let r = finalScan(s);
     // Temporal Buffer: once per match, a CHRONO-07 losing a close final scan on Power rewinds it to a tie.
@@ -372,8 +394,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const winner = tc.p1 !== tc.p2 ? (tc.p1 > tc.p2 ? 'p1' : 'p2') : 'draw';
       r = { ...r, winner, stakes: s.stakes, rewound: loser };
       const outcome = winner === 'draw' ? 'a draw' : winner === loser ? `a win on tiles (${tc[loser]}–${tc[opponent(loser)]})` : `still a loss on tiles (${tc[loser]}–${tc[opponent(loser)]})`;
-      emit({ kind: 'rewind', text: `Temporal Buffer! ${who(loser)} rewind a ${margin}-Power loss to a tie: ${outcome}${stakesDown ? `, stakes back to ${s.stakes}x` : ''}`,
-        tiles: TILES.filter((x) => s.tiles[x].unit && s.units[s.tiles[x].unit!].owner === loser), owner: loser });
+      emit({ kind: 'rewind', text: `Temporal Buffer! ${does(loser, 'rewind')} the final scan`,
+        tiles: TILES.filter((x) => s.tiles[x].unit && s.units[s.tiles[x].unit!].owner === loser), owner: loser,
+        detail: `CHRONO-07's passive: ${loser === 'p1' ? 'you were' : 'Rival was'} losing by only ${margin} Power, so the scan becomes a tie decided on tiles held: ${outcome}${stakesDown ? `. Stakes drop to ${s.stakes}x` : ''}.` });
     }
     s.phase = 'ended';
     s.result = r;
@@ -417,7 +440,7 @@ function destroyCheck(s: MatchState, emit: (e: GameEvent) => void, gone: Unit[])
   for (const u of doomed) {
     if (isIndestructible(s, u)) continue;
     removeUnit(s, u, gone);
-    emit({ kind: 'destroy', text: `${unitName(u)} is destroyed`, tiles: [u.tile], owner: u.owner });
+    emit({ kind: 'destroy', text: `${cap(whose(u))} is destroyed`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} fell to 0 Power or below and is removed from the grid.` });
   }
 }
 

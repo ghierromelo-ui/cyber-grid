@@ -123,7 +123,7 @@ export function ReplayViewer({ log, myName, myRig, startAtEnd = false, canExport
           </div>
         </div>
 
-        <p className={`rp-text ${step.kind} ${ev?.kind ?? ''} ${ev?.owner ?? ''}`} aria-live="polite">{step.text}</p>
+        <p className={`rp-text ${step.kind} ${ev?.kind ?? ''} ${ev?.owner ?? ''}`} aria-live="polite">{ev?.detail ?? step.text}</p>
 
         {plays && (
           <div className="rp-plays">

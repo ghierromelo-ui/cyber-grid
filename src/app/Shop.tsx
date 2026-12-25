@@ -10,7 +10,7 @@ import { CATALOG, entitlement, shopReduce, type ShopCategory, type ShopItem } fr
 
 type Cat = ShopCategory | 'featured' | 'event';
 const CATS: { id: Cat; label: string }[] = [
-  { id: 'featured', label: 'Featured' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' },
+  { id: 'featured', label: 'Featured' }, { id: 'rig', label: 'Frames' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' },
   { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' }, { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
 
@@ -30,9 +30,6 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
   const w = walletOf(profile);
-  const rigItem = CATALOG.find((i) => i.id === 'rig-chrono')!;
-  const rigState = entitlement(w, rigItem);
-  const rigCost = rigItem.price!.cred;
 
   const apply = (p: Profile, item: ShopItem) => {
     // Unlocking a Rig also hands you its starter deck (if you have a free deck slot).
@@ -51,12 +48,19 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
   const equip = (item: ShopItem) => {
     const st = entitlement(w, item);
     const t = st === 'equipped' ? shopReduce(w, { type: 'unequip', slot: item.slot! }) : shopReduce(w, { type: 'equip', id: item.id });
-    if (t.ok) { audio.sfx('tap'); save(withWallet(profile, t.wallet)); }
+    if (t.ok) {
+      audio.sfx('tap');
+      // Equipping a skin replaces any free paint on that frame.
+      const paint = { ...(profile.paint ?? {}) };
+      if (item.rig) delete paint[item.rig as RigId];
+      save({ ...withWallet(profile, t.wallet), paint });
+    }
   };
 
   // Featured: this week's event exclusive, then the cheapest things you can buy now.
   const evId = activeEvent(new Date()).id;
   const shelf = CATALOG.filter((i) => i.category !== 'rig');
+  const showShelf = cat !== 'rig';
   const list = cat === 'featured'
     ? [...shelf.filter((i) => i.event === evId), ...shelf.filter((i) => i.price && entitlement(w, i) === 'available').sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 5)]
     : shelf.filter((i) => (cat === 'event' ? i.source === 'event' : i.category === cat));
@@ -70,26 +74,39 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
       <div className="filters scroller" role="tablist">
         {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.label}</button>)}
       </div>
-      {cat === 'featured' && <section className={`rigoffer ${rigState}`}>
-        <span className="ro-bot"><Bot rig="chrono" mood={rigState === "available" ? "idle" : "happy"} size={120} pose="hero" /></span>
-        <div>
-          <span className="p-kicker">New Rig · {RIGS.chrono.style}</span>
-          <h3>{RIGS.chrono.name}</h3>
-          <p>{rigItem.desc}</p>
-          {rigState === 'available' ? (
-            <>
-              <span className="m-bar big" aria-label={`${Math.min(profile.cred, rigCost)} of ${rigCost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / rigCost) * 100)}%` }} /></span>
-              <div className="row">
-                <button className="primary" id="buy-rig-chrono" disabled={profile.cred < rigCost} onClick={() => buy(rigItem)}>Unlock · {rigCost} Cred</button>
-                <span className="dim">{profile.cred >= rigCost ? 'Ready to unlock.' : `${rigCost - profile.cred} Cred to go.`}</span>
-              </div>
-            </>
-          ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Collection.</p>}
-        </div>
-      </section>}
+      {(cat === 'featured' || cat === 'rig') && (() => {
+        const offers = CATALOG.filter((i) => i.category === 'rig' && i.rig && (cat === 'rig' || entitlement(w, i) === 'available'));
+        if (!offers.length) return cat === 'rig' ? <p className="dim">Every frame is unlocked.</p> : null;
+        return (
+          <div className={`rigoffers ${offers.length > 1 ? 'scroller' : ''}`}>
+            {offers.map((it) => {
+              const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
+              return (
+                <section key={it.id} className={`rigoffer ${st}`}>
+                  <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
+                  <div>
+                    <span className="p-kicker">{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
+                    <h3>{RIGS[r].name}</h3>
+                    <p>{it.desc}</p>
+                    {st === 'available' ? (
+                      <>
+                        <span className="m-bar big" aria-label={`${Math.min(profile.cred, cost)} of ${cost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / cost) * 100)}%` }} /></span>
+                        <div className="row">
+                          <button className="primary" id={`buy-${it.id}`} disabled={profile.cred < cost} onClick={() => buy(it)}>Unlock · {cost} Cred</button>
+                          <span className="dim">{profile.cred >= cost ? 'Ready to unlock.' : `${cost - profile.cred} Cred to go.`}</span>
+                        </div>
+                      </>
+                    ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Collection.</p>}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        );
+      })()}
 
 
-      <div className="shopgrid">
+      {showShelf && <div className="shopgrid">
         {list.map((item) => {
           const st = entitlement(w, item);
           const count = w.owned[item.id] ?? 0;
@@ -115,7 +132,7 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
             </article>
           );
         })}
-      </div>
+      </div>}
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

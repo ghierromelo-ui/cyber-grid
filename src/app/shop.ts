@@ -4,11 +4,11 @@
 // exclusives come only from weekly events (they have no price at all).
 // Hard rules, checked by tests: no item changes Power, Bandwidth, cards or
 // match rules, and nothing is random.
-import type { RigId } from '../engine';
+import { RIGS, type RigId } from '../engine';
 
 export type ShopCategory = 'rig' | 'skin' | 'foil' | 'board' | 'audio' | 'profile' | 'convenience';
 export type EquipSlot =
-  | 'skin:striker' | 'skin:aegis' | 'skin:chrono' | 'foil' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
+  | `skin:${RigId}` | 'foil' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
 
 export interface ShopItem {
   id: string;
@@ -81,7 +81,8 @@ export const CATALOG: ShopItem[] = [
 export const itemById = (id: string) => CATALOG.find((i) => i.id === id);
 
 /** Rigs everyone owns from the start. */
-export const FREE_RIGS: RigId[] = ['striker', 'aegis'];
+/** A frame is free unless the Shop sells it (a 'rig' item in CATALOG). */
+export const FREE_RIGS: RigId[] = (Object.keys(RIGS) as RigId[]).filter((r) => !CATALOG.some((i) => i.category === 'rig' && i.rig === r));
 
 // ── Entitlement state machine ──
 //   locked ──(requirements met)──▶ available ──buy (Cred)──▶ owned ──equip──▶ equipped
@@ -96,7 +97,9 @@ export interface Wallet {
 }
 
 export const ownsRig = (w: Wallet, rig: RigId) => FREE_RIGS.includes(rig) || !!w.owned[`rig-${rig}`];
-export const unlockedRigs = (w: Wallet): RigId[] => (['striker', 'aegis', 'chrono'] as RigId[]).filter((r) => ownsRig(w, r));
+export const unlockedRigs = (w: Wallet): RigId[] => (Object.keys(RIGS) as RigId[]).filter((r) => ownsRig(w, r));
+/** Frames every new player owns. */
+export const freeRigs = (): RigId[] => unlockedRigs({ cred: 0, owned: {}, equipped: {} });
 
 export function entitlement(w: Wallet, item: ShopItem): EntitlementState {
   const n = w.owned[item.id] ?? 0;

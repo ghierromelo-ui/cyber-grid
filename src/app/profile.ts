@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRESETS, type ReplayLog, type RigId } from '../engine';
 import type { CredLine, MatchSummary } from './economy';
 import { applyMatch, type MissionState } from './missions';
-import { unlockedRigs, type EquipSlot, type Wallet } from './shop';
+import { looksOf, unlockedRigs, type EquipSlot, type Looks, type Wallet } from './shop';
+import { paintById } from './paints';
 
 export interface SavedLoadout { id: string; name: string; rig: RigId; neutrals: string[] }
 export interface HistoryEntry {
@@ -34,11 +35,19 @@ export interface Profile {
   equipped?: Partial<Record<EquipSlot, string>>;
   missions?: MissionState;
   rigStats?: Partial<Record<RigId, RigStat>>;
+  /** Free paint per frame (a PAINTS id). Unset: the equipped Shop skin, if any. */
+  paint?: Partial<Record<RigId, string>>;
 }
 
 export const walletOf = (p: Profile): Wallet => ({ cred: p.cred, owned: p.owned ?? {}, equipped: p.equipped ?? {} });
 export const withWallet = (p: Profile, w: Wallet): Profile => ({ ...p, cred: w.cred, owned: w.owned, equipped: w.equipped });
 export const rigsOf = (p: Profile) => unlockedRigs(walletOf(p));
+/** Everything cosmetic for a frame: a free paint wins over the equipped Shop skin. */
+export function looksFor(p: Profile, rig: RigId): Looks {
+  const l = looksOf(walletOf(p), rig);
+  const paint = paintById(p.paint?.[rig]);
+  return paint ? { ...l, skin: paint.filter || undefined } : l;
+}
 export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);
 
 export const MAX_LOADOUTS = 5;
