@@ -4,13 +4,14 @@ import { PRESETS, RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
 import { CardFace } from './CardView';
-import { EVENTS } from './missions';
+import { EVENTS, activeEvent } from './missions';
 import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from './profile';
 import { CATALOG, entitlement, shopReduce, type ShopCategory, type ShopItem } from './shop';
 
-const CATS: { id: ShopCategory | 'all' | 'event'; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grid themes' },
-  { id: 'audio', label: 'Audio & haptics' }, { id: 'profile', label: 'Profile' }, { id: 'convenience', label: 'Convenience' }, { id: 'event', label: 'Event rewards' },
+type Cat = ShopCategory | 'featured' | 'event';
+const CATS: { id: Cat; label: string }[] = [
+  { id: 'featured', label: 'Featured' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' },
+  { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' }, { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
 
 function Preview({ item }: { item: ShopItem }) {
@@ -25,7 +26,7 @@ function Preview({ item }: { item: ShopItem }) {
 }
 
 export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
-  const [cat, setCat] = useState<ShopCategory | 'all' | 'event'>('all');
+  const [cat, setCat] = useState<Cat>('featured');
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
   const w = walletOf(profile);
@@ -44,7 +45,7 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     const t = shopReduce(w, { type: 'buy', id: item.id });
     if (!t.ok) { setMsg(t.error ?? 'Could not buy that.'); audio.sfx('blocked'); return; }
     audio.sfx('buff');
-    setMsg(item.category === 'rig' ? `${item.name} unlocked! Its starter deck is in Decks.` : `${item.name} is yours.`);
+    setMsg(item.category === 'rig' ? `${item.name} unlocked! Its starter deck is in Collection.` : `${item.name} is yours.`);
     save(apply(withWallet(profile, t.wallet), item));
   };
   const equip = (item: ShopItem) => {
@@ -53,39 +54,41 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     if (t.ok) { audio.sfx('tap'); save(withWallet(profile, t.wallet)); }
   };
 
-  const list = CATALOG.filter((i) => i.category !== 'rig' && (cat === 'all' || (cat === 'event' ? i.source === 'event' : i.category === cat)));
+  // Featured: this week's event exclusive, then the cheapest things you can buy now.
+  const evId = activeEvent(new Date()).id;
+  const shelf = CATALOG.filter((i) => i.category !== 'rig');
+  const list = cat === 'featured'
+    ? [...shelf.filter((i) => i.event === evId), ...shelf.filter((i) => i.price && entitlement(w, i) === 'available').sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 5)]
+    : shelf.filter((i) => (cat === 'event' ? i.source === 'event' : i.category === cat));
   return (
     <div className="shop">
-      <div className="lib-head">
+      <header className="pg-head">
         <h2>Shop</h2>
-        <div className="wallet">
-          <span className="credpill">{profile.cred} Cred</span>
-        </div>
-      </div>
-      <p className="dim small">Free to play: everything is earned in matches, missions and events. Items are cosmetic or convenience only, never Power, Bandwidth, cards or rules, and nothing is random.</p>
+        <p className="dim">Spend the Cred you earn. Cosmetic only, never Power; nothing random, nothing to pay for.</p>
+      </header>
 
-      <section className={`rigoffer ${rigState}`}>
+      <div className="filters scroller" role="tablist">
+        {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.label}</button>)}
+      </div>
+      {cat === 'featured' && <section className={`rigoffer ${rigState}`}>
         <span className="ro-bot"><Bot rig="chrono" mood={rigState === "available" ? "idle" : "happy"} size={120} pose="hero" /></span>
         <div>
           <span className="p-kicker">New Rig · {RIGS.chrono.style}</span>
           <h3>{RIGS.chrono.name}</h3>
           <p>{rigItem.desc}</p>
-          <p className="dim"><b>{RIGS.chrono.passiveName}:</b> {RIGS.chrono.passiveText}</p>
           {rigState === 'available' ? (
             <>
               <span className="m-bar big" aria-label={`${Math.min(profile.cred, rigCost)} of ${rigCost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / rigCost) * 100)}%` }} /></span>
               <div className="row">
                 <button className="primary" id="buy-rig-chrono" disabled={profile.cred < rigCost} onClick={() => buy(rigItem)}>Unlock · {rigCost} Cred</button>
-                <span className="dim">{profile.cred >= rigCost ? 'Ready to unlock.' : `${rigCost - profile.cred} Cred to go: win matches and clear missions.`}</span>
+                <span className="dim">{profile.cred >= rigCost ? 'Ready to unlock.' : `${rigCost - profile.cred} Cred to go.`}</span>
               </div>
             </>
-          ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Decks.</p>}
+          ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Collection.</p>}
         </div>
-      </section>
+      </section>}
 
-      <div className="filters" role="tablist">
-        {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.label}</button>)}
-      </div>
+
       <div className="shopgrid">
         {list.map((item) => {
           const st = entitlement(w, item);

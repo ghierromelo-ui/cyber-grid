@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createMatch, createTutorialMatch, newReplayLog, PRESETS, RIGS, replayFinal, type MatchResult, type MatchState, type ReplayLog, type RigId, type Telemetry } from '../engine';
-import { Bot } from './Bot';
-import { Hub, Onboard, type Tab } from './Hub';
+import { Hub, Onboard, normTab, type Tab } from './Hub';
+import { Start } from './Start';
 import { MatchScreen } from './Match';
 import { audio } from './audio';
 import { credFor, summarise } from './economy';
@@ -9,7 +9,7 @@ import { isOffMeta } from './missions';
 import { recordMatch, useProfile, walletOf, type SavedLoadout } from './profile';
 import { looksOf } from './shop';
 
-export interface Saved { screen: 'hub' | 'match'; tab: Tab; match: MatchState | null; matchId: number; tutorial: boolean; loadoutId: string | null; replay?: ReplayLog | null }
+export interface Saved { started?: boolean; screen: 'hub' | 'match'; tab: Tab; match: MatchState | null; matchId: number; tutorial: boolean; loadoutId: string | null; replay?: ReplayLog | null }
 
 type Hot = { snapshot: (fn: () => unknown) => void };
 const hot = (globalThis as unknown as { claude?: { hot?: Hot } }).claude?.hot;
@@ -32,14 +32,16 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   const link = useProfile();
   const { profile, save } = link;
   const [screen, setScreen] = useState<Saved['screen']>(saved.match ? saved.screen ?? 'hub' : 'hub');
-  const [tab, setTab] = useState<Tab>(saved.tab ?? 'home');
+  const [tab, setTab] = useState<Tab>(normTab(saved.tab));
+  // The start screen shows on every launch (not when returning mid-match).
+  const [started, setStarted] = useState(!!saved.started || !!saved.match);
   const [match, setMatch] = useState<MatchState | null>(saved.match ?? null);
   const [matchId, setMatchId] = useState(saved.matchId ?? 0);
   const [tutorial, setTutorial] = useState(saved.tutorial ?? false);
   const [loadoutId, setLoadoutId] = useState<string | null>(saved.loadoutId ?? null);
   const [replay, setReplay] = useState<ReplayLog | null>(saved.replay ?? null);
-  const latest = useRef<Saved>({ screen, tab, match, matchId, tutorial, loadoutId, replay });
-  latest.current = { screen, tab, match, matchId, tutorial, loadoutId, replay };
+  const latest = useRef<Saved>({ started, screen, tab, match, matchId, tutorial, loadoutId, replay });
+  latest.current = { started, screen, tab, match, matchId, tutorial, loadoutId, replay };
   useEffect(() => { hot?.snapshot(() => latest.current); }, []);
   // Global cosmetics: card foil, sound pack, haptics.
   const looks = profile ? looksOf(walletOf(profile), profile.botRig) : {};
@@ -51,22 +53,8 @@ export function App({ saved }: { saved: Partial<Saved> }) {
     audio.setHaptics(!!looks.haptics);
   }, [looks.foil, looks.sfx, looks.haptics]);
 
-  if (link.status === 'linking') {
-    return <main className="boot"><Bot rig="striker" mood="think" size={120} /><p>Linking your Rig-Link…</p></main>;
-  }
-  if (link.status === 'error' && !profile) {
-    return (
-      <main className="boot">
-        <Bot rig="aegis" mood="worried" size={120} />
-        <p>Couldn't reach your cloud save. Nothing was changed.</p>
-        <div className="row">
-          <button className="primary" onClick={() => location.reload()}>Retry</button>
-          <button className="ghostbtn" onClick={link.goGuest}>Play as guest</button>
-        </div>
-      </main>
-    );
-  }
-  if (!profile) return <Onboard mode={link.mode} onCreate={(p) => { save(p); setTab('home'); }} />;
+  if (!started || (!profile && link.status !== 'new')) return <Start link={link} onEnter={() => setStarted(true)} />;
+  if (!profile) return <Onboard mode={link.mode} onBack={() => setStarted(false)} onCreate={(p) => { save(p); setTab('home'); }} />;
 
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
   const startMatch = () => { const m = newMatch(active); setTutorial(false); setLoadoutId(active.id); setMatch(m.state); setReplay(m.log); setMatchId((n) => n + 1); setScreen('match'); };
@@ -93,6 +81,6 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   }
   return (
     <Hub profile={profile} save={save} mode={link.mode} saving={link.saving} status={link.status}
-      tab={tab} setTab={setTab} onPlay={startMatch} onTutorial={startTutorial} />
+      tab={tab} setTab={setTab} onPlay={startMatch} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }} />
   );
 }

@@ -101,6 +101,9 @@ export function useProfile() {
   const [status, setStatus] = useState<LinkStatus>('linking');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Whether a Claude account answered: then the start screen can offer it. */
+  const [cloudAvailable, setCloudAvailable] = useState(false);
+  const [nonce, setNonce] = useState(0);
   const ref = useRef<DocRef | null>(null);
   const writing = useRef(false);
   const queued = useRef<Profile | null | undefined>(undefined);
@@ -124,18 +127,24 @@ export function useProfile() {
       const id = user ? await withTimeout(user.id(), 5000) : null;
       if (cancelled) return;
       if (!db || !id) return goGuest(); // signed out, or capability unavailable
+      setCloudAvailable(true);
       setMode('cloud');
+      setStatus('linking');
       const doc = db.doc(`data/users/${id}/profile`);
       ref.current = doc;
       const timer = setTimeout(() => !cancelled && setStatus((s) => (s === 'linking' ? 'error' : s)), 10000);
       unsub = doc.onSnapshot((snap) => {
+        if (ref.current !== doc) return; // switched to guest
         if (writing.current) return; // our own write is in flight; keep local state
         if (snap.exists) { clearTimeout(timer); setProfile(snap.data() as Profile); setStatus('ready'); }
         else if (!snap.metadata?.fromCache) { clearTimeout(timer); setProfile(null); setStatus('new'); }
       }, () => { clearTimeout(timer); setStatus('error'); });
     })();
     return () => { cancelled = true; unsub?.(); };
-  }, [goGuest]);
+  }, [goGuest, nonce]);
+
+  /** Switch back from guest to the signed-in account. */
+  const goCloud = useCallback(() => { setStatus('linking'); setNonce((n) => n + 1); }, []);
 
   const flush = useCallback(async () => {
     if (writing.current || queued.current === undefined || !ref.current) return;
@@ -158,5 +167,5 @@ export function useProfile() {
     void flush();
   }, [mode, flush]);
 
-  return { mode, status, profile, save, saving, goGuest };
+  return { mode, status, profile, save, saving, goGuest, goCloud, cloudAvailable };
 }

@@ -56,8 +56,8 @@ export function Library({ active }: { active: Loadout }) {
   return (
     <div className="library">
       <div className="lib-head">
-        <h2>Library <span className="dim">{MODULES.length} Modules · {FUSES.length} Chain-Fuses</span></h2>
-        <div className="filters" role="tablist">
+        <span className="dim">{MODULES.length} Modules · {FUSES.length} Chain-Fuses · tap a card for details</span>
+        <div className="filters scroller" role="tablist">
           {FILTERS.map((x) => <button key={x.id} role="tab" aria-selected={f === x.id} className={`chip ${f === x.id ? 'on' : ''}`} onClick={() => setF(x.id)}>{x.label}</button>)}
         </div>
       </div>

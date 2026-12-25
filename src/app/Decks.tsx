@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, validateLoadout, type RigId } from '../engine';
-import { Glyph, RigArt } from './Art';
+import { Glyph } from './Art';
+import { Bot } from './Bot';
 import { CardFace } from './CardView';
 import { CardDetail } from './Library';
 import { maxLoadouts, newLoadoutId, rigsOf, type Profile, type SavedLoadout } from './profile';
@@ -56,12 +57,13 @@ function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; o
         {(Object.keys(RIGS) as RigId[]).map((r) => {
           const locked = !owned.includes(r);
           return (
-            <button key={r} className={`rigpick ${l.rig === r ? 'on' : ''} ${locked ? 'locked' : ''}`} aria-pressed={l.rig === r} disabled={locked} onClick={() => setRig(r)}>
-              <RigArt rig={r} /><span><b>{RIGS[r].name}</b>{locked && <em className="lockline"> · unlock in the Shop</em>}<br />{RIGS[r].passiveName}: {RIGS[r].passiveText}</span>
+            <button key={r} className={`edrig ${l.rig === r ? 'on' : ''} ${locked ? 'locked' : ''}`} aria-pressed={l.rig === r} disabled={locked} onClick={() => setRig(r)}>
+              <Bot rig={r} mood="idle" size={56} pose="stand" /><b>{RIGS[r].name}</b>{locked && <em className="lockline">Shop</em>}
             </button>
           );
         })}
       </div>
+      <p className="ed-passive"><b>{RIGS[l.rig].passiveName}.</b> {RIGS[l.rig].passiveText}</p>
       <h3>Locked by Rig <span className="dim">({RIGS[l.rig].signature.length})</span></h3>
       <div className="deckrow">
         {RIGS[l.rig].signature.map((s) => <button key={s} className="card locked" onClick={() => setPeek(s)}><CardFace defId={s} /></button>)}
@@ -112,7 +114,7 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
   return (
     <div className="decks">
       <div className="lib-head">
-        <h2>Decks <span className="dim">{profile.loadouts.length}/{MAX_LOADOUTS}</span></h2>
+        <span className="dim">{profile.loadouts.length} of {MAX_LOADOUTS} deck slots used</span>
         <button className="primary" id="deck-new" disabled={full} onClick={() => setEditing({ id: newLoadoutId(), name: `Deck ${profile.loadouts.length + 1}`, rig: owned.includes(profile.botRig) ? profile.botRig : 'striker', neutrals: PRESETS[owned.includes(profile.botRig) ? profile.botRig : 'striker'] })}>New deck</button>
       </div>
       <div className="decklist">
@@ -121,6 +123,7 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
           return (
             <article key={l.id} className={`deck ${active ? 'active' : ''}`}>
               <header>
+                <Bot rig={l.rig} mood={active ? 'happy' : 'idle'} size={54} pose="stand" />
                 <div><h3>{l.name}</h3><span className="dim">{RIGS[l.rig].name} · {RIGS[l.rig].style}</span></div>
                 {active ? <span className="pill">Active</span> : <button className="ghostbtn" onClick={() => save({ ...profile, active: l.id })}>Use</button>}
               </header>
@@ -129,7 +132,7 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
                   <span key={i} className="pip" title={moduleDef(id).name}><Glyph id={id} size={18} /><b>{moduleDef(id).cost}</b></span>
                 ))}
               </div>
-              <DeckStats l={l} />
+              <details className="more"><summary>Cost curve and Chain-Fuses</summary><DeckStats l={l} /></details>
               <footer className="row">
                 <button className="ghostbtn" onClick={() => setEditing(l)}>Edit</button>
                 <button className="ghostbtn" disabled={full} onClick={() => save({ ...profile, loadouts: [...profile.loadouts, { ...l, id: newLoadoutId(), name: `${l.name} copy`.slice(0, 24) }] })}>Duplicate</button>

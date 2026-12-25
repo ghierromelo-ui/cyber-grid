@@ -44,3 +44,16 @@ export function SoundToggles({ compact = false }: { compact?: boolean }) {
     </span>
   );
 }
+
+/** Segmented sub-navigation inside a tab. */
+export function Seg<T extends string>({ id, value, set, items }: { id: string; value: T; set: (v: T) => void; items: { id: T; label: string; badge?: number }[] }) {
+  return (
+    <div className="seg" role="tablist" aria-label={id}>
+      {items.map((i) => (
+        <button key={i.id} type="button" role="tab" id={`${id}-${i.id}`} aria-selected={value === i.id} className={value === i.id ? 'on' : ''} onClick={() => { audio.sfx('tap'); set(i.id); }}>
+          {i.label}{i.badge ? <span className="badge">{i.badge}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}

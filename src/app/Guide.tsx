@@ -1,5 +1,7 @@
+import { useState, type ReactNode } from 'react';
 import { RIGS, type TileId } from '../engine';
 import { Glyph } from './Art';
+import { Bot } from './Bot';
 
 type Cell = 'p1' | 'p2' | 'hl' | 'x' | 'f' | '';
 function Mini({ cells, labels = {} }: { cells: Partial<Record<TileId, Cell>>; labels?: Partial<Record<TileId, string>> }) {
@@ -10,18 +12,31 @@ function Mini({ cells, labels = {} }: { cells: Partial<Record<TileId, Cell>>; la
   );
 }
 
-export function Guide({ onTutorial }: { onTutorial?: () => void }) {
-  return (
-    <div className="guide">
+/** The rules, one short chapter at a time. */
+const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => ReactNode }[] = [
+  { id: 'basics', title: 'Basics', body: (onTutorial) => (
+    <>
       <section className="g-hero">
         <div>
-          <h2>How to play</h2>
+          <h3>The goal</h3>
           <p>Two players share one 3×3 grid for <b>5 turns</b>. After Turn 5, whoever has the most total <b>Power</b> on the grid wins. A match takes about 3 minutes.</p>
           {onTutorial && <button className="primary" id="guide-tutorial" onClick={onTutorial}>Play the tutorial</button>}
         </div>
         <Mini cells={{ 1: 'p2', 2: 'p1', 3: 'p1', 5: 'f', 6: 'p2', 7: 'p1', 9: 'p2' }} labels={{ 1: '4', 2: '3', 3: '8', 5: '14', 6: '5', 7: '5', 9: '6' }} />
       </section>
-
+      <section>
+        <h3>Tips</h3>
+        <ul className="tips">
+          <li>Tap or hover over any card or tile to see its full text and how its Power adds up.</li>
+          <li>The Deck button during a match shows your hand, what's left in your deck, and your discards.</li>
+          <li>Contest the centre: tile 5 touches the most neighbours.</li>
+          <li>Save Giga-Core for Turn 5, on a tile with few empty neighbours.</li>
+        </ul>
+      </section>
+    </>
+  ) },
+  { id: 'turn', title: 'A turn', body: () => (
+    <>
       <section>
         <h3>Each turn</h3>
         <ol className="steps">
@@ -35,7 +50,10 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
           {['Placement & collisions', 'On-Reveal (Quick first)', 'Chain-Fuses', 'Timers', 'Ongoing effects'].map((s, i) => <span key={s}><b>{i + 1}</b>{s}</span>)}
         </div>
       </section>
-
+    </>
+  ) },
+  { id: 'board', title: 'The board', body: () => (
+    <>
       <section className="g-two">
         <div>
           <h3>Adjacency</h3>
@@ -43,7 +61,6 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
         </div>
         <Mini cells={{ 5: 'p1', 2: 'hl', 4: 'hl', 6: 'hl', 8: 'hl' }} labels={{ 5: '★' }} />
       </section>
-
       <section className="g-two">
         <div>
           <h3>Collisions</h3>
@@ -51,7 +68,14 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
         </div>
         <div className="collide" aria-hidden="true"><span className="cc p1">3</span><span className="vs">vs</span><span className="cc p2">1</span></div>
       </section>
-
+      <section>
+        <h3>Destroyed and protected</h3>
+        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall, RAIL-BEAM and AEGIS-09's Barrier and Node Modules protect against this. A shield icon marks protected units.</p>
+      </section>
+    </>
+  ) },
+  { id: 'fuses', title: 'Chain-Fuses', body: () => (
+    <>
       <section className="g-two">
         <div>
           <h3>Chain-Fuses</h3>
@@ -65,12 +89,10 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
         </div>
         <Mini cells={{ 1: 'p1', 5: 'f', 9: 'p1' }} labels={{ 1: '1', 5: '2', 9: '3' }} />
       </section>
-
-      <section>
-        <h3>Destroyed and protected</h3>
-        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall, RAIL-BEAM and AEGIS-09's Barrier and Node Modules protect against this. A shield icon marks protected units.</p>
-      </section>
-
+    </>
+  ) },
+  { id: 'time', title: 'Time', body: () => (
+    <>
       <section className="timeguide">
         <h3>Time mechanics</h3>
         <ul className="tips">
@@ -81,34 +103,56 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
           <li><Glyph id="i-echo" size={16} /> <b>Echo.</b> Phase-Echo repeats last turn's cheapest Module. Cards returned by Epoch-Rewind are Echoed and cannot Chain-Fuse again.</li>
         </ul>
       </section>
-
+    </>
+  ) },
+  { id: 'decks', title: 'Decks & Rigs', body: () => (
+    <>
       <section>
         <h3>Deckbuilding</h3>
         <p>A deck is 12 cards: your Rig's signature Modules plus neutral picks (8 for STRIKER and AEGIS, 7 for CHRONO). You may run up to 2 copies of a neutral Module, or 1 of a high-impact card (marked 1 in the deck editor).</p>
       </section>
-
       <section>
         <h3>Rigs</h3>
         <div className="rig-rows">
-          {Object.values(RIGS).map((r) => <p key={r.id}><b>{r.name}</b> · {r.passiveName}: {r.passiveText} <span className="dim">Counter: {r.counterPlay}</span></p>)}
+          {Object.values(RIGS).map((r) => (
+            <article key={r.id} className={`rigrow r-${r.id}`}>
+              <Bot rig={r.id} mood="idle" size={64} pose="stand" />
+              <div><b>{r.name}</b> <span className="dim">· {r.style}</span><p><em>{r.passiveName}.</em> {r.passiveText}</p><p className="dim small">Counter: {r.counterPlay}</p></div>
+            </article>
+          ))}
         </div>
       </section>
-
+    </>
+  ) },
+  { id: 'cred', title: 'Overclock & Cred', body: () => (
+    <>
       <section>
         <h3>Overclock and Cred</h3>
         <p>Any time before Turn 5 resolves, either player can hit <b>Overclock</b> to double the stakes (1x → 2x → 4x). The other player must accept or <b>Disconnect</b>. Disconnecting loses the match at the old stakes. After someone raises, only the other player can raise next.</p>
         <p><b>Cred</b> is earned by playing, never bought: +10 for finishing a match, +20 × stakes for a win, a bonus for win streaks, and more from daily and weekly missions and the weekly event. A 1x loss costs nothing; Overclocked losses cost 10 per extra stake level. Spend Cred in the Shop on new Rigs and cosmetics. Cyber-Grid is completely free to play: there is no real-money currency, and each weekly event ends with an exclusive cosmetic you can only earn.</p>
       </section>
+    </>
+  ) },
+];
 
-      <section>
-        <h3>Tips</h3>
-        <ul className="tips">
-          <li>Tap or hover over any card or tile to see its full text and how its Power adds up.</li>
-          <li>The Deck button during a match shows your hand, what's left in your deck, and your discards.</li>
-          <li>Contest the centre: tile 5 touches the most neighbours.</li>
-          <li>Save Giga-Core for Turn 5, on a tile with few empty neighbours.</li>
-        </ul>
-      </section>
+export function Guide({ onTutorial }: { onTutorial?: () => void }) {
+  const [at, setAt] = useState(0);
+  const c = CHAPTERS[at];
+  return (
+    <div className="guide">
+      <nav className="g-chapters scroller" aria-label="Guide chapters">
+        {CHAPTERS.map((x, i) => (
+          <button key={x.id} id={`g-${x.id}`} className={`chip ${i === at ? 'on' : ''}`} aria-current={i === at ? 'page' : undefined} onClick={() => setAt(i)}>
+            <b>{i + 1}</b> {x.title}
+          </button>
+        ))}
+      </nav>
+      <div className="g-body" key={c.id}>{c.body(onTutorial)}</div>
+      <div className="g-nav">
+        <button className="ghostbtn" disabled={at === 0} onClick={() => setAt(at - 1)}>‹ {at > 0 ? CHAPTERS[at - 1].title : 'Back'}</button>
+        <span className="dim small">{at + 1} / {CHAPTERS.length}</span>
+        <button className="ghostbtn" id="g-next" disabled={at === CHAPTERS.length - 1} onClick={() => setAt(at + 1)}>{at < CHAPTERS.length - 1 ? CHAPTERS[at + 1].title : 'Done'} ›</button>
+      </div>
     </div>
   );
 }
