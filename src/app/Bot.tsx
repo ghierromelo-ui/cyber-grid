@@ -65,7 +65,7 @@ function Defs({ uid, color }: { uid: string; color: string }) {
 // Measured point in the mirrored viewBox: drill tip (159.7, 87.3), cannon
 // pointing about 27 degrees below horizontal.
 const MIRROR = 'translate(160 0) scale(-1 1)';
-function Striker({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
+function GunnerFrame({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={84} cy={92} rx={74} ry={62} fill={`url(#${k.u}r)`} />
@@ -101,7 +101,7 @@ function Striker({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
 // blade tip (139.1, 102.5). The draw move ignites the blade: a flash at the hilt,
 // an energy surge racing to the tip, a lunge and a slash arc.
 const HILT = 'M71.2 77.5 L139.1 102.5';
-function Aegis({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
+function BladeFrame({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={78} cy={92} rx={66} ry={66} fill={`url(#${k.u}r)`} />
@@ -156,7 +156,7 @@ function Chrono({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
 }
 
 export type BotAction = 'fire' | 'draw' | 'warp' | null;
-/** 'stand' shows a rig's at-rest art where one exists (AEGIS: blade off); the draw move swaps to battle pose. */
+/** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
 export function Bot({ rig, color: c, mood, size = 120, flip = false, label, action = null, pose = 'battle', skin }: { rig: RigId; color?: string; mood: Mood; size?: number; flip?: boolean; label?: string; action?: BotAction; pose?: Pose; skin?: string }) {
@@ -171,7 +171,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       <g className="bbody">
-        {rig === 'striker' ? <Striker k={k} color={color} pose={p} /> : rig === 'aegis' ? <Aegis k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'fire', aegis: 'draw', chrono: 'warp' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'fire', aegis: 'slash', chrono: 'freeze' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#5ff0ff', aegis: '#7cc8ff', chrono: '#c3a6ff' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -23,10 +23,10 @@ export interface RigInfo {
 
 export const RIG_INFO: Record<RigId, RigInfo> = {
   striker: {
-    title: 'Beetle-frame Gunner',
-    bio: 'Heavy assault navi built around a plasma drill-cannon. It hits hardest when its Modules stand shoulder to shoulder.',
-    move: 'Plasma Drill Cannon',
-    moveText: 'Charges the drill-cannon with lightning and fires twin plasma shots. Your bot fires it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    title: 'Blade-frame Striker',
+    bio: 'Fast assault navi with an ignition blade. It hits hardest when its Blades stand shoulder to shoulder and chain into OMNI-BLADE.',
+    move: 'Ignition Blade',
+    moveText: 'Surges energy from hilt to tip, lunges and cuts a sweeping arc. Your bot strikes whenever you win a collision, land a Chain-Fuse or break a rival Module.',
     ratings: [['Power', 4], ['Defense', 2], ['Control', 2], ['Combo', 5]],
     passiveTiles: [4, 5, 6],
     tips: [
@@ -35,13 +35,13 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'You start with 5 cards, one more than the other Rigs.',
       'Edge-Blade, Arc-Blade and Lance-Blade chain into OMNI-BLADE.',
     ],
-    rivalLines: ['Drill through everything.', 'Lock on. Fire. Repeat.'],
+    rivalLines: ['Too slow.', 'One cut is all it takes.'],
   },
   aegis: {
-    title: 'Blade-frame Guardian',
-    bio: 'Precision duelist navi with an ignition blade. It locks down the centre of the grid and punishes overreach.',
-    move: 'Ignition Blade',
-    moveText: 'Surges energy from hilt to tip, lunges and cuts a sweeping arc. Your bot strikes whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    title: 'Beetle-frame Gunner',
+    bio: 'Armoured siege navi built around a plasma drill-cannon. It holds the centre of the grid and shoots down anything that overreaches.',
+    move: 'Plasma Drill Cannon',
+    moveText: 'Charges the drill-cannon with lightning and fires twin plasma shots. Your bot fires it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
     ratings: [['Power', 4], ['Defense', 5], ['Control', 5], ['Combo', 2]],
     passiveTiles: [...KERNEL_TILES],
     tips: [
@@ -49,7 +49,7 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'The first enemy debuff, Stasis or Slow aimed at you each match is blocked, so a Module that gets hit loses only its own bonus.',
       'Cryo-Spike, Barrier-Bit and Glitch-Mine chain into ZERO-KELVIN.',
     ],
-    rivalLines: ['The centre is mine.', 'One cut is all it takes.'],
+    rivalLines: ['The centre is mine.', 'Lock on. Fire. Repeat.'],
   },
   chrono: {
     title: 'Clock-frame Tactician',

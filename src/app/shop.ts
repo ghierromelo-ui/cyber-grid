@@ -42,8 +42,8 @@ export const CATALOG: ShopItem[] = [
 
   skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
   skin('striker', 'skin-striker-solar', 'Solar Gold', 'Gold plating and amber visor for STRIKER-01.', 'hue-rotate(205deg) saturate(1.4) brightness(1.08)', 240),
-  skin('aegis', 'skin-aegis-onyx', 'Onyx Knight', 'Midnight armour with a cold steel blade for AEGIS-09.', 'grayscale(.7) brightness(.82) contrast(1.25)', 240),
-  skin('aegis', 'skin-aegis-jade', 'Jade Ward', 'Jade plume and visor glow for AEGIS-09.', 'hue-rotate(250deg) saturate(1.2)', 240),
+  skin('aegis', 'skin-aegis-onyx', 'Onyx Knight', 'Midnight armour and a gunmetal cannon for AEGIS-09.', 'grayscale(.7) brightness(.82) contrast(1.25)', 240),
+  skin('aegis', 'skin-aegis-jade', 'Jade Ward', 'Jade plating and visor glow for AEGIS-09.', 'hue-rotate(250deg) saturate(1.2)', 240),
   skin('chrono', 'skin-chrono-ember', 'Ember Epoch', 'Burning-sand hourglass for CHRONO-07.', 'hue-rotate(140deg) saturate(1.3)', 240),
   skin('chrono', 'skin-chrono-frost', 'Frost Epoch', 'Frozen-time palette for CHRONO-07.', 'hue-rotate(-60deg) saturate(.9) brightness(1.1)', 240),
 
