@@ -53,14 +53,17 @@ export function BigCard({ id }: { id: string }) {
   const fuse = isFuseId(id) ? fuseDef(id) : null;
   const m = fuse ? null : moduleDef(id);
   const rig = (fuse ?? m)!.rig;
+  // Holographic shine only for Chain-Fuses and legendary or special-edition Modules.
+  const holo = !!fuse || !!m?.edition;
   return (
-    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''}`}>
+    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''} ${holo ? 'holo' : ''} ${m?.edition ? `ed-${m.edition}` : ''}`}>
       <div className="bc-art"><CardPic id={id} size={120} /></div>
       {m && <span className="bc-cost">{m.cost}</span>}
       <span className="bc-pow">{(fuse ?? m)!.power}</span>
       {m?.fusePiece && <span className="bc-chain" title="Chain-Fuse piece"><Glyph id="i-chain" size={16} /></span>}
       <div className="bc-name"><b>{(fuse ?? m)!.name}</b><small>{fuse ? 'Chain-Fuse' : rig ? RIGS[rig].name : 'Neutral'}</small></div>
-      <div className="bc-holo" /><div className="bc-glare" />
+      {holo && <><div className="bc-holo" /><div className="bc-glare" /></>}
+      {m?.edition && <span className="bc-ed">{m.edition === 'legendary' ? 'Legendary' : 'Special edition'}</span>}
     </div>
   );
 }

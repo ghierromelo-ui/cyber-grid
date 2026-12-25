@@ -38,6 +38,8 @@ export interface ModuleDef {
   copyCap: 1 | 2;
   /** What answers this card, shown in the Library (balance + teaching aid). */
   counterTag?: string;
+  /** Rarity treatment. Legendary and special-edition cards get the holographic shine (Chain-Fuses always do). */
+  edition?: 'legendary' | 'special';
   text: string;
 }
 

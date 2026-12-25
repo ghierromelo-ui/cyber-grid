@@ -15,9 +15,12 @@ means adding rows, not screens.
    battle feed explains it.
 3. Optional: add art at `src/app/assets/cards/<id>.webp` (3:4, at least
    600×800). It is picked up automatically. Without art the card shows its glyph.
-4. Optional: add a strategy tip in `src/app/tips.ts` and a `counterTag`. Both
+4. Optional: set `edition: 'legendary'` or `edition: 'special'` for a rare card.
+   Only those cards and Chain-Fuses get the rainbow holographic shine and an
+   edition badge; regular Modules stay plain.
+5. Optional: add a strategy tip in `src/app/tips.ts` and a `counterTag`. Both
    appear on the back of the card in the inspector.
-5. Run `npm test` (the schema test validates every row) and `npm run balance`.
+6. Run `npm test` (the schema test validates every row) and `npm run balance`.
 
 The Collection filters by cost, type (On-Reveal, Ongoing, Vanilla, Fuse
 piece), frame and text search. A new Module therefore shows up in the right
