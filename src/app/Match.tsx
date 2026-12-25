@@ -21,7 +21,7 @@ const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 const SFX: Partial<Record<GameEvent['kind'], Sfx>> = {
   place: 'place', collide: 'collide', bounce: 'debuff', reveal: 'deal', buff: 'buff', debuff: 'debuff', blocked: 'blocked',
   lock: 'freeze', disable: 'debuff', fuse: 'fuse', destroy: 'destroy', step: 'deal',
-  stasis: 'freeze', timer: 'tick', detonate: 'destroy', echo: 'buff', rewind: 'overclock',
+  stasis: 'freeze', timer: 'tick', detonate: 'destroy', echo: 'buff', rewind: 'overclock', passive: 'buff',
 };
 const SHAKE: Partial<Record<GameEvent['kind'], number>> = { destroy: 7, fuse: 11, collide: 4, debuff: 3, detonate: 9, rewind: 12 };
 const sigMove = (rig: RigId): BotAction => SIG_ACTION[rig];
@@ -41,6 +41,7 @@ function eventMood(e: GameEvent, me: PlayerId): Mood {
     case 'detonate': case 'rewind': case 'echo': return mine ? 'hype' : 'worried';
     case 'buff': return mine ? 'happy' : 'worried';
     case 'blocked': return mine ? 'happy' : 'worried';
+    case 'passive': return mine ? 'hype' : 'worried';
     case 'collide': return e.owner ? (mine ? 'happy' : 'hurt') : 'think';
     case 'place': return mine ? 'happy' : 'idle';
     case 'step': return 'think';
@@ -663,7 +664,7 @@ export function MatchScreen(props: MatchProps) {
               <span className="vs">vs</span>
               <span className="p2"><b>{result.scores.p2}</b>Rival</span>
             </div>
-            {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your final turn.' : 'The Rival\'s Temporal Buffer rewound their final turn.'}</p>}
+            {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
             {!tutorial && (() => {
               const c = credFor(result, 'p1', props.streak);
               return (

@@ -67,29 +67,6 @@ describe('effects', () => {
     expect(unitAt(state, 2)).not.toBeNull();
     expect(pw(state, 2)).toBe(0);
   });
-  it('AEGIS Hardened Kernel: first debuff blocked, then Node debuffs halved', () => {
-    const s = fresh('striker', 'aegis');
-    put(s, 'p2', 'pulse-2', 4);
-    put(s, 'p2', 'hydro-node', 2);
-    const { state } = run(s, [['arc-blade', 1]]); // hits 2 (first: blocked) and 4
-    expect(pw(state, 2)).toBe(1);
-    expect(pw(state, 4)).toBe(3);
-    expect(state.players.p2.kernelUsed).toBe(true);
-    const after = run(state, [['laser-turret', 8]]).state; // -2 on Hydro-Node at 2 → halved to -1
-    expect(pw(after, 2)).toBe(0); // 1 - 1 (halved from -2)
-    expect(unitAt(after, 2)).not.toBeNull(); // Kernel: Barrier/Node Modules cannot be destroyed
-  });
-  it('STRIKER Adrenaline Bus: Blade/Pulse next to a friendly Blade +1 on the final turn', () => {
-    const s = fresh('striker', 'aegis');
-    put(s, 'p1', 'edge-blade', 5);
-    put(s, 'p1', 'pulse-1', 4);
-    expect(pw(s, 4)).toBe(2);
-    s.turn = 4;
-    expect(pw(s, 4)).toBe(2);
-    s.turn = 5;
-    expect(pw(s, 4)).toBe(3); // Pulse next to a Blade
-    expect(pw(s, 5)).toBe(2); // the Blade itself has no Blade or fuse beside it
-  });
   it('Cryo lock blocks the next turn only', () => {
     const s = fresh('striker', 'aegis');
     const { state } = run(s, [], [['cryo-spike', 5, 2]]);

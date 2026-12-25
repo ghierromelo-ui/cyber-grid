@@ -1,10 +1,11 @@
 // ─── Match setup, validation and the Overclock stakes flow ────────────────────
+import { countPassive } from './passives';
 import { isLocked } from './board';
 import { RIGS, moduleDef, NEUTRAL_IDS, neutralSlots } from './content';
 import { shuffle } from './rng';
 import { scores, tileCounts } from './power';
 import type { Card, MatchState, Play, PlayerId, RigId, Tile, TileId } from './types';
-import { OPENING_HAND, TILES } from './types';
+import { HAND_LIMIT, TILES } from './types';
 
 export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, copies allowed up to each card's copyCap
 
@@ -41,7 +42,7 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
     const list = fixedOrder?.[p] ?? deckList(l);
     const cards: Card[] = list.map((defId, i) => ({ uid: `${p}c${i}`, defId }));
     s.players[p].deck = fixedOrder ? cards : shuffle(s, cards);
-    drawCards(s, p, OPENING_HAND);
+    drawCards(s, p, RIGS[s.players[p].rig].openingHand);
     s.players[p].bandwidth = RIGS[s.players[p].rig].baseBandwidth;
   }
   return s;
@@ -49,8 +50,11 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
 
 export function drawCards(s: MatchState, p: PlayerId, n: number) {
   const ps = s.players[p];
-  const limit = RIGS[ps.rig].handLimit;
-  for (let i = 0; i < n && ps.deck.length && ps.hand.length < limit; i++) ps.hand.push(ps.deck.shift()!);
+  const limit = HAND_LIMIT;
+  for (let i = 0; i < n && ps.deck.length; i++) {
+    if (ps.hand.length >= limit) { countPassive(s, p, 'stat.handLimit'); break; }
+    ps.hand.push(ps.deck.shift()!);
+  }
 }
 
 /** Returns an error string, or null if the set of plays is legal this turn. */

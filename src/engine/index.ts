@@ -7,3 +7,4 @@ export * from './resolve';
 export * from './ai';
 export * from './tutorial';
 export * from './replay';
+export * from './passives';

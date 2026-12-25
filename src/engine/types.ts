@@ -60,8 +60,8 @@ export interface RigDef {
   passiveText: string;
   /** Rig-locked Modules. Neutral slots = DECK_SIZE - signature.length. */
   signature: string[];
-  /** Cards drawn past this stay in the deck. */
-  handLimit: number;
+  /** Cards in your starting hand. */
+  openingHand: number;
   /** Bandwidth floor per turn (Bandwidth = max(turn, this) + bonuses). */
   baseBandwidth: number;
   /** Counter-play note for the Library/Guide. */
@@ -79,6 +79,8 @@ export interface Card {
 export interface PowerMod {
   amount: number;
   source: string; // human-readable source name
+  /** Turn it was applied (lets Temporal Buffer undo a turn's damage). */
+  turn?: number;
 }
 
 /** A Module or fused unit on the board. */
@@ -112,6 +114,8 @@ export interface QueueEntry {
 }
 
 export interface Telemetry {
+  /** How often each Rig passive clause actually did something, per player (key: e.g. 'aegis.intact'). */
+  passive?: Record<PlayerId, Record<string, number>>;
   fuses: Record<PlayerId, number>;
   rewinds: Record<PlayerId, number>;
   stasis: Record<PlayerId, number>;
@@ -148,6 +152,8 @@ export interface PlayerState {
   /** Once-per-match flags. */
   rewindUsed?: boolean;
   kernelUsed?: boolean;
+  /** STRIKER-01's Adrenaline Bus refund has been used. */
+  busUsed?: boolean;
 }
 
 export interface MatchResult {
@@ -182,7 +188,7 @@ export interface GameEvent {
   kind:
     | 'step' | 'place' | 'collide' | 'bounce' | 'reveal' | 'buff' | 'debuff'
     | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info'
-    | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind';
+    | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind' | 'passive';
   text: string;
   tiles: TileId[];
   owner?: PlayerId;
@@ -198,5 +204,10 @@ export const LINES: [TileId, TileId, TileId][] = [
   [1, 5, 9], [3, 5, 7],
 ];
 export const MAX_TURNS = 5;
+/** Default opening hand (each Rig sets its own: RigDef.openingHand). */
 export const OPENING_HAND = 4;
+/** Draws past this stay in the deck (a safety rule; normal play never reaches it). */
+export const HAND_LIMIT = 8;
+/** Temporal Buffer rewinds a final-scan loss on Power of at most this many points. */
+export const REWIND_MARGIN = 3;
 export const DECK_SIZE = 12;

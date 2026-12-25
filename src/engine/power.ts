@@ -3,8 +3,9 @@
 // Ongoing effects are recomputed on every read, so a buff can never "stick"
 // after its source leaves the board.
 import { emptyAdjacent, enemyNeighbours, friendlyNeighbours, neighbours, column, unitsOf, opponent } from './board';
-import { fuseDef, isFuseId, isKernelModule, moduleDef } from './content';
-import type { MatchState, ModuleDef, Tag, Unit } from './types';
+import { fuseDef, isFuseId, moduleDef } from './content';
+import { hasPassive } from './passives';
+import type { MatchState, ModuleDef, Tag, TileId, Unit } from './types';
 
 export function unitName(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).name;
@@ -48,12 +49,14 @@ export function isUndebuffable(s: MatchState, u: Unit) {
   return barrierAdjacent(s, u);
 }
 
-export function isIndestructible(s: MatchState, u: Unit) {
-  if (u.kind === 'fuse' && fuseDef(u.defId).keywords.includes('indestructible')) return true;
-  if (ongoingOf(u, s) === 'wall') return true;
-  if (s.players[u.owner].rig === 'aegis' && u.kind === 'module' && isKernelModule(u.defId)) return true; // Hardened Kernel
-  return barrierAdjacent(s, u);
+/** Why a unit cannot be destroyed, if it cannot. */
+export function indestructibleReason(s: MatchState, u: Unit): 'fuse' | 'wall' | 'barrier' | null {
+  if (u.kind === 'fuse' && fuseDef(u.defId).keywords.includes('indestructible')) return 'fuse';
+  if (ongoingOf(u, s) === 'wall') return 'wall';
+  if (barrierAdjacent(s, u)) return 'barrier';
+  return null;
 }
+export const isIndestructible = (s: MatchState, u: Unit) => indestructibleReason(s, u) !== null;
 
 /** Sync-Relay's partner: the strongest adjacent friendly Module sharing none of its tags. */
 export function syncPartner(s: MatchState, relay: Unit): Unit | null {
@@ -67,6 +70,8 @@ export function syncPartner(s: MatchState, relay: Unit): Unit | null {
 }
 
 const BUS_TAGS: Tag[] = ['blade', 'pulse'];
+/** AEGIS-09's home ground: the centre and the four middle-edge tiles. */
+export const KERNEL_TILES: TileId[] = [2, 4, 5, 6, 8];
 
 export interface PowerLine { label: string; amount: number }
 export interface PowerBreakdown { total: number; lines: PowerLine[] }
@@ -106,22 +111,29 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   const relays = fr.filter((n) => ongoingOf(n, s) === 'sync' && syncPartner(s, n)?.uid === u.uid).length;
   if (relays) lines.push({ label: `Sync link${relays > 1 ? ` ×${relays}` : ''}`, amount: 2 * relays });
 
-  const rig = s.players[u.owner].rig;
-  if (rig === 'striker' && s.turn >= 5 && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
+  if (hasPassive(s, u.owner, 'chrono.timeLink') && s.turn >= 3 && tagsOf(u).includes('time') && fr.length) {
+    lines.push({ label: 'Temporal Buffer', amount: 1 });
+  }
+  // Hardened Kernel: on the final turn, AEGIS-09's Modules on the centre cross that no enemy has debuffed get +1.
+  if (hasPassive(s, u.owner, 'aegis.intact') && s.turn >= 5 && u.kind === 'module' && KERNEL_TILES.includes(u.tile) && !u.permMods.some((m) => m.amount < 0) && !inStasis(s, u)) {
+    lines.push({ label: 'Hardened Kernel', amount: 1 });
+  }
+  if (hasPassive(s, u.owner, 'striker.finalBoost') && s.turn >= 5 && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
     lines.push({ label: 'Adrenaline Bus', amount: 1 });
   }
 
   if (!opts.ignoreOngoingNegatives) {
+    const hit = (label: string, amount: number) => lines.push({ label, amount });
     const glitches = enemyNeighbours(s, u).filter((n) => ongoingOf(n, s) === 'glitch').length;
     if (glitches) {
       if (isUndebuffable(s, u)) lines.push({ label: 'Glitch-Mine (blocked)', amount: 0 });
-      else lines.push({ label: `Glitch-Mine${glitches > 1 ? ` ×${glitches}` : ''}`, amount: -2 * glitches });
+      else hit(`Glitch-Mine${glitches > 1 ? ` ×${glitches}` : ''}`, -2 * glitches);
     }
     if (og === 'giga') {
       const empty = emptyAdjacent(s, u.tile).length;
       if (empty) lines.push({ label: `${empty} empty neighbour${empty > 1 ? 's' : ''}`, amount: -2 * empty });
     }
-    if (inStasis(s, u)) lines.push({ label: 'Stasis', amount: -1 });
+    if (inStasis(s, u)) hit('Stasis', -1);
   }
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { total, lines };

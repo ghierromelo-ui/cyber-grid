@@ -11,7 +11,7 @@
     "passiveName",
     "passiveText",
     "signature",
-    "handLimit",
+    "openingHand",
     "baseBandwidth",
     "counterPlay"
   ],
@@ -46,11 +46,6 @@
       "maxItems": 6,
       "uniqueItems": true
     },
-    "handLimit": {
-      "type": "integer",
-      "minimum": 4,
-      "maximum": 10
-    },
     "baseBandwidth": {
       "type": "integer",
       "minimum": 1,
@@ -59,6 +54,12 @@
     },
     "counterPlay": {
       "type": "string"
+    },
+    "openingHand": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 6,
+      "description": "Cards in the starting hand"
     }
   }
 }

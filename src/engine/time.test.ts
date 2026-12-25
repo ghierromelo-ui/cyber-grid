@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createMatch, chooseMoves, PRESETS, power, resolveTurn, unitAt, validateLoadout, drawCards, buildReplay, replayFinal, newReplayLog,
+  createMatch, chooseMoves, HAND_LIMIT, PRESETS, power, resolveTurn, unitAt, validateLoadout, drawCards, buildReplay, replayFinal, newReplayLog,
   type MatchState, type PlayerId, type RigId, type TileId,
 } from './index';
 
@@ -175,18 +175,6 @@ describe('PARADOX-EDGE and rewind', () => {
     const a = run(s, [['arc-blade', 5]]).state;
     expect(a.players.p1.bandwidth).toBe(2 + 1);
   });
-  it('Temporal Buffer rewinds a losing final turn once: destroyed Modules back at 1, stakes down', () => {
-    const s = fresh('chrono', 'striker');
-    s.turn = 5; s.stakes = 4;
-    put(s, 'p1', 'pulse-1', 1);
-    put(s, 'p1', 'pulse-1', 3);
-    put(s, 'p2', 'pulse-3', 9);
-    const { state, events } = run(s, [], [['arc-blade', 2]]); // destroys tiles 1 and 3? pulse-1 = 2 → 1, not destroyed
-    expect(events.some((e) => e.kind === 'rewind')).toBe(true);
-    expect(state.result!.stakes).toBe(2);
-    expect(state.result!.rewound).toBe('p1');
-    expect(state.players.p1.rewindUsed).toBe(true);
-  });
 });
 
 describe('deckbuilding + limits', () => {
@@ -197,11 +185,11 @@ describe('deckbuilding + limits', () => {
     expect(validateLoadout({ rig: 'striker', neutrals: ['giga-core', 'giga-core', 'pulse-2', 'pulse-2', 'pulse-3', 'hydro-node', 'mirror-node', 'sync-relay'] })).toMatch(/at most 1/);
     expect(validateLoadout({ rig: 'chrono', neutrals: PRESETS.striker })).toMatch(/exactly 7/);
   });
-  it('CHRONO-07 hand limit is 6', () => {
+  it('the hand limit is a global safety rule', () => {
     const s = fresh('chrono', 'striker');
-    s.players.p1.deck = Array.from({ length: 10 }, (_, i) => ({ uid: `x${i}`, defId: 'pulse-1' }));
-    drawCards(s, 'p1', 10);
-    expect(s.players.p1.hand).toHaveLength(6);
+    s.players.p1.deck = Array.from({ length: 12 }, (_, i) => ({ uid: `x${i}`, defId: 'pulse-1' }));
+    drawCards(s, 'p1', 12);
+    expect(s.players.p1.hand).toHaveLength(HAND_LIMIT);
   });
 });
 

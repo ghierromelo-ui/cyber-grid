@@ -277,6 +277,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
           <div className="ratings">{info.ratings.map(([k, v]) => (
             <span key={k}><em>{k}</em><i><b style={{ width: `${v * 20}%` }} /></i><small>{v}/5</small></span>
           ))}</div>
+          <p className="dim small">Measured from 9,000 bot-vs-bot matches.</p>
         </article>
         <article className="panel">
           <span className="p-kicker">Signature Modules</span>
@@ -286,7 +287,7 @@ function ProfileTab({ profile, save, mode }: { profile: Profile; save: (p: Profi
         <article className="panel">
           <span className="p-kicker">Counter-play</span>
           <p>{RIGS[rig].counterPlay}</p>
-          <p className="dim">Hand limit {RIGS[rig].handLimit} · Bandwidth {RIGS[rig].baseBandwidth > 1 ? `at least ${RIGS[rig].baseBandwidth} every turn` : 'equal to the turn number'}.</p>
+          <p className="dim">Opening hand {RIGS[rig].openingHand} · Bandwidth {RIGS[rig].baseBandwidth > 1 ? `at least ${RIGS[rig].baseBandwidth} every turn` : 'equal to the turn number'}.</p>
         </article>
         <article className="panel">
           <span className="p-kicker">Field notes</span>

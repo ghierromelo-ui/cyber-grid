@@ -57,7 +57,7 @@ export const MODULES: ModuleDef[] = [
     text: 'On-Reveal: repeats the cheapest Module you landed last turn here, at 75% of its Power (rounded down), firing its On-Reveal again.' }),
   M({ id: 'hourglass-mine', name: 'Hourglass-Mine', cost: 2, power: 0, rig: 'chrono', tags: ['time', 'trap'], ongoing: 'hourglass', timing: 'delayed',
     counterTag: 'EMP-Pulse',
-    text: 'Trap with a 2-turn timer. At 0 it detonates: -3 Power to the strongest enemy in its row and in its column, and Slows them. Then it is spent.' }),
+    text: 'Trap with a 2-turn timer. At 0 it detonates: -4 Power to the strongest enemy in its row and in its column, and Slows them. Then it is spent.' }),
   M({ id: 'haste-bus', name: 'Haste-Bus', cost: 1, power: 2, rig: 'chrono', tags: ['time', 'buff'], fusePiece: true, ongoing: 'haste',
     counterTag: 'Arc-Blade',
     text: 'Ongoing: adjacent friendly Modules are Quick (their On-Reveals go first). Adjacent friendly Time Modules get +1 Power.' }),
@@ -90,21 +90,21 @@ export const FUSES: FuseDef[] = [
 export const RIGS: Record<RigId, RigDef> = {
   striker: {
     id: 'striker', name: 'STRIKER-01', style: 'Aggro / Combo', passiveName: 'Adrenaline Bus',
-    passiveText: 'Your first Chain-Fuse each match refunds 1 Bandwidth next turn. On the final turn, your Blade and Pulse Modules next to a friendly Blade or Chain-Fuse get +1 Power.',
-    signature: ['edge-blade', 'arc-blade', 'lance-blade', 'volt-node'], handLimit: 7, baseBandwidth: 1,
-    counterPlay: 'Break up its lines early: Cryo-Spike the third tile, Glitch-Mine next to the Blades, or Tick-Lock a fuse piece.',
+    passiveText: 'The first time you hold a full line of three Modules (row, column or diagonal) or land a Chain-Fuse before the final turn, +1 Bandwidth next turn. On the final turn, your Blade and Pulse Modules next to a friendly Blade or Chain-Fuse get +1 Power.',
+    signature: ['edge-blade', 'arc-blade', 'lance-blade', 'volt-node'], openingHand: 5, baseBandwidth: 1,
+    counterPlay: 'Break up its lines before Turn 4: Cryo-Spike the third tile of a row, Glitch-Mine next to the Blades, or Tick-Lock a fuse piece. Its +1 comes only on the final turn.',
   },
   aegis: {
     id: 'aegis', name: 'AEGIS-09', style: 'Control / Disruption', passiveName: 'Hardened Kernel',
-    passiveText: 'Debuffs on your Barrier and Node Modules are halved (rounded toward zero). The first enemy debuff, Stasis or Slow aimed at your Modules each match is blocked.',
-    signature: ['barrier-bit', 'cryo-spike', 'glitch-mine', 'data-drain'], handLimit: 7, baseBandwidth: 1,
-    counterPlay: 'EMP-Pulse switches off its Barrier and Glitch auras. Spend a cheap debuff first to burn the Kernel block.',
+    passiveText: 'The first enemy debuff, Stasis or Slow aimed at your Modules each match is blocked. On the final turn, your Modules on the centre cross (the centre and the four middle-edge tiles) that no enemy has debuffed get +1 Power.',
+    signature: ['barrier-bit', 'cryo-spike', 'glitch-mine', 'data-drain'], openingHand: 4, baseBandwidth: 1,
+    counterPlay: 'Spend a cheap debuff first to burn the Kernel block, then debuff its centre cross before the final turn: each debuffed Module loses its +1. EMP-Pulse switches off its Barrier and Glitch auras.',
   },
   chrono: {
     id: 'chrono', name: 'CHRONO-07', style: 'Time Control / Tempo', passiveName: 'Temporal Buffer',
-    passiveText: 'From Turn 3, your timers tick 1 extra each turn while the timed tile has a friendly neighbour, and Stasis on your Modules ends a turn sooner. Once per match, if you would lose the final scan on Power, rewind: your Modules destroyed on Turn 5 return at 1 Power and the stakes drop one step. Cannot save a tiebreaker loss.',
-    signature: ['tick-lock', 'phase-echo', 'hourglass-mine', 'haste-bus', 'epoch-rewind'], handLimit: 6, baseBandwidth: 2,
-    counterPlay: 'Close fast: burst Power and column cleaves before timers fire. EMP-Pulse defuses Hourglass-Mines and Haste-Bus.',
+    passiveText: 'From Turn 3, your Time Modules next to another friendly Module get +1 Power, and your timers there tick twice as fast. Once per match, if you would lose the final scan by 3 Power or less, rewind it to a tie: the tiebreaker (most tiles held) decides, and Overclocked stakes drop one step. Cannot save a tiebreaker loss.',
+    signature: ['tick-lock', 'phase-echo', 'hourglass-mine', 'haste-bus', 'epoch-rewind'], openingHand: 4, baseBandwidth: 2,
+    counterPlay: 'Win big or wide: a lead of 4+ Power, or more tiles held, beats the rewind. Split its Time Modules apart, and EMP-Pulse defuses Hourglass-Mines and Haste-Bus.',
   },
 };
 
@@ -136,5 +136,3 @@ export const PRESETS: Record<RigId, string[]> = {
 
 /** Neutral slots a rig's deck has (12 cards in all). */
 export const neutralSlots = (rig: RigId) => 12 - RIGS[rig].signature.length;
-/** Barrier and Node Modules, protected by AEGIS-09's Hardened Kernel. */
-export const isKernelModule = (id: string) => moduleDef(id).tags.includes('shield') || id.endsWith('-node');

@@ -26,6 +26,7 @@ export function Guide({ onTutorial }: { onTutorial?: () => void }) {
         <h3>Each turn</h3>
         <ol className="steps">
           <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1, 2, 3, 4, then 5 (CHRONO-07 always has at least 2). Unspent Bandwidth is lost.</li>
+          <li><b>Hands.</b> You start with 4 cards (STRIKER-01 starts with 5) and draw 1 more each turn.</li>
           <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card and then a tile. The hex on a card is its cost, the yellow number its Power.</li>
           <li><b>Lock in.</b> Both players choose in secret. You have 30 seconds.</li>
           <li><b>Reveal.</b> Everything resolves at once, in this order:</li>

@@ -47,6 +47,8 @@ export function evaluate(s: MatchState, p: PlayerId): number {
     const turnsLeft = MAX_TURNS - s.turn + 1;
     if (q.ticks <= turnsLeft) v += sign * Math.min(q.power, 3) * 0.8;
   }
+  // Bandwidth banked for next turn (Adrenaline Bus, Overclock-Mod, Epoch-Rewind) is worth playing for
+  if (s.turn <= MAX_TURNS && s.phase !== 'ended') v += 1.5 * s.players[p].bonusBandwidthNext;
   // Remaining turns favour tempo: lightly value cards left and tiles held
   const turnsLeft = MAX_TURNS - s.turn + 1;
   v += 0.15 * turnsLeft * s.players[p].hand.length;

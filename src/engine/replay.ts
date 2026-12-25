@@ -17,8 +17,8 @@ export type ReplayAction =
   | { t: 'dc'; p: PlayerId };
 
 /** v2: rules with CHRONO-07 and the time mechanics. v1 logs were recorded under older rules and are not replayable. */
-export const REPLAY_VERSION = 2;
-export interface ReplayLog { v: 1 | 2; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[] }
+export const REPLAY_VERSION = 3; // 3: reworked Rig passives and opening hands
+export interface ReplayLog { v: 1 | 2 | 3; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[] }
 
 export interface PlayedCard { defId: string; tile: TileId }
 export interface ReplayStep {
@@ -34,7 +34,7 @@ export interface ReplayStep {
 }
 
 const lite = (l: Loadout): Loadout => ({ rig: l.rig, neutrals: [...l.neutrals] });
-export const newReplayLog = (seed: number, p1: Loadout, p2: Loadout): ReplayLog => ({ v: 2, seed, p1: lite(p1), p2: lite(p2), actions: [] });
+export const newReplayLog = (seed: number, p1: Loadout, p2: Loadout): ReplayLog => ({ v: REPLAY_VERSION, seed, p1: lite(p1), p2: lite(p2), actions: [] });
 
 const who = (p: PlayerId) => (p === 'p1' ? 'You' : 'Rival');
 
