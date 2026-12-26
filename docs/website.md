@@ -61,3 +61,22 @@ for the Claude artifact version.
   results to a server-side check (a Supabase Edge Function).
 - Profiles sync when a player signs in and on every save; if the same account plays on two
   devices at the same time, the last save wins.
+
+## Adding a new bot frame
+
+The website's Frames section, frame tabs and leaderboard icons list every Rig in `RIGS`
+(src/engine/content.ts) by themselves, in that order. For a new Rig, the game needs:
+
+- its entry in `RIGS`, plus `RIG_INFO` and `RIG_COLOR` (src/app/rigInfo.ts);
+- its stand and victory pictures in `RIG_PORTRAIT` (src/app/rigArt.ts).
+
+TypeScript and `src/app/rigArt.test.ts` refuse to build or pass until all of these exist.
+The "Free" or "Unlock with Cred" label comes from the Shop: a Rig sold there shows as an unlock.
+Optional: add a trailer still for its panel background in `RIG_SCENE` (src/site/Site.tsx);
+without one it uses the general battle shot.
+
+## Logo
+
+The logo art lives in src/app/assets/brand/ (full logo, emblem, lettering) and is shared by the
+game and the site through src/app/brand.ts. Browser and app icons are in public/ (icon-48.png,
+icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png); og.jpg is the link preview.

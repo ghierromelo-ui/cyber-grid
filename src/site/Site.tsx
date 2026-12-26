@@ -9,14 +9,9 @@ import {
   accountsEnabled, onAuth, resetPassword, socialProviders, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
   type LeaderRow,
 } from '../net/backend';
-// The game's art files kept their names from before STRIKER-01 and AEGIS-09 swapped looks:
-// aegis-*.webp is STRIKER-01 (blade) and striker-*.webp is AEGIS-09 (beetle). Same mapping as app/Bot.tsx.
-import strikerArt from '../app/assets/aegis-stand.webp';
-import aegisArt from '../app/assets/striker-stand.webp';
-import chronoArt from '../app/assets/chrono-stand.webp';
-import strikerWin from '../app/assets/aegis-win.webp';
-import aegisWin from '../app/assets/striker-win.webp';
-import chronoWin from '../app/assets/chrono-win.webp';
+import { RIG_PORTRAIT } from '../app/rigArt';
+import { FREE_RIGS } from '../app/shop';
+import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const art = (id: string) => cardArt[`../app/assets/cards/${id}.webp`];
@@ -27,13 +22,15 @@ const TRAILER_POSTER = './media/trailer-poster.jpg';
 const still = (n: string) => `./media/still-${n}.webp`;
 /** CSS background from inline style: give the browser a full address, since a relative one would be read against the stylesheet's folder. */
 const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
-/** Trailer stills: an action shot behind each frame, and one per game mode. */
-const RIG_SCENE: Record<RigId, string> = { striker: still('striker-dash'), aegis: still('aegis-charge'), chrono: still('chrono-gears') };
+/** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
+ *  A frame without its own still gets the general battle shot. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('gears'), breach: still('breach'), port: still('duo') };
-const RIG_ORDER: RigId[] = ['striker', 'aegis', 'chrono'];
-const RIG_ART: Record<RigId, string> = { striker: strikerArt, aegis: aegisArt, chrono: chronoArt };
-const RIG_WIN: Record<RigId, string> = { striker: strikerWin, aegis: aegisWin, chrono: chronoWin };
-const RIG_UNLOCK: Record<RigId, string> = { striker: 'Free', aegis: 'Free', chrono: 'Unlock with Cred' };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), chrono: still('chrono-gears') };
+const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
+/** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */
+const RIG_ORDER = Object.keys(RIGS) as RigId[];
+const unlockLabel = (id: RigId) => (FREE_RIGS.includes(id) ? 'Free' : 'Unlock with Cred');
+const standArt = (id: RigId) => RIG_PORTRAIT[id]?.stand ?? RIG_PORTRAIT.striker.stand;
 
 /** Signed-in state for the whole site. */
 function useAccount() {
@@ -68,9 +65,9 @@ function useReveal() {
 
 function Logo({ small = false }: { small?: boolean }) {
   return (
-    <span className={`s-logo ${small ? 'sm' : ''}`} aria-label="Cyber-Grid">
-      <span className="s-logo-grid" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={[0, 4, 8].includes(i) ? 'm' : [2, 6].includes(i) ? 'p' : ''} />)}</span>
-      <span className="s-logo-word">Cyber<b>Grid</b></span>
+    <span className={`s-logo ${small ? 'sm' : ''}`} role="img" aria-label="Cyber-Grid">
+      <img className="s-logo-em" src={LOGO_EMBLEM} alt="" />
+      <img className="s-logo-word" src={LOGO_WORD} alt="" />
     </span>
   );
 }
@@ -208,21 +205,21 @@ function Section({ id, kicker, title, lead, children, className = '' }: { id: st
 }
 
 function Frames() {
-  const [rig, setRig] = useState<RigId>('striker');
+  const [rig, setRig] = useState<RigId>(RIG_ORDER[0]);
   const r = RIGS[rig], info = RIG_INFO[rig];
   return (
     <div className="s-frames rv" style={{ ['--rc' as string]: RIG_COLOR[rig] }}>
       <div className="s-frame-tabs" role="tablist" aria-label="Bot frames">
         {RIG_ORDER.map((id) => (
           <button key={id} role="tab" id={`frame-${id}`} aria-selected={rig === id} className={rig === id ? 'on' : ''} onClick={() => setRig(id)} style={{ ['--rc' as string]: RIG_COLOR[id] }}>
-            <img src={RIG_ART[id]} alt="" /><span><b>{RIGS[id].name}</b><small>{RIG_INFO[id].title}</small></span>
+            <img src={standArt(id)} alt="" /><span><b>{RIGS[id].name}</b><small>{RIG_INFO[id].title}</small></span>
           </button>
         ))}
       </div>
-      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(RIG_SCENE[rig]) }}>
-        <div className="s-frame-art"><span className="s-frame-glow" /><img src={RIG_WIN[rig]} alt={`${r.name} in its victory pose`} loading="lazy" /></div>
+      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(sceneFor(rig)) }}>
+        <div className="s-frame-art"><span className="s-frame-glow" /><img src={RIG_PORTRAIT[rig].win} alt={`${r.name} in its victory pose`} loading="lazy" /></div>
         <div className="s-frame-info">
-          <span className="s-chip">{RIG_UNLOCK[rig]} · {r.style}</span>
+          <span className="s-chip">{unlockLabel(rig)} · {r.style}</span>
           <h3>{r.name}</h3>
           <p>{info.bio}</p>
           <div className="s-passive"><small>Passive · {r.passiveName}</small><p>{r.passiveText}</p></div>
@@ -290,7 +287,7 @@ function Leaderboard() {
       {rows.map((r, i) => (
         <li key={i} className={i < 3 ? `top t${i + 1}` : ''}>
           <span className="s-pos">{i + 1}</span>
-          <img src={RIG_ART[r.bot_rig] ?? strikerArt} alt="" />
+          <img src={standArt(r.bot_rig)} alt="" />
           <span className="s-who"><b>{r.handle}</b><small>{RIGS[r.bot_rig]?.name ?? ''}</small></span>
           <span className="s-rank"><b>Rank {r.rank}</b><small>{tierName(r.rank)}</small></span>
           <span className="s-wl">{r.wins}W · {r.matches - r.wins}L</span>
@@ -456,7 +453,7 @@ export function Site() {
                 {install && <button className="s-btn ghost" id="install" onClick={() => void install.prompt().then(() => setInstall(null))}>Install the app</button>}
               </div>
             </div>
-            <img src={strikerWin} alt="" aria-hidden="true" loading="lazy" />
+            <img src={RIG_PORTRAIT.striker.win} alt="" aria-hidden="true" loading="lazy" />
           </div>
         </section>
 
@@ -469,6 +466,7 @@ export function Site() {
 
         <section className="s-final" aria-labelledby="final-h" style={{ ['--scene' as string]: bg(still('drill')) }}>
           <div className="s-wrap rv">
+            <img className="s-final-logo" src={LOGO_FULL} alt="Cyber-Grid" loading="lazy" />
             <h2 id="final-h">Your Rival is <span>waiting.</span></h2>
             <p className="s-lead">One tap to start. Two minutes to learn. A season to master.</p>
             <a className="s-btn primary xl" href={PLAY}>Play free now</a>

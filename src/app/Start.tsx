@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { RIGS } from '../engine';
 import { Bot } from './Bot';
+import { LOGO_EMBLEM, LOGO_WORD } from './brand';
 import { audio } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
 import type { LinkMode, LinkStatus, Profile } from './profile';
@@ -15,9 +16,8 @@ export interface StartLink {
 function Logo() {
   return (
     <h1 className="logo" aria-label="Cyber-Grid">
-      <span className="lg-top">Cyber</span>
-      <span className="lg-grid" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={[0, 4, 8].includes(i) ? 'm' : [2, 6].includes(i) ? 'p' : ''} />)}</span>
-      <span className="lg-bot">Grid</span>
+      <img className="lg-em" src={LOGO_EMBLEM} alt="" />
+      <img className="lg-word" src={LOGO_WORD} alt="" />
     </h1>
   );
 }

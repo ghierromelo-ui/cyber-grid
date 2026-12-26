@@ -1008,10 +1008,9 @@ h1,h2{margin:0;line-height:1.05}
 .device{background:linear-gradient(180deg,rgba(10,16,96,.82),rgba(5,8,52,.92));padding-top:0}
 .dev-top{position:sticky;top:0;z-index:7;gap:10px;flex-wrap:nowrap;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));
   background:rgba(5,8,50,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--edge)}
-.brand{display:flex;align-items:center;gap:6px;flex:1;font-size:19px;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;color:#fff}
-.brand b{color:var(--mint)}
-.brand i{width:22px;height:22px;border-radius:6px;background:conic-gradient(from 45deg,var(--mint),#5ff0ff,var(--pink),var(--gold),var(--mint));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;padding:4px}
+.brand{display:flex;align-items:center;gap:6px;flex:1}
+.brand .br-em{width:34px;height:34px;object-fit:contain}
+.brand .br-word{height:22px;width:auto}
 .credpill{display:inline-flex;align-items:center;gap:6px;border:0;background:linear-gradient(180deg,rgba(255,225,77,.22),rgba(255,225,77,.08));box-shadow:inset 0 0 0 1.5px rgba(255,225,77,.7);padding:5px 12px;border-radius:20px;font-size:16px}
 .credpill i{font-style:normal;font-size:12px;color:var(--gold);text-shadow:0 0 8px var(--gold)}
 .dev-top .iconbtn{width:40px;height:40px;border-radius:12px;font-size:18px;color:var(--dim);border:1px solid var(--edge);display:grid;place-items:center;padding:0}
@@ -1054,12 +1053,9 @@ h1,h2{margin:0;line-height:1.05}
 .st-bots .sb.c .bot{height:clamp(190px,33vh,270px)}
 @keyframes sb-in{from{opacity:0;transform:translateY(40px) scale(.9)}}
 .st-floorglow{position:absolute;bottom:-6px;left:10%;right:10%;height:40px;border-radius:50%;background:radial-gradient(closest-side,rgba(95,240,255,.55),transparent);z-index:0}
-.logo{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:clamp(44px,12vw,76px);font-style:italic;text-transform:uppercase;letter-spacing:.04em;line-height:1}
-.logo .lg-top{color:#fff;text-shadow:0 0 24px rgba(95,240,255,.8),0 5px 0 #0a1070}
-.logo .lg-bot{color:var(--mint);text-shadow:0 0 24px rgba(61,255,197,.8),0 5px 0 #05504a}
-.lg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:.62em;height:.62em;transform:rotate(-8deg)}
-.lg-grid i{border-radius:3px;background:rgba(255,255,255,.2)}
-.lg-grid i.m{background:var(--mint);box-shadow:0 0 8px var(--mint)}.lg-grid i.p{background:var(--pink);box-shadow:0 0 8px var(--pink)}
+.logo{display:flex;align-items:center;justify-content:center;gap:.12em;margin:10px 0 0;font-size:clamp(30px,min(12vw,10dvh),76px);line-height:1}
+.logo .lg-em{height:1.3em;width:auto}
+.logo .lg-word{height:.78em;width:auto;max-width:calc(100vw - 1.6em - 40px);object-fit:contain}
 .st-sub{margin:4px 0 0;color:var(--dim);font-weight:600;letter-spacing:.04em;text-align:center}
 .st-panel{width:min(100%,420px);display:grid;gap:10px;justify-items:stretch;text-align:center;padding:18px;border-radius:22px;background:var(--glass);border:1px solid var(--edge);box-shadow:var(--hi),0 18px 40px rgba(2,4,40,.5);animation:sb-in .7s .5s both}
 .st-panel h2{font-size:26px}
@@ -1552,7 +1548,7 @@ details.more > :not(summary){margin-top:6px}
 @keyframes fl-rise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-130cqh);opacity:0}}
 @media(prefers-reduced-motion:reduce){.bigcard.kt-4::before,.bigcard.kt-5::before,.bc-flare i,.fk-glitch .bc-art{animation:none}}
 .brand{min-width:0}
-@media(max-width:480px){.dev-top .brand{flex:1;font-size:0;gap:0}.dev-top .brand i{width:26px;height:26px}}
+@media(max-width:480px){.dev-top .brand{flex:1;gap:0}.dev-top .brand .br-word{display:none}}
 .rankbadge svg{overflow:visible;filter:drop-shadow(0 0 6px var(--tc))}
 .rankbadge path{filter:none}
 .rankbadge.t-root svg,.rankbadge.t-apex svg{animation:rank-glow 2.2s ease-in-out infinite}
@@ -2172,3 +2168,16 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fwtable tr.flag td{color:var(--pink)}
 .fwtable small{font-size:10px;opacity:.8}
 .st-panel .moved{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(95,240,200,.14);color:var(--mint);font-size:13px}
+/* Title screen on short landscape screens (phones turned sideways): logo and bots left, panel right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .start{grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto minmax(0,1fr) auto;column-gap:20px;align-items:center;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .start .st-top{grid-column:1/-1;grid-row:1}
+  .start .st-show{grid-column:1;grid-row:2}
+  .start .st-panel{grid-column:2;grid-row:2;align-self:center;padding:12px 14px;gap:6px}
+  .start .st-panel h2{font-size:20px}
+  .start .st-foot{grid-column:1/-1;grid-row:3}
+  .start .st-bots{height:clamp(70px,40dvh,200px)}
+  .start .st-bots .sb .bot{height:clamp(60px,28dvh,150px)}
+  .start .st-bots .sb.c .bot{height:clamp(70px,38dvh,190px)}
+  .start .logo{font-size:clamp(28px,9dvh,48px);margin-top:4px}
+}

@@ -1,4 +1,5 @@
 import { BadgeStack, DamageCounter, Wardrobe } from './MasteryTrack';
+import { LOGO_EMBLEM, LOGO_WORD } from './brand';
 import { TRACKS, hasUnlock, levelOf, masteryOf, trackFor } from './mastery';
 import { BOOT_FRAME, TITLES, bootLogId } from './cosmetics';
 import { BattleHub } from './BattleHub';
@@ -621,7 +622,7 @@ export function Hub(props: {
     <div className="device">
       <Backdrop />
       <header className="dev-top">
-        <span className="brand" aria-label="Cyber-Grid"><i aria-hidden="true" />Cyber<b>Grid</b></span>
+        <span className="brand" role="img" aria-label="Cyber-Grid"><img className="br-em" src={LOGO_EMBLEM} alt="" /><img className="br-word" src={LOGO_WORD} alt="" /></span>
         <button type="button" className="klpill" id="kl" title="Kernel Level: what is it?" aria-label={`Kernel Level ${kernelLevel(profile.collection)}. What is it?`} onClick={() => setCur('kl')}><small>KL</small>{kernelLevel(profile.collection)}</button>
         <button type="button" className="credpill dust" id="dust" title="Flux-Dust: what is it?" aria-label={`${profile.fluxDust ?? 0} Flux-Dust. What is it?`} onClick={() => setCur('dust')}><i aria-hidden="true">✦</i>{profile.fluxDust ?? 0}</button>
         <button type="button" className="credpill" id="cred" title="Cred: what is it?" aria-label={`${profile.cred} Cred. What is it?`} onClick={() => setCur('cred')}><i aria-hidden="true">◆</i>{profile.cred}</button>
