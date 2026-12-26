@@ -359,7 +359,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ps.bonusBandwidthNext++;
       fired(p, 'striker.refund');
       emit({ kind: 'passive', text: `Adrenaline Bus: ${fusedNow ? 'first Chain-Fuse' : 'first full line'}, +1 Bandwidth next turn`, tiles: line ? [...line] : fused.filter((f) => f.owner === p).map((f) => f.tile), owner: p,
-        detail: `STRIKER-01's passive: ${p === 'p1' ? 'you' : 'Rival'} ${fusedNow ? 'landed a Chain-Fuse' : `hold a full line on tiles ${line!.join('-')}`} for the first time, so ${p === 'p1' ? 'you get' : 'Rival gets'} 1 extra Bandwidth next turn. Once per match.` });
+        detail: `STRIKER-01's passive: ${p === 'p1' ? 'you' : 'Rival'} ${fusedNow ? 'landed a Chain-Fuse' : `${p === 'p1' ? 'hold' : 'holds'} a full line on tiles ${line!.join('-')}`} for the first time, so ${p === 'p1' ? 'you get' : 'Rival gets'} 1 extra Bandwidth next turn. Once per match.` });
     }
   }
 
