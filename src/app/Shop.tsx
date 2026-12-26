@@ -22,7 +22,7 @@ const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 
 /** Mastery rewards waiting to be claimed, across every Rig with a track. */
 export const masteryReady = (p: Profile) => TRACKS.reduce((a, t) => a + pendingLevels(p, t.rig).length, 0);
 
-function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
+export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
   const sz = big ? 150 : 74;
   switch (item.category) {
     case 'rig': return <span className="sp-bot"><Bot rig={item.rig!} mood="idle" size={sz} pose="hero" /></span>;

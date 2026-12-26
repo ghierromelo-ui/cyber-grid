@@ -1,4 +1,4 @@
-import { BadgeStack, DamageCounter, Wardrobe } from './MasteryTrack';
+import { BadgeStack, DamageCounter } from './MasteryTrack';
 import { LOGO_EMBLEM, LOGO_WORD } from './brand';
 import { TRACKS, hasUnlock, levelOf, masteryOf, trackFor } from './mastery';
 import { BOOT_FRAME, TITLES, bootLogId } from './cosmetics';
@@ -20,11 +20,12 @@ import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
 import { activeMissions, claim, freshState, type MissionDef } from './missions';
-import { ABOUT_MAX, TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop, masteryReady, type ShopCat } from './Shop';
-import { PaintPicker, PaintSheet } from './Customize';
+import { PaintSheet } from './Customize';
+import { EditProfileSheet, StyleView } from './ProfileStyle';
 import { freeRigs, itemById, shopReduce } from './shop';
 import { watchStatus } from './fuseWatch';
 
@@ -313,7 +314,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump }: { prof
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
           <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
-          {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" id="home-title" title="Change title" onClick={() => go('profile', 'bot')}>{TITLES[looks.title]}</button>}
+          {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" id="home-title" title="Change title" onClick={() => go('profile', 'style')}>{TITLES[looks.title]}</button>}
         </div>
       </section>
 
@@ -390,8 +391,8 @@ function RigTelemetry({ profile }: { profile: Profile }) {
 }
 
 // ── Profile ──
-type PSub = 'bot' | 'record' | 'settings';
-function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null) => void }) {
+type PSub = 'bot' | 'style' | 'record' | 'settings';
+function BotView({ profile, save, onEdit, onStyle }: { profile: Profile; save: (p: Profile | null) => void; onEdit: () => void; onStyle: () => void }) {
   const [shot, setShot] = useState(0);
   const [acting, setActing] = useState(false);
   // The move plays once, then the portrait settles back into its at-rest pose.
@@ -402,6 +403,8 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
   const looks = looksFor(profile, rig);
   const owned = rigsOf(profile);
   const move = () => { setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[rig]); };
+  const ladder = profile.ladder ?? newLadder(seasonAt(new Date()).id);
+  const st = profile.stats;
   return (
     <>
       <section className={`dossier r-${rig} ${looks.banner ?? ''}`}>
@@ -411,11 +414,26 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
-          <h2 className="d-name">{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}</h2>
+          <h2 className="d-name">{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
+          {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" onClick={onStyle} title="Change title">{TITLES[looks.title]}</button>}
           <span className="dim">Operated by <b>{profile.handle}</b> · since {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
           {profile.tagline && <q className="d-tag">{profile.tagline}</q>}
           {profile.about && <p className="d-about">{profile.about}</p>}
+          {!profile.tagline && !profile.about && <button type="button" className="linkbtn d-addbio" onClick={onEdit}>Add a tagline and bio</button>}
+          <div className="d-actions">
+            <button type="button" className="ghostbtn" id="pf-edit" onClick={onEdit}>Edit profile</button>
+            <button type="button" className="primary" id="pf-customize" onClick={onStyle}>Customize</button>
+          </div>
         </div>
+      </section>
+
+      <section className="d-stats" aria-label="Your numbers">
+        <span><small>Pulse Ladder</small><b>{rankLabel(ladder)}</b></span>
+        <span><small>Kernel Level</small><b>{kernelLevel(profile.collection)}</b></span>
+        <span><small>Win rate</small><b>{st.matches ? `${Math.round((st.wins / st.matches) * 100)}%` : '–'}</b></span>
+        <span><small>Matches</small><b>{st.matches}</b></span>
+        <span><small>Best streak</small><b>{st.bestStreak}</b></span>
+        <span><small>Chain-Fuses</small><b>{st.fuses}</b></span>
       </section>
 
       <section className="d-panels">
@@ -458,15 +476,6 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
           const deck = cur?.rig === r ? cur : profile.loadouts.find((l) => l.rig === r);
           save({ ...profile, botRig: r, active: deck?.id ?? profile.active }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]);
         }} />
-      </section>
-      <section className="panel" id="look-titles">
-        <span className="p-kicker">Look and titles</span>
-        <p className="dim small">Titles, badges, crests and other rewards you have claimed from the Mastery pass and the Pulse Ladder. Earn more in Shop › Mastery and on the ladder.</p>
-        <Wardrobe profile={profile} save={save} rig={rig} />
-      </section>
-      <section className="panel" id="paint-panel">
-        <span className="p-kicker">Colours</span>
-        <PaintPicker profile={profile} save={save} rig={rig} />
       </section>
     </>
   );
@@ -518,31 +527,15 @@ function RecordView({ profile }: { profile: Profile }) {
   );
 }
 
-function SettingsView({ profile, save, mode, saving, status, onLogout }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void }) {
-  const [handle, setHandle] = useState(profile.handle);
-  const [bot, setBot] = useState(profile.botName);
-  const [tagline, setTagline] = useState(profile.tagline ?? '');
-  const [about, setAbout] = useState(profile.about ?? '');
+function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; onEdit: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const snd = useAudioSettings();
-  const dirty = handle.trim() !== profile.handle || bot.trim() !== profile.botName || tagline.trim() !== (profile.tagline ?? '') || about.trim() !== (profile.about ?? '');
-  const valid = handle.trim().length >= 2 && bot.trim().length >= 2;
   return (
     <>
-      <section className="panel about">
-        <span className="p-kicker">Identity</span>
-        <label htmlFor="pf-handle">Your handle</label>
-        <input id="pf-handle" value={handle} maxLength={16} onChange={(e) => setHandle(e.target.value)} />
-        <label htmlFor="pf-bot">Bot name</label>
-        <input id="pf-bot" value={bot} maxLength={12} onChange={(e) => setBot(e.target.value)} />
-        <label htmlFor="pf-tag">Tagline <span className="count">{tagline.length}/{TAGLINE_MAX}</span></label>
-        <input id="pf-tag" value={tagline} maxLength={TAGLINE_MAX} placeholder="Shows on Play and the VS screen" onChange={(e) => setTagline(e.target.value)} />
-        <label htmlFor="pf-about">About me <span className="count">{about.length}/{ABOUT_MAX}</span></label>
-        <textarea id="pf-about" value={about} maxLength={ABOUT_MAX} rows={3} placeholder="Favourite combo, play style, rivals, anything." onChange={(e) => setAbout(e.target.value)} />
-        <div className="row">
-          <button type="button" className="primary" id="about-save" disabled={!dirty || !valid}
-            onClick={() => save({ ...profile, handle: handle.trim(), botName: bot.trim(), tagline: tagline.trim(), about: about.trim() })}>{dirty ? 'Save changes' : 'Saved'}</button>
-        </div>
+      <section className="panel">
+        <span className="p-kicker">Profile</span>
+        <p className="dim">Your handle, bot name, tagline and bio.</p>
+        <div className="row"><button type="button" className="ghostbtn" id="set-edit" onClick={onEdit}>Edit profile</button></div>
       </section>
       <section className="panel">
         <span className="p-kicker">Sound</span>
@@ -576,14 +569,18 @@ function SettingsView({ profile, save, mode, saving, status, onLogout }: { profi
   );
 }
 
-function ProfileTab(props: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; sub: PSub; setSub: (s: PSub) => void }) {
+function ProfileTab(props: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; sub: PSub; setSub: (s: PSub) => void; onShop: (cat: ShopCat) => void }) {
   const { profile, sub, setSub } = props;
+  const [edit, setEdit] = useState(false);
+  const onEdit = () => setEdit(true);
   return (
     <div className="pg ptab">
-      <Seg id="pf" value={sub} set={setSub} items={[{ id: 'bot', label: 'My bot' }, { id: 'record', label: 'Record' }, { id: 'settings', label: 'Settings' }]} />
-      {sub === 'bot' && <BotView profile={profile} save={props.save} />}
+      <Seg id="pf" value={sub} set={setSub} items={[{ id: 'bot', label: 'Profile' }, { id: 'style', label: 'Customize' }, { id: 'record', label: 'Record' }, { id: 'settings', label: 'Settings' }]} />
+      {sub === 'bot' && <BotView profile={profile} save={props.save} onEdit={onEdit} onStyle={() => setSub('style')} />}
+      {sub === 'style' && <StyleView profile={profile} save={props.save} onShop={props.onShop} onEdit={onEdit} />}
       {sub === 'record' && <RecordView profile={profile} />}
-      {sub === 'settings' && <SettingsView {...props} />}
+      {sub === 'settings' && <SettingsView {...props} onEdit={onEdit} />}
+      {edit && <EditProfileSheet profile={profile} save={props.save} onClose={() => setEdit(false)} />}
     </div>
   );
 }
@@ -645,7 +642,7 @@ export function Hub(props: {
           {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
-          {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} />}
+          {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} />}
         </div>
       </div>
       {notice && (

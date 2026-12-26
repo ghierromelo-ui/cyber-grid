@@ -2022,7 +2022,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .portrait.frame-neon{box-shadow:0 0 0 3px #5ff0ff,0 0 0 6px #ff5ea8,0 0 26px rgba(95,240,255,.5)}
 .portrait.frame-holo{position:relative}
 .portrait.frame-holo::before{content:'';position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(#ff5ea8,#ffd86b,#3dffc5,#5ff0ff,#c37bff,#ff5ea8);z-index:-1;animation:kt-spin 4s linear infinite;
-  -webkit-mask:radial-gradient(circle,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(circle,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 @media(prefers-reduced-motion:reduce){:is(body.foil-plasma,.foil-plasma) .card,.board.theme-matrix::after,.board.theme-gold::after,.portrait.frame-holo::before,.spot-shine,.sitem.ra-legendary::after{animation:none}}
 
 /* currency sheet */
@@ -2180,20 +2180,80 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fwtable tr.flag td{color:var(--pink)}
 .fwtable small{font-size:10px;opacity:.8}
 .st-panel .moved{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(95,240,200,.14);color:var(--mint);font-size:13px}
-/* Title screen on short landscape screens (phones turned sideways): logo and bots left, panel right */
+/* Title screen on short landscape screens (phones turned sideways): logo, bots, music button and
+   footer line on the left; the panel takes the whole right side, so it never covers any of them,
+   and scrolls on its own if a screen is too short for it (Safari with its bars showing). */
 @media (orientation: landscape) and (max-height: 500px) {
-  .start{grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto minmax(0,1fr) auto;column-gap:20px;align-items:center;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-  .start .st-top{grid-column:1/-1;grid-row:1}
+  .start{grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto minmax(0,1fr) auto;column-gap:20px;row-gap:4px;align-items:center;
+    padding:calc(6px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  .start .st-top{grid-column:1;grid-row:1;justify-self:start}
   .start .st-show{grid-column:1;grid-row:2}
-  .start .st-panel{grid-column:2;grid-row:2;align-self:center;padding:12px 14px;gap:6px}
+  .start .st-panel{grid-column:2;grid-row:1/-1;align-self:center;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;gap:6px}
   .start .st-panel h2{font-size:20px}
-  .start .st-foot{grid-column:1/-1;grid-row:3}
-  .start .st-bots{height:clamp(70px,40dvh,200px)}
-  .start .st-bots .sb .bot{height:clamp(60px,28dvh,150px)}
-  .start .st-bots .sb.c .bot{height:clamp(70px,38dvh,190px)}
-  .start .logo{font-size:clamp(28px,9dvh,48px);margin-top:4px}
+  .start .st-foot{grid-column:1;grid-row:3;text-align:center}
+  .start .st-bots{height:clamp(60px,38dvh,200px)}
+  .start .st-bots .sb .bot{height:clamp(50px,26dvh,150px)}
+  .start .st-bots .sb.c .bot{height:clamp(60px,36dvh,190px)}
+  .start .logo{font-size:clamp(26px,9dvh,48px);margin-top:2px}
+  .start .st-sub{font-size:clamp(12px,4dvh,16px)}
+}
+@media (orientation: landscape) and (max-height: 330px) {
+  .start .st-panel p{font-size:13px;line-height:1.3}
+  .start .st-panel .primary{min-height:40px}
 }
 /* Smallest phones sideways (iPhone SE): the turn number already says it, so drop the dots that crowd the stakes badge */
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 720px) {
   .match .turnbar .pips{display:none}
 }
+
+/* ── Profile: personal touches, Customize lockers, Edit profile ── */
+.d-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px}
+.d-actions button{min-width:130px}
+.d-addbio{font-size:14px}
+.ptab .d-stats{display:grid;padding:0;background:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.d-stats span{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);min-width:0}
+.d-stats small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.d-stats b{font-size:18px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){.ptab .d-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:760px){.ptab .d-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+.pcard,.ptab .pcard{position:relative;display:grid;flex-direction:initial;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:14px 18px;border-radius:20px;overflow:hidden;
+  background:radial-gradient(80% 90% at 20% 50%,rgba(95,240,255,.18),transparent 70%),linear-gradient(180deg,#141a7a,#070a3c);border:1px solid var(--edge);box-shadow:var(--hi)}
+.pcard .portrait{display:grid;place-items:center;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.1),transparent 70%)}
+.pcard.compact .portrait{width:104px;height:104px}
+.pc-id{display:grid;justify-items:start;gap:3px;min-width:0}
+.pc-rig{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.pc-name{display:flex;align-items:center;gap:4px;font-size:clamp(24px,6vw,34px);font-style:italic;text-transform:uppercase;letter-spacing:.03em;line-height:1.05;text-shadow:0 0 18px rgba(95,240,255,.5);min-width:0;overflow-wrap:anywhere}
+.pc-handle{color:var(--dim);font-weight:600;font-size:14px}
+.pc-tag{font-style:italic;font-weight:600;color:#aef6ff;quotes:"\201C" "\201D";font-size:14px}
+.style-top{display:grid;gap:10px}
+.style-actions{display:flex;flex-wrap:wrap;gap:8px}
+.style-actions button{flex:1 1 180px}
+.style-h{margin:14px 2px 0;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.locker .lk-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.lk-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px 10px;border-radius:14px;border:2px solid var(--line);background:rgba(8,13,82,.5);color:var(--ink);cursor:pointer;min-width:0;text-align:center}
+.lk-item small{font-size:12px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.lk-item:hover{border-color:rgba(95,240,255,.6)}
+.lk-item.on{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 18px rgba(61,255,197,.35)}
+.lk-item.locked .lk-prev{filter:grayscale(.75) brightness(.7)}
+.lk-item.locked small{color:var(--dim)}
+.lk-item em{font-style:normal;font-size:12px;font-weight:700;color:var(--gold)}
+.lk-item .lk-on{position:absolute;top:4px;right:4px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:8px;background:var(--mint);color:#04122e}
+.lk-item.locked::after{content:"🔒";position:absolute;top:4px;left:6px;font-size:12px}
+.lk-item.ra-epic:not(.locked){border-color:rgba(195,123,255,.5)}
+.lk-item.ra-legendary:not(.locked){border-color:rgba(255,216,107,.55)}
+.lk-item.on{border-color:var(--mint)}
+.lk-prev{display:grid;place-items:center}
+.lk-none{font-size:26px;color:var(--dim)}
+.editsheet{display:flex;flex-direction:column;gap:8px}
+.editsheet label{font-weight:700;font-size:14px;display:flex;justify-content:space-between}
+.editsheet .count{font-weight:600;color:var(--dim)}
+.editsheet input,.editsheet textarea{width:100%}
+@media(max-width:420px){.pcard,.ptab .pcard{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.pc-id{justify-items:center}.pc-name{justify-content:center}}
+.editsheet>*{flex:none}
+.editsheet textarea{min-height:88px}
+.editsheet .pcard{margin-bottom:4px}
+/* Holo Halo's ring sits behind the portrait: give small previews their own layer so it shows */
+.portrait.frame-holo{position:relative;z-index:0}
+.editsheet textarea{font:inherit;font-size:16px;color:var(--card-ink);background:var(--paper);border:0;border-radius:10px;padding:10px 12px;width:100%;resize:vertical}
