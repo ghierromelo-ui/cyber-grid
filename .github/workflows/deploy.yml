@@ -29,9 +29,7 @@ jobs:
         id: pages
       - run: npm run build
         env:
-          # Public values: the anon key is meant to ship in the page. Row-level security protects the data.
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+          # Supabase project address and publishable key come from the committed .env file.
           VITE_SITE_URL: ${{ steps.pages.outputs.base_url }}/
       - uses: actions/upload-pages-artifact@v3
         with:

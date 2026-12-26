@@ -12,10 +12,10 @@ drop policy if exists "own profile: read"   on public.profiles;
 drop policy if exists "own profile: insert" on public.profiles;
 drop policy if exists "own profile: update" on public.profiles;
 drop policy if exists "own profile: delete" on public.profiles;
-create policy "own profile: read"   on public.profiles for select using (auth.uid() = user_id);
-create policy "own profile: insert" on public.profiles for insert with check (auth.uid() = user_id);
-create policy "own profile: update" on public.profiles for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own profile: delete" on public.profiles for delete using (auth.uid() = user_id);
+create policy "own profile: read"   on public.profiles for select using ((select auth.uid()) = user_id);
+create policy "own profile: insert" on public.profiles for insert with check ((select auth.uid()) = user_id);
+create policy "own profile: update" on public.profiles for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "own profile: delete" on public.profiles for delete using ((select auth.uid()) = user_id);
 
 -- Public leaderboard: anyone can read it; each player can only write their own row.
 create table if not exists public.leaderboard (
@@ -35,7 +35,13 @@ drop policy if exists "leaderboard: own insert"  on public.leaderboard;
 drop policy if exists "leaderboard: own update"  on public.leaderboard;
 drop policy if exists "leaderboard: own delete"  on public.leaderboard;
 create policy "leaderboard: public read" on public.leaderboard for select using (true);
-create policy "leaderboard: own insert"  on public.leaderboard for insert with check (auth.uid() = user_id);
-create policy "leaderboard: own update"  on public.leaderboard for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "leaderboard: own delete"  on public.leaderboard for delete using (auth.uid() = user_id);
+create policy "leaderboard: own insert"  on public.leaderboard for insert with check ((select auth.uid()) = user_id);
+create policy "leaderboard: own update"  on public.leaderboard for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "leaderboard: own delete"  on public.leaderboard for delete using ((select auth.uid()) = user_id);
 
+
+-- Table access for the website (newer projects grant nothing by default).
+-- Visitors may read the leaderboard; signed-in players reach rows only through the rules above.
+grant select on public.leaderboard to anon, authenticated;
+grant insert, update, delete on public.leaderboard to authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;

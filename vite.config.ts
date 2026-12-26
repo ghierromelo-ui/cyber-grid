@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
@@ -13,4 +13,6 @@ export default defineConfig({
     minify: false, sourcemap: false, assetsInlineLimit: 0,
     rollupOptions: { input: { site: resolve(__dirname, 'index.html'), play: resolve(__dirname, 'play/index.html') } },
   },
-});
+  // Tests never talk to the live Supabase project.
+  test: { env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' } },
+} as UserConfig);

@@ -284,6 +284,11 @@ export function Site() {
           <a href="#top" aria-label="Cyber-Grid home"><Logo /></a>
           <nav aria-label="Main" className={menu ? 'open' : ''}>
             {nav.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)}>{l}</a>)}
+            <div className="s-nav-acct">
+              {acct.email
+                ? <><span>Signed in as <b>{acct.email}</b></span><button className="s-link" id="menu-signout" onClick={() => { setMenu(false); void signOut(); }}>Sign out</button></>
+                : <button className="s-btn ghost wide" id="menu-signin" onClick={() => { setMenu(false); setAuth('signin'); }}>Sign in or create account</button>}
+            </div>
           </nav>
           <div className="s-nav-cta">
             {acct.email

@@ -17,42 +17,28 @@ account the first time they sign in.
 3. Open the **Actions** tab and run **Deploy website** (or push any commit). When it finishes,
    the site is live at the address above.
 
-## 2. Create the accounts backend on Supabase (10 minutes, free tier)
+## 2. Accounts backend (done)
 
-1. Sign up at supabase.com and create a new project. Pick a region close to your players.
-2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and press **Run**.
-   This creates the `profiles` table (private cloud saves) and the `leaderboard` table
-   (public top players), each protected by row-level security.
-3. **Authentication → URL Configuration**:
+The Supabase project `cyxwrjvexitgjfbsehvo` is set up: the `profiles` and `leaderboard` tables,
+their row-level security rules and table access from `supabase/schema.sql` are applied, and the
+project address and publishable key are in the committed `.env` file. The publishable key is
+designed to be public; never put the `service_role` or secret key in this repository.
+
+Still to do in the Supabase dashboard (these settings are not reachable from code):
+
+1. **Authentication → URL Configuration**
    - **Site URL**: `https://ghierromelo-ui.github.io/cyber-grid/`
    - **Redirect URLs**: add `https://ghierromelo-ui.github.io/cyber-grid/**`
-     (and `http://localhost:5173/**` if you also test locally).
-4. **Authentication → Providers**:
-   - **Email** is on by default. Keep "Confirm email" on so accounts are verified.
-   - **Google** (optional): create an OAuth client in Google Cloud Console
-     (APIs & Services → Credentials → OAuth client ID → Web application), add the callback URL
-     Supabase shows you, then paste the client ID and secret into Supabase.
-   - **Discord** (optional): same idea at discord.com/developers → New Application → OAuth2.
-   - A provider you don't enable just shows an error if someone clicks its button, so either
-     enable both or tell me and I'll hide the ones you don't use.
-5. **Project Settings → API**: copy the **Project URL** and the **anon public** key.
-
-## 3. Connect the site to Supabase
-
-GitHub → repository → **Settings → Secrets and variables → Actions → Variables** tab →
-**New repository variable**, twice:
-
-| Name | Value |
-| --- | --- |
-| `VITE_SUPABASE_URL` | the Project URL, like `https://abcd1234.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | the **anon public** key |
-
-The anon key is designed to be public: it ships inside the web page, and the row-level security
-rules in `schema.sql` are what keep each player's save private. Never use the `service_role` key
-here. (Secrets with the same names work too.)
-
-Then re-run **Deploy website** in the Actions tab. Sign-in, cloud saves and the leaderboard
-switch on automatically.
+   Without this, confirmation and password-reset emails link to `localhost`.
+2. **Email sending.** Supabase's built-in email only delivers to members of your Supabase team
+   and a few emails per hour. For real players, either
+   - turn off **Authentication → Sign In / Providers → Email → Confirm email** (players are
+     signed in straight away), or
+   - set up your own email service under **Authentication → Emails → SMTP Settings**
+     (needed for password-reset emails to reach players).
+3. **Google / Discord sign-in (optional).** Enable them under Authentication → Providers with a
+   client ID and secret from Google Cloud Console or the Discord developer portal. The buttons
+   appear on the site automatically once a provider is enabled.
 
 ## Local development
 
@@ -61,8 +47,8 @@ npm install
 npm run dev            # site at http://localhost:5173/, game at /play/
 ```
 
-To test accounts locally, create `.env.local` (git-ignored) with the two `VITE_SUPABASE_*`
-values.
+Local builds use the live project from `.env`. To point at a different project, put the two
+`VITE_SUPABASE_*` values in `.env.local` (git-ignored). Tests never contact Supabase.
 
 `npm run build:artifact` builds the game alone (no accounts, no website) into `dist-artifact/`
 for the Claude artifact version.

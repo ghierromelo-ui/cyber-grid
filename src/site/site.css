@@ -44,6 +44,7 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
 .s-nav nav a:hover { color: var(--ink); }
 .s-nav-cta { display: flex; align-items: center; gap: 12px; }
 .s-me { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--dim); }
+.s-nav-acct { display: none; }
 .s-burger { display: none; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .06); flex-direction: column; justify-content: center; gap: 5px; padding: 0 11px; cursor: pointer; }
 .s-burger i { height: 2px; background: var(--ink); border-radius: 2px; }
 
@@ -258,6 +259,9 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
   .s-nav-cta { margin-left: auto; }
   .s-burger { display: flex; }
   .s-me, #nav-signout { display: none; }
+  .s-nav-acct { display: grid; gap: 10px; padding-top: 16px; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+  .s-nav-acct b { color: var(--ink); }
+  .s-nav-acct .s-link { justify-self: start; }
 }
 @media (max-width: 600px) {
   body { font-size: 16px; }
