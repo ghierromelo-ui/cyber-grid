@@ -328,7 +328,7 @@ export function Site() {
     return () => { removeEventListener('scroll', s); removeEventListener('beforeinstallprompt', bi); };
   }, []);
   const season = seasonAt(new Date());
-  const counts = { modules: MODULES.length, fuses: FUSES.length, frames: RIG_ORDER.length };
+  const counts = { modules: MODULES.length, fuses: FUSES.length };
   const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
@@ -371,7 +371,7 @@ export function Site() {
                   : <button className="s-btn ghost xl" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
               </div>
               <ul className="s-proof">
-                <li><b>3 min</b> matches</li><li><b>{counts.frames}</b> bot frames</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
+                <li><b>3 min</b> matches</li><li><b>5</b> turns</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
               </ul>
             </div>
           </div>
@@ -399,7 +399,7 @@ export function Site() {
         </Section>
 
         {/* Frames */}
-        <Section id="frames" kicker="Choose your frame" title={<>Three bots. <span>Three ways to win.</span></>} lead="Each frame has its own passive, signature Modules and Chain-Fuse. Tap one to meet it.">
+        <Section id="frames" kicker="Choose your frame" title={<>Pick your bot. <span>Play your way.</span></>} lead="Each frame has its own passive, signature Modules and Chain-Fuse, and new frames join the roster over time. Tap one to meet it.">
           <Frames />
         </Section>
 
