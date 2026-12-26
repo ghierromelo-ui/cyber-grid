@@ -22,7 +22,7 @@ export const TIPS: Record<string, string> = {
   'giga-core': 'A Turn 5 finisher. Only play it where most neighbouring tiles are filled.',
   'omni-blade': 'Fuse it in a column or diagonal: the row through the middle tile is the one it clears.',
   'zero-kelvin': 'Hits the whole board, so it shines when the Rival has spread out.',
-  'rail-beam': 'Untouchable 15 Power that deletes the Rival\'s best Module. Neutral, so any Rig can build it.',
+  'rail-beam': '15 Power that deletes the Rival\'s best Module. Neutral, so any Rig can build it.',
   'tick-lock': 'Quick, so it fires before the Rival\'s On-Reveals. Lock their big play the turn it lands.',
   'phase-echo': 'Play a cheap On-Reveal (Tick-Lock, Virus-Bug) one turn, Phase-Echo the next to fire it twice.',
   'hourglass-mine': 'Place it where their row and column will fill up. From Turn 3, a friendly neighbour makes it go off a turn early.',

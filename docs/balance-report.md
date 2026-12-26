@@ -1,6 +1,6 @@
 # Cyber-Grid balance report
 
-10,800 matches in 23s. Draws count as half a win. Mirror matches are excluded.
+10,800 matches in 25s. Draws count as half a win. Mirror matches are excluded.
 
 ## Archetype meta (recommended decks, AI vs AI)
 
@@ -9,14 +9,14 @@
 | Rig | Win rate | Fuses / match | Fuse matches | Rewinds / match | Stasis / match | Detonations / match | Band |
 |---|---|---|---|---|---|---|---|
 | STRIKER-01 | 48.9% | 0.11 | 10.8% | 0.00 | 0.00 | 0.00 | pass |
-| AEGIS-09 | 53.9% | 0.12 | 12.0% | 0.00 | 0.00 | 0.00 | pass |
-| CHRONO-07 | 47.2% | 0.02 | 2.3% | 0.14 | 0.25 | 0.35 | pass |
+| AEGIS-09 | 53.7% | 0.12 | 12.0% | 0.00 | 0.00 | 0.00 | pass |
+| CHRONO-07 | 47.3% | 0.02 | 2.5% | 0.14 | 0.26 | 0.35 | pass |
 
 | Matchup (row vs column) | STRIKER-01 | AEGIS-09 | CHRONO-07 |
 |---|---|---|---|
 | STRIKER-01 | · | 44.5% | 53.3% |
-| AEGIS-09 | 55.5% | · | 52.3% |
-| CHRONO-07 | 46.7% | 47.8% | · |
+| AEGIS-09 | 55.5% | · | 52.0% |
+| CHRONO-07 | 46.7% | 48.0% | · |
 
 Seat check: p1 wins 50.2%. Draws 3.5%. Median final margin 6 Power.
 

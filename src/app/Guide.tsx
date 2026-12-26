@@ -70,7 +70,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       </section>
       <section>
         <h3>Destroyed and protected</h3>
-        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall, RAIL-BEAM and AEGIS-09's Barrier and Node Modules protect against this. A shield icon marks protected units.</p>
+        <p>A Module whose Power drops to 0 or below from an On-Reveal or On-Fuse effect is destroyed. Ongoing effects like Glitch-Mine can lower a Module to 0 but never destroy it. Barrier-Bit, Firewall-Wall and AEGIS-09's Barrier and Node Modules protect against this. A shield icon marks protected units.</p>
       </section>
     </>
   ) },

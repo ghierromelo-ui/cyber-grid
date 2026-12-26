@@ -129,6 +129,18 @@ describe('chain-fuses', () => {
     expect(unitAt(state, 5)!.defId).toBe('omni-blade');
     expect(unitAt(state, 2)).not.toBeNull();
   });
+  it('RAIL-BEAM is not protected: an enemy OMNI-BLADE row destroys it, and it destroys the OMNI-BLADE', () => {
+    const s = fresh('striker', 'striker');
+    put(s, 'p1', 'pulse-1', 2);
+    put(s, 'p1', 'pulse-3', 8);
+    put(s, 'p2', 'edge-blade', 1);
+    put(s, 'p2', 'lance-blade', 7);
+    const r = run(s, [['pulse-2', 5]], [['arc-blade', 4]]);
+    expect(r.events.some((e) => e.kind === 'fuse' && e.fuseId === 'rail-beam')).toBe(true);
+    expect(r.events.some((e) => e.kind === 'fuse' && e.fuseId === 'omni-blade')).toBe(true);
+    expect(unitAt(r.state, 5)).toBeNull(); // RAIL-BEAM shredded by OMNI-BLADE's row
+    expect(unitAt(r.state, 4)).toBeNull(); // OMNI-BLADE (14) vaporised by RAIL-BEAM
+  });
   it('RAIL-BEAM destroys the strongest enemy with 15 Power or less', () => {
     const s = fresh('striker', 'striker');
     put(s, 'p1', 'pulse-1', 1);
@@ -140,7 +152,7 @@ describe('chain-fuses', () => {
     expect(unitAt(r.state, 3)).toBeNull();
     expect(unitAt(r.state, 7)).not.toBeNull();
   });
-  it('RAIL-BEAM on a diagonal, immune to ZERO-KELVIN', () => {
+  it('RAIL-BEAM fuses on a diagonal', () => {
     const s2 = fresh('striker', 'aegis');
     put(s2, 'p1', 'pulse-1', 1);
     put(s2, 'p1', 'pulse-3', 9);
