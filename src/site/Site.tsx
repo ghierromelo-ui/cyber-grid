@@ -9,18 +9,27 @@ import {
   accountsEnabled, onAuth, resetPassword, socialProviders, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
   type LeaderRow,
 } from '../net/backend';
-import strikerArt from '../app/assets/striker-stand.webp';
-import aegisArt from '../app/assets/aegis-stand.webp';
+// The game's art files kept their names from before STRIKER-01 and AEGIS-09 swapped looks:
+// aegis-*.webp is STRIKER-01 (blade) and striker-*.webp is AEGIS-09 (beetle). Same mapping as app/Bot.tsx.
+import strikerArt from '../app/assets/aegis-stand.webp';
+import aegisArt from '../app/assets/striker-stand.webp';
 import chronoArt from '../app/assets/chrono-stand.webp';
-import strikerWin from '../app/assets/striker-win.webp';
-import aegisWin from '../app/assets/aegis-win.webp';
+import strikerWin from '../app/assets/aegis-win.webp';
+import aegisWin from '../app/assets/striker-win.webp';
 import chronoWin from '../app/assets/chrono-win.webp';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const art = (id: string) => cardArt[`../app/assets/cards/${id}.webp`];
 const PLAY = './play/';
 const TRAILER = './media/trailer.mp4';
+const TRAILER_SM = './media/trailer-sm.mp4';
 const TRAILER_POSTER = './media/trailer-poster.jpg';
+const still = (n: string) => `./media/still-${n}.webp`;
+/** CSS background from inline style: give the browser a full address, since a relative one would be read against the stylesheet's folder. */
+const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
+/** Trailer stills: an action shot behind each frame, and one per game mode. */
+const RIG_SCENE: Record<RigId, string> = { striker: still('striker-dash'), aegis: still('aegis-charge'), chrono: still('chrono-gears') };
+const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('gears'), breach: still('breach'), port: still('duo') };
 const RIG_ORDER: RigId[] = ['striker', 'aegis', 'chrono'];
 const RIG_ART: Record<RigId, string> = { striker: strikerArt, aegis: aegisArt, chrono: chronoArt };
 const RIG_WIN: Record<RigId, string> = { striker: strikerWin, aegis: aegisWin, chrono: chronoWin };
@@ -210,7 +219,7 @@ function Frames() {
           </button>
         ))}
       </div>
-      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig}>
+      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(RIG_SCENE[rig]) }}>
         <div className="s-frame-art"><span className="s-frame-glow" /><img src={RIG_WIN[rig]} alt={`${r.name} in its victory pose`} loading="lazy" /></div>
         <div className="s-frame-info">
           <span className="s-chip">{RIG_UNLOCK[rig]} · {r.style}</span>
@@ -227,25 +236,38 @@ function Frames() {
   );
 }
 
-/** The trailer: a still until pressed, then plays with sound. Nothing downloads before that. */
-function Trailer() {
+/** The trailer as the top of the page: plays muted on a loop (browsers only allow silent autoplay),
+ *  with a button to restart it with sound. Phones get a lighter copy; reduced-motion and data-saver
+ *  visitors get the still and a play button instead. Pauses while scrolled out of view. */
+function HeroVideo() {
   const v = useRef<HTMLVideoElement>(null);
-  const [state, setState] = useState<'idle' | 'playing' | 'ended'>('idle');
-  const play = () => { const el = v.current; if (!el) return; el.currentTime = state === 'ended' ? 0 : el.currentTime; setState('playing'); void el.play(); };
+  const [muted, setMuted] = useState(true);
+  const [stopped, setStopped] = useState(false); // autoplay not allowed or not wanted
+  const [src] = useState(() => (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? TRAILER_SM : TRAILER));
+  useEffect(() => {
+    const el = v.current; if (!el) return;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || conn?.saveData) { setStopped(true); return; }
+    el.muted = true; el.defaultMuted = true;
+    el.play().catch(() => setStopped(true));
+    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting) el.pause(); else void el.play().catch(() => {}); }, { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const withSound = () => { const el = v.current; if (!el) return; el.muted = false; el.currentTime = 0; setMuted(false); setStopped(false); void el.play(); };
+  const mute = () => { const el = v.current; if (!el) return; el.muted = true; setMuted(true); };
   return (
-    <div className={`s-trailer rv ${state}`}>
-      <video ref={v} id="trailer-video" src={TRAILER} poster={TRAILER_POSTER} preload="none" playsInline controls={state === 'playing'}
-        onEnded={() => setState('ended')} aria-label="Cyber-Grid trailer" />
-      {state !== 'playing' && (
-        <div className="s-trailer-over">
-          <button className="s-play" id="trailer-play" onClick={play} aria-label={state === 'ended' ? 'Watch the trailer again' : 'Play the trailer'}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-          </button>
-          {state === 'ended'
-            ? <div className="s-trailer-end"><b>Ready to jack in?</b><a className="s-btn primary" href={PLAY}>Play free now</a></div>
-            : <span className="s-trailer-tag">Watch the trailer · 0:24</span>}
-        </div>
-      )}
+    <div className="s-hero-media">
+      <video ref={v} id="hero-video" src={src} poster={TRAILER_POSTER} muted loop playsInline preload={stopped ? 'none' : 'auto'}
+        aria-label="Cyber-Grid trailer" />
+      <span className="s-hero-shade" aria-hidden="true" />
+      {stopped && muted
+        ? <button className="s-play s-hero-play" id="hero-play-video" onClick={withSound} aria-label="Play the trailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></button>
+        : <button className={`s-sound ${muted ? '' : 'on'}`} id="hero-sound" onClick={muted ? withSound : mute} aria-pressed={!muted}>
+            {muted
+              ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M17 9l4 6M21 9l-4 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>Play with sound</>
+              : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>Mute</>}
+          </button>}
     </div>
   );
 }
@@ -307,7 +329,7 @@ export function Site() {
   }, []);
   const season = seasonAt(new Date());
   const counts = { modules: MODULES.length, fuses: FUSES.length, frames: RIG_ORDER.length };
-  const nav = [['#trailer', 'Trailer'], ['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
     <>
@@ -336,7 +358,7 @@ export function Site() {
       <main id="main">
         {/* Hero */}
         <section className="s-hero" id="top">
-          <div className="s-hero-bg" aria-hidden="true"><span className="s-floor" /><span className="s-orb a" /><span className="s-orb b" /></div>
+          <HeroVideo />
           <div className="s-wrap s-hero-in">
             <div className="s-hero-copy">
               <span className="s-season"><i /> Season {season.id} · {season.name} · {daysLeft(season, new Date())} days left</span>
@@ -348,32 +370,17 @@ export function Site() {
                   ? <a className="s-btn ghost xl" href={PLAY}>Continue as {acct.email.split('@')[0]}</a>
                   : <button className="s-btn ghost xl" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
               </div>
-              <a className="s-watch" id="hero-trailer" href="#trailer" onClick={() => setTimeout(() => document.getElementById('trailer-play')?.click(), 600)}>
-                <span aria-hidden="true">▶</span> Watch the trailer
-              </a>
               <ul className="s-proof">
                 <li><b>3 min</b> matches</li><li><b>{counts.frames}</b> bot frames</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
               </ul>
             </div>
-            <div className="s-hero-art">
-              <DemoBoard />
-              <div className="s-bots">
-                <img className="s-bot l" src={aegisArt} alt="" aria-hidden="true" />
-                <img className="s-bot r" src={chronoArt} alt="" aria-hidden="true" />
-                <img className="s-bot c" src={strikerArt} alt="STRIKER-01, AEGIS-09 and CHRONO-07, the three bot frames" />
-              </div>
-            </div>
           </div>
-          <a className="s-scroll" href="#trailer" aria-label="Scroll to the trailer"><i /></a>
+          <a className="s-scroll" href="#how" aria-label="Scroll to how to play"><i /></a>
         </section>
-
-        {/* Trailer */}
-        <Section id="trailer" kicker="Official trailer" title={<>Enter <span>the Grid.</span></>} className="s-trailer-sec">
-          <Trailer />
-        </Section>
 
         {/* How to play */}
         <Section id="how" kicker="How a match plays" title={<>Five turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
+          <div className="s-how-demo rv"><DemoBoard /></div>
           <ol className="s-steps">
             {[
               { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
@@ -410,6 +417,7 @@ export function Site() {
           <div className="s-modes">
             {MODES.map((m) => (
               <article key={m.id} className={`s-mode rv m-${m.id}`}>
+                {MODE_STILL[m.id] && <img className="s-mode-art" src={MODE_STILL[m.id]} alt="" loading="lazy" />}
                 <span className="s-chip">{m.kicker}</span>
                 <h3>{m.name}</h3>
                 <p>{m.blurb}</p>
@@ -459,7 +467,7 @@ export function Site() {
           </div>
         </Section>
 
-        <section className="s-final" aria-labelledby="final-h">
+        <section className="s-final" aria-labelledby="final-h" style={{ ['--scene' as string]: bg(still('drill')) }}>
           <div className="s-wrap rv">
             <h2 id="final-h">Your Rival is <span>waiting.</span></h2>
             <p className="s-lead">One tap to start. Two minutes to learn. A season to master.</p>
