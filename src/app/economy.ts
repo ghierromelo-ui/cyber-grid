@@ -62,10 +62,16 @@ export interface MatchSummary {
   detonations: number;
   rewound: boolean;
   offMeta: boolean;
+  /** Battle Hub mode (missions that need a mode). */
+  mode?: RewardMode;
+  /** Your final Grid Power, and your lead over the Rival (negative when behind). */
+  power?: number;
+  margin?: number;
 }
 
-export function summarise(r: MatchResult, rig: RigId, t: Telemetry | undefined, offMeta: boolean): MatchSummary {
+export function summarise(r: MatchResult, rig: RigId, t: Telemetry | undefined, offMeta: boolean, mode?: RewardMode): MatchSummary {
   return {
+    mode, power: r.scores.p1, margin: r.scores.p1 - r.scores.p2,
     rig, won: r.winner === 'p1', finished: !(r.reason === 'disconnect' && r.winner === 'p2'), stakes: r.stakes, overclock: r.overclock ?? r.stakes,
     fuses: t?.fuses.p1 ?? 0, stasis: t?.stasis.p1 ?? 0, detonations: t?.detonations.p1 ?? 0,
     rewound: r.rewound === 'p1', offMeta,

@@ -170,6 +170,7 @@ export function LadderInfo({ ladder, onClose }: { ladder: LadderState; onClose: 
           </div>
         </div>
         <p>Every rank takes 10 Clock-Shards. A match stakes 1 Shard; the final turn doubles it, and each accepted Overclock doubles it again, up to 8. Win to gain the stakes, lose to drop them. <b>Abort</b> retreats at the stakes before the final-turn double, so it always costs less than losing. Cred is never lost.</p>
+        <p><b>Rank rewards.</b> Every rank you reach for the first time each season has a reward on the ladder road: Cred, Flux-Dust, Sync-Bits or Reroll Coins, and a new title at the start of each tier. Tap a glowing rank to claim it.</p>
         <p>From Packet (rank 10) up, you cannot fall out of a tier once you reach it this season. At rank 100 you reach Root: further Shards become Root points, and a lower position number is better.</p>
         <p className="dim">Season {season.id} ({season.name}) runs {season.weeks} weeks and ends {season.end.toLocaleDateString()}. At the end you get Cred for the highest tier you reached and start the next season 8 ranks lower.</p>
         <table className="tiers-t">

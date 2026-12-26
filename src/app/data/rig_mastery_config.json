@@ -47,7 +47,7 @@
           "xpRequired": 100,
           "rewardId": "striker.boot-log",
           "rewardType": "BADGE",
-          "isClaimable": false
+          "isClaimable": true
         },
         {
           "level": 2,

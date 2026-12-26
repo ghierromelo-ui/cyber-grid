@@ -47,7 +47,7 @@ describe('Rig Mastery config', () => {
     expect(at(29).grants.map((g) => (g.kind === 'unlock' ? g.id : ''))).toEqual(['crest.apex-striker', 'title.unstoppable-bus']);
     expect(at(1).name).toBe('Striker Boot-Log');
     expect(at(30).name).toContain('Ascendant Solar-Prime');
-    expect(striker.levels.filter((l) => !l.isClaimable).map((l) => l.level)).toEqual([1]);
+    expect(striker.levels.every((l) => l.isClaimable)).toBe(true);
   });
   it('rewards are cosmetic or upgrade fuel only: no Cred, Power, cards or Rigs', () => {
     for (const r of REWARDS) for (const g of r.grants) {
@@ -58,12 +58,13 @@ describe('Rig Mastery config', () => {
 });
 
 describe('XP and claims', () => {
-  it('Level 1 grants itself; later levels wait for a claim', () => {
+  it('nothing is granted until the player claims it, Level 1 included', () => {
     const r = addXp(fresh(), 'striker', xpFor(3));
     expect([r.from, r.to]).toEqual([0, 3]);
-    expect(r.auto.map((x) => x.id)).toEqual(['striker.boot-log']);
-    expect(r.profile.unlocks).toContain('feature.boot-log.striker');
-    expect(pendingLevels(r.profile, 'striker').map((l) => l.level)).toEqual([2, 3]);
+    expect(r.auto).toEqual([]);
+    expect(r.profile.unlocks ?? []).not.toContain('feature.boot-log.striker');
+    expect(pendingLevels(r.profile, 'striker').map((l) => l.level)).toEqual([1, 2, 3]);
+    expect(claim(r.profile, 'striker', 1).profile.unlocks).toContain('feature.boot-log.striker');
   });
   it('claims are idempotent and need the level', () => {
     let p = addXp(fresh(), 'striker', xpFor(2)).profile;
@@ -75,14 +76,14 @@ describe('XP and claims', () => {
     const b = claim(p, 'striker', 2);
     expect(b.ok).toBe(false);
     expect(b.profile.syncBitsUniversal).toBe(100);
-    expect(claimAll(p, 'striker').rewards).toEqual([]);
+    expect(claimAll(p, 'striker').rewards.map((r) => r.id)).toEqual(['striker.boot-log']);
   });
   it('Claim All grants everything reached except the guaranteed Fork, which needs a card choice', () => {
     const base = fresh();
     let p = addXp(base, 'striker', xpFor(30)).profile;
     const all = claimAll(p, 'striker');
     p = all.profile;
-    expect(all.rewards).toHaveLength(28);
+    expect(all.rewards).toHaveLength(29);
     expect(pendingLevels(p, 'striker').map((l) => l.level)).toEqual([27]);
     expect(p.syncBitsUniversal).toBe(100 + 150 + 200);
     expect(p.fluxDust).toBe(150 + 250);

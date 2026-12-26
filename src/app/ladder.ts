@@ -51,6 +51,10 @@ export interface LadderState {
   /** Ranked matches this season. */
   played: number;
   history?: { season: number; peak: number; tier: string; cred: number }[];
+  /** Rank rewards claimed this season (see rankRewards.ts). */
+  claimed?: number[];
+  /** Ranks at or below this were reached before the season started: no rewards for them. */
+  claimFrom?: number;
 }
 
 export const newLadder = (season: number): LadderState => ({ season, rank: 1, shards: 0, root: 0, peak: 1, mmr: MMR_START, played: 0, history: [] });
@@ -107,7 +111,7 @@ export function rollSeason(l: LadderState | undefined, now: Date): { ladder: Lad
   const rank = Math.max(1, l.rank - SEASON_DROP);
   const history = [{ season: l.season, peak: l.peak, tier: t.name, cred: payout }, ...(l.history ?? [])].slice(0, 12);
   return {
-    ladder: { ...l, season: cur, rank, shards: 0, root: 0, peak: rank, played: 0, history },
+    ladder: { ...l, season: cur, rank, shards: 0, root: 0, peak: rank, played: 0, history, claimed: [], claimFrom: rank },
     payout, ended: { season: l.season, tier: t.name },
   };
 }

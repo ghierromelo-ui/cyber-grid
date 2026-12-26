@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RIGS, moduleDef, type RigId } from '../engine';
 import { audio } from './audio';
+import { Portal } from './Fx';
 import { BADGES, CRESTS, EMOTES, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
 import { claim, claimAll, godForkOptions, masteryOf, needsChoice, pendingLevels, progress, rewardById, trackFor, type RewardDef } from './mastery';
 import { moduleSlotsOf, type Profile, type Wear } from './profile';
@@ -147,9 +148,7 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
       </ol>
       <p className="dim small">Earn Telemetry XP by finishing matches (Pulse Ladder and Firewall Breach count double Sandbox Link), Chain-Fuses, {RIGS[rig].passiveName}, winning Overclocked turns with Blade or Pulse Modules, and upgrading or Forking Blade, Pulse or Overclock Modules in your {RIGS[rig].name} decks. All rewards are cosmetic or upgrade materials.</p>
 
-      <Wardrobe profile={profile} save={save} rig={rig} />
-
-      {sel && selR && (
+      {sel && selR && (<Portal>
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mr-title" onClick={() => setOpen(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <span className="p-kicker">Level {sel.level} · {TYPE_LABEL[sel.rewardType]}</span>
@@ -158,7 +157,6 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
             <p className="dim small mr-meta"><span className={`rar ${selR.rarity}`}>{selR.rarity}</span> · {selR.rigRestriction ?? 'Any Rig'}{selR.isAnimated ? ' · Animated' : ''}</p>
             {m.claimed.includes(sel.level) ? <p className="mint">Claimed.</p>
               : pr.level < sel.level ? <p className="dim">Reach level {sel.level}: {(sel.xpRequired - m.xp).toLocaleString()} XP to go.</p>
-              : !sel.isClaimable ? <p className="dim">Granted automatically.</p>
               : godFork && godFork.kind === 'godFork' ? (
                 gfCards.length ? (
                   <div className="row">{gfCards.map((c) => <button key={c} className="primary" id={`gf-${c}`} onClick={() => doClaim(sel.level, c)}>Fork {moduleDef(c).name}</button>)}</div>
@@ -173,8 +171,8 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
             <div className="row"><button className="ghostbtn" onClick={() => setOpen(null)}>Close</button></div>
           </div>
         </div>
-      )}
-      {burst && <UnlockBurst rewards={burst} onDone={() => setBurst(null)} />}
+      </Portal>)}
+      {burst && <Portal><UnlockBurst rewards={burst} onDone={() => setBurst(null)} /></Portal>}
     </section>
   );
 }
@@ -189,7 +187,7 @@ export function Wallet({ profile }: { profile: Profile }) {
 }
 
 /** Equip Mastery cosmetics: profile (title, badge, crest), Rig layers (visor, master chassis), battle slots and emotes. Palettes live in Colours. */
-function Wardrobe({ profile, save, rig }: { profile: Profile; save: (p: Profile) => void; rig: RigId }) {
+export function Wardrobe({ profile, save, rig }: { profile: Profile; save: (p: Profile) => void; rig: RigId }) {
   const u = new Set(profile.unlocks ?? []);
   const w: Wear = profile.wear ?? {};
   const rw = w.rig?.[rig] ?? {};

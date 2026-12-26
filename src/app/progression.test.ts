@@ -9,7 +9,7 @@ import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
 import { credFor, dustFor, shardsFor } from './economy';
 import { EVENTS, activeEvent, activeMissions, applyMatch, claim, isOffMeta, weekKey } from './missions';
-import { CATALOG, STORE_CATEGORIES, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
+import { CATALOG, DEAL_OFF, dailyDeals, priceOf, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
 const check = (schema: object, data: unknown) => {
@@ -47,18 +47,29 @@ describe('schemas', () => {
 describe('non-pay-to-win guarantees', () => {
   it('free to play: every item can be earned with Cred or from an event; nothing is money-only', () => {
     for (const i of CATALOG) {
-      if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price).every((k) => k === 'cred' || k === 'store')).toBe(true); }
+      if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price)).toEqual(['cred']); }
       else { expect(i.source).toBe('event'); expect(EVENTS.some((e) => e.id === i.event && e.tiers.some((t) => t.item === i.id))).toBe(true); }
     }
     for (const i of CATALOG.filter((x) => x.category === 'rig')) expect(i.price?.cred).toBeGreaterThan(0);
   });
-  it('store offers only on cosmetics: never Rigs, currencies or upgrade materials', () => {
-    for (const i of CATALOG) if (i.price?.store) {
-      expect(STORE_CATEGORIES).toContain(i.category);
-      expect(i.category).not.toBe('rig');
-      expect(i.price.store.sku).toMatch(/^cg\.cosmetic\./);
-    }
+  it('no real-money prices, and currencies or upgrade materials are never sold', () => {
+    expect(JSON.stringify(CATALOG)).not.toMatch(/usd|sku|store/i);
     expect(CATALOG.some((i) => /cred|shard|bit|dust|kernel/i.test(i.id))).toBe(false);
+  });
+  it('daily deals: three Cred items a day, the same for everyone, never a Rig', () => {
+    const d = new Date(2026, 11, 26);
+    const deals = dailyDeals(d);
+    expect(deals).toHaveLength(3);
+    expect(dailyDeals(new Date(2026, 11, 26, 23))).toEqual(deals);
+    for (const i of deals) {
+      expect(i.category).not.toBe('rig');
+      expect(priceOf(i, d)).toBeLessThan(i.price!.cred);
+      expect(priceOf(i, d)).toBeGreaterThanOrEqual(Math.floor(i.price!.cred * (1 - DEAL_OFF)) - 5);
+      expect(priceOf(i)).toBe(i.price!.cred);
+    }
+    const w = { cred: 1000, owned: {}, equipped: {} };
+    const open = deals.find((i) => !i.requires)!;
+    expect(shopReduce(w, { type: 'buy', id: open.id, now: d }).wallet.cred).toBe(1000 - priceOf(open, d));
   });
   it('every event reward exists and is event-only', () => {
     for (const e of EVENTS) for (const t of e.tiers) if (t.item) expect(itemById(t.item)?.source).toBe('event');
@@ -100,12 +111,22 @@ describe('Cred economy', () => {
 describe('missions', () => {
   const now = new Date(2026, 11, 21);
   const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 1, stasis: 0, detonations: 0, rewound: false, offMeta: true };
-  it('3 dailies + 2 weeklies, stable per date, never needing a locked Rig', () => {
+  it('4 dailies + 4 weeklies, stable per date, never needing a locked Rig', () => {
     const a = activeMissions(now, ['striker', 'aegis']);
-    expect(a.daily).toHaveLength(3); expect(a.weekly).toHaveLength(2);
+    expect(a.daily).toHaveLength(4); expect(a.weekly).toHaveLength(4);
     expect(activeMissions(now, ['striker', 'aegis'])).toEqual(a);
     expect([...a.daily, ...a.weekly].some((m) => m.needsRig)).toBe(false);
     expect(weekKey(now)).toBe('2026-12-21'); // a Monday
+  });
+  it('new mission metrics: ladder and breach wins, margins, Grid Power, per-frame wins', () => {
+    const big = { ...sum, mode: 'ladder' as const, power: 40, margin: 12 };
+    const days = Array.from({ length: 40 }, (_, i) => new Date(2026, 11, 1 + i));
+    const seen = new Set<string>();
+    for (const d of days) { const st = applyMatch(undefined, big, d, ['striker', 'aegis']); for (const [id, n] of Object.entries(st.progress)) if (n > 0) seen.add(id); }
+    for (const id of ['d-ladder', 'd-power', 'd-high', 'd-big', 'd-striker']) expect(seen.has(id)).toBe(true);
+    expect(seen.has('d-aegis')).toBe(false);
+    const st = applyMatch(undefined, { ...big, won: false, margin: -3 }, days[0], ['striker', 'aegis']);
+    expect(Object.entries(st.progress).filter(([id, n]) => n > 0 && /ladder|big|striker/.test(id))).toEqual([]);
   });
   it('progress, claim once, reset next day', () => {
     let st = applyMatch(undefined, sum, now, ['striker', 'aegis']);

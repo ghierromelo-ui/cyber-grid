@@ -117,7 +117,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
           {Object.values(RIGS).map((r) => (
             <article key={r.id} className={`rigrow r-${r.id}`}>
               <Bot rig={r.id} mood="idle" size={64} pose="stand" />
-              <div><b>{r.name}</b> <span className="dim">· {r.style}</span><p><em>{r.passiveName}.</em> {r.passiveText}</p><p className="dim small">Counter: {r.counterPlay}</p></div>
+              <div><b>{r.name}</b> <span className="dim">· {r.style}</span><p><em>{r.passiveName}.</em> {r.passiveText}</p></div>
             </article>
           ))}
         </div>
@@ -141,7 +141,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
         <p><b>Cred</b> is earned by playing and never lost: +10 for finishing, more for wins (by stakes on the Ladder), streak bonuses, missions, events and season payouts. Every Rig, CHRONO-07 included, unlocks with Cred.</p>
         <p>Modules you play earn <b>Sync-Bits</b>, and matches pay <b>Flux-Dust</b>. Spend both in the card inspector to upgrade a Module's finish from Stock to Prime; every upgrade raises your <b>Kernel Level</b>. A Prime Module can <b>Fork</b>: it rolls a finish and flare you don't own yet from your Fork pool, and a <b>Fork Reroll Coin</b> swaps the newest roll for another. Playing a Module fills its own <b>Mastery</b> track. All of this is looks only: no upgrade changes Power, cost or effects. Matchmaking uses your hidden rating, blended a little with your Kernel bracket.</p>
         <p><b>Rig Mastery</b>: each match earns Telemetry XP for the Rig you played (full in Pulse Ladder and Firewall Breach, half in Sandbox Link, none in Port Direct), with bonuses for wins, streaks, Chain-Fuses, your Rig's passive, Overclocked turns won with Blade or Pulse Modules, and upgrading or Forking those Modules. The 30-level track (STRIKER-01 first) pays Sync-Bits, Flux-Dust, Reroll Coins, deck slots, titles, emotes, badges, VFX and chassis looks. Claim rewards on the Rig screen.</p>
-        <p>The Shop is cosmetic and convenience only. Items can be bought with Cred; some cosmetics will also have an optional store price in the mobile apps. Nothing sold changes stats, Energy or what you can unlock.</p>
+        <p>The Shop is cosmetic and convenience only. Everything is bought with Cred you earn by playing: there are no real-money prices. Three items a day are on deal. Nothing sold changes stats, Energy or what you can unlock.</p>
       </section>
     </>
   ) },

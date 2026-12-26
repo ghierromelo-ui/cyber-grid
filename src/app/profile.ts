@@ -72,6 +72,8 @@ export interface Profile {
   mastery?: Partial<Record<RigId, RigMastery>>;
   /** Cosmetics unlocked on Mastery tracks (titles, emotes, badges, paints, VFX, ...). */
   unlocks?: string[];
+  /** Highest Mastery level per Rig the player has been told about (in-game notifications). */
+  seenMastery?: Partial<Record<RigId, number>>;
   /** Equipped cosmetics (unlock ids). Unset slots show nothing. */
   wear?: Wear;
   /** Wild Sync-Bits: spendable on any Module's upgrade or Fork. */

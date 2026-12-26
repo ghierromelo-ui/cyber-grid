@@ -1,32 +1,25 @@
 // ─── Shop: free to play, cosmetic-only, never pay-to-win ────────────────────
-// Everything is earned by playing: Cred from matches, missions and seasons
-// buys shop items, and a few exclusives come only from weekly events.
-// Cosmetic items may also carry an optional store offer (price.store) for the
-// mobile builds. No payment provider is connected in the web build, so store
-// offers show as unavailable here. Hard rules, checked by tests:
-//   • every shop item has a Cred price, so nothing is money-only;
-//   • store offers exist only on cosmetic categories (skins, Fork and foil
-//     frames, arena themes, SFX/haptics, profile badges, deck slots);
+// Everything is earned by playing: Cred from matches, missions, ladder ranks
+// and seasons buys shop items, and a few exclusives come only from weekly
+// events. There is no real-money price anywhere. Hard rules, checked by tests:
+//   • every shop item has a Cred price, or is an event reward (never both);
 //   • Rigs, Cred, Clock-Shards, Sync-Bits and Flux-Dust are never sold;
 //   • no item changes Power, Bandwidth, cards, matchmaking or match rules,
-//     and nothing is random.
+//     and nothing is random: daily deals rotate by date, the same for everyone.
 import { RIGS, type RigId } from '../engine';
 
 export type ShopCategory = 'rig' | 'skin' | 'foil' | 'board' | 'audio' | 'profile' | 'convenience';
-/** Categories that may carry an optional store offer. */
-export const STORE_CATEGORIES: ShopCategory[] = ['skin', 'foil', 'board', 'audio', 'profile', 'convenience'];
-/** Optional real-money offer for a cosmetic (mobile builds only). */
-export interface StoreOffer { sku: string; usd: number }
 export type EquipSlot =
   | `skin:${RigId}` | 'foil' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
+export type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface ShopItem {
   id: string;
   name: string;
   category: ShopCategory;
   desc: string;
-  /** Cred price, plus an optional store offer for cosmetics. Event exclusives have none: they are earned, never bought. */
-  price: { cred: number; store?: StoreOffer } | null;
+  /** Cred price. Event exclusives have none: they are earned, never bought. */
+  price: { cred: number } | null;
   /** 'event': granted by the named weekly event only. */
   source?: 'shop' | 'event';
   event?: string;
@@ -40,59 +33,82 @@ export interface ShopItem {
   maxOwned?: number;
   /** Presentation data: CSS class or filter the item applies. */
   look?: string;
+  /** Shop card trim only. */
+  rarity?: ShopRarity;
 }
 
-const store = (id: string, usd: number): StoreOffer => ({ sku: `cg.cosmetic.${id}`, usd });
-const skin = (rig: RigId, id: string, name: string, desc: string, look: string, cred: number, usd?: number): ShopItem => ({
-  id, name, category: 'skin', desc, price: { cred, ...(usd ? { store: store(id, usd) } : {}) }, slot: `skin:${rig}`, rig, look, requires: rig === 'chrono' ? ['rig-chrono'] : undefined,
+const skin = (rig: RigId, id: string, name: string, desc: string, look: string, cred: number, rarity: ShopRarity = 'rare'): ShopItem => ({
+  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' ? ['rig-chrono'] : undefined,
+});
+const emblem = (id: string, name: string, look: string, cred: number, rarity: ShopRarity = 'common'): ShopItem => ({
+  id, name, category: 'profile', slot: 'emblem', look, price: { cred }, rarity, desc: 'Shown next to your handle and in the VS screen.',
 });
 
 export const CATALOG: ShopItem[] = [
-  { id: 'rig-chrono', name: 'CHRONO-07', category: 'rig', rig: 'chrono', price: { cred: 600 },
+  { id: 'rig-chrono', name: 'CHRONO-07', category: 'rig', rig: 'chrono', price: { cred: 600 }, rarity: 'legendary',
     desc: 'Time-control Rig: Stasis, delayed traps, echoes and a once-per-match rewind. Earned with Cred only.' },
 
-  skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240, 1.99),
+  skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
   skin('striker', 'skin-striker-solar', 'Solar Gold', 'Gold plating and amber visor for STRIKER-01.', 'hue-rotate(205deg) saturate(1.4) brightness(1.08)', 240),
-  skin('aegis', 'skin-aegis-onyx', 'Onyx Knight', 'Midnight armour and a gunmetal cannon for AEGIS-09.', 'grayscale(.7) brightness(.82) contrast(1.25)', 240, 1.99),
+  skin('striker', 'skin-striker-glitch', 'Glitch Violet', 'Ultraviolet plating with a corrupted-signal sheen for STRIKER-01.', 'hue-rotate(60deg) saturate(1.5) contrast(1.1)', 320, 'epic'),
+  skin('striker', 'skin-striker-arctic', 'Arctic Shell', 'Snow-white armour and an ice-blue blade for STRIKER-01.', 'saturate(.35) brightness(1.18) contrast(1.05)', 280),
+  skin('aegis', 'skin-aegis-onyx', 'Onyx Knight', 'Midnight armour and a gunmetal cannon for AEGIS-09.', 'grayscale(.7) brightness(.82) contrast(1.25)', 240),
   skin('aegis', 'skin-aegis-jade', 'Jade Ward', 'Jade plating and visor glow for AEGIS-09.', 'hue-rotate(250deg) saturate(1.2)', 240),
-  skin('chrono', 'skin-chrono-ember', 'Ember Epoch', 'Burning-sand hourglass for CHRONO-07.', 'hue-rotate(140deg) saturate(1.3)', 240, 1.99),
+  skin('aegis', 'skin-aegis-bastion', 'Crimson Bastion', 'Siege-red plating and a white-hot drill for AEGIS-09.', 'hue-rotate(150deg) saturate(1.35)', 320, 'epic'),
+  skin('aegis', 'skin-aegis-sunforge', 'Sunforge', 'Forge-gold armour for AEGIS-09.', 'hue-rotate(200deg) saturate(1.5) brightness(1.1)', 280),
+  skin('chrono', 'skin-chrono-ember', 'Ember Epoch', 'Burning-sand hourglass for CHRONO-07.', 'hue-rotate(140deg) saturate(1.3)', 240),
   skin('chrono', 'skin-chrono-frost', 'Frost Epoch', 'Frozen-time palette for CHRONO-07.', 'hue-rotate(-60deg) saturate(.9) brightness(1.1)', 240),
+  skin('chrono', 'skin-chrono-verdant', 'Verdant Hour', 'Moss-green clockwork for CHRONO-07.', 'hue-rotate(-140deg) saturate(1.2)', 280),
+  skin('chrono', 'skin-chrono-void', 'Void Dial', 'Near-black chassis with a starlit core for CHRONO-07.', 'brightness(.7) contrast(1.4) saturate(1.3)', 320, 'epic'),
 
-  { id: 'foil-prism', name: 'Prism Foil', category: 'foil', slot: 'foil', look: 'foil-prism', price: { cred: 300, store: store('foil-prism', 2.99) },
+  { id: 'foil-prism', name: 'Prism Foil', category: 'foil', slot: 'foil', look: 'foil-prism', price: { cred: 300 }, rarity: 'epic',
     desc: 'Holographic animated border on every Module you own.' },
-  { id: 'foil-gold', name: 'Gold Trim', category: 'foil', slot: 'foil', look: 'foil-gold', price: { cred: 200 }, desc: 'Secret-rare gold frame on your Modules.' },
-  { id: 'foil-obsidian', name: 'Obsidian Trim', category: 'foil', slot: 'foil', look: 'foil-obsidian', price: { cred: 200 }, desc: 'Black glass frame with a violet edge.' },
+  { id: 'foil-gold', name: 'Gold Trim', category: 'foil', slot: 'foil', look: 'foil-gold', price: { cred: 200 }, rarity: 'rare', desc: 'Secret-rare gold frame on your Modules.' },
+  { id: 'foil-obsidian', name: 'Obsidian Trim', category: 'foil', slot: 'foil', look: 'foil-obsidian', price: { cred: 200 }, rarity: 'rare', desc: 'Black glass frame with a violet edge.' },
+  { id: 'foil-emerald', name: 'Emerald Circuit', category: 'foil', slot: 'foil', look: 'foil-emerald', price: { cred: 180 }, rarity: 'common', desc: 'Green circuit-trace border on your Modules.' },
+  { id: 'foil-plasma', name: 'Plasma Pulse', category: 'foil', slot: 'foil', look: 'foil-plasma', price: { cred: 380 }, rarity: 'legendary', desc: 'A pink-and-cyan plasma ring that breathes around every Module.' },
 
   // Fork frames: extra finishes to choose when you Fork a Prime Module (see kernel.ts).
-  { id: 'fork-chrome', name: 'Chrome Fork frame', category: 'foil', price: { cred: 250, store: store('fork-chrome', 1.99) },
+  { id: 'fork-chrome', name: 'Chrome Fork frame', category: 'foil', price: { cred: 250 }, rarity: 'rare',
     desc: 'Adds the Chrome finish to the Fork menu of every Prime Module.' },
-  { id: 'fork-obsidian', name: 'Obsidian Fork frame', category: 'foil', price: { cred: 250, store: store('fork-obsidian', 1.99) },
+  { id: 'fork-obsidian', name: 'Obsidian Fork frame', category: 'foil', price: { cred: 250 }, rarity: 'rare',
     desc: 'Adds the Obsidian finish to the Fork menu of every Prime Module.' },
 
-  { id: 'board-hex', name: 'Hex Lattice', category: 'board', slot: 'board', look: 'theme-hex', price: { cred: 250, store: store('board-hex', 1.99) }, desc: 'Hex-grid arena theme under the 3x3 board.' },
-  { id: 'board-cryo', name: 'Cryo Grid', category: 'board', slot: 'board', look: 'theme-cryo', price: { cred: 250 }, desc: 'Frosted glass tiles and an icy rim.' },
-  { id: 'board-redline', name: 'Redline', category: 'board', slot: 'board', look: 'theme-redline', price: { cred: 300 }, desc: 'Board lighting that turns red-hot when the match is Overclocked.' },
+  { id: 'board-hex', name: 'Hex Lattice', category: 'board', slot: 'board', look: 'theme-hex', price: { cred: 250 }, rarity: 'rare', desc: 'Hex-grid arena theme under the 3x3 board.' },
+  { id: 'board-cryo', name: 'Cryo Grid', category: 'board', slot: 'board', look: 'theme-cryo', price: { cred: 250 }, rarity: 'rare', desc: 'Frosted glass tiles and an icy rim.' },
+  { id: 'board-redline', name: 'Redline', category: 'board', slot: 'board', look: 'theme-redline', price: { cred: 300 }, rarity: 'epic', desc: 'Board lighting that turns red-hot when the match is Overclocked.' },
+  { id: 'board-sunset', name: 'Synth Sunset', category: 'board', slot: 'board', look: 'theme-sunset', price: { cred: 280 }, rarity: 'rare', desc: 'A retro horizon glowing behind the tiles.' },
+  { id: 'board-matrix', name: 'Data Rain', category: 'board', slot: 'board', look: 'theme-matrix', price: { cred: 340 }, rarity: 'epic', desc: 'Green code streams falling under the grid.' },
+  { id: 'board-gold', name: 'Gilded Grid', category: 'board', slot: 'board', look: 'theme-gold', price: { cred: 420 }, rarity: 'legendary', desc: 'Polished gold rails and a slow light sweep.' },
 
-  { id: 'sfx-retro', name: 'Retro Cyber SFX', category: 'audio', slot: 'sfx', look: 'retro', price: { cred: 150, store: store('sfx-retro', 0.99) }, desc: 'Square-wave chiptune sound effects.' },
-  { id: 'haptics-pulse', name: 'Haptic Pulse', category: 'audio', slot: 'haptics', look: 'pulse', price: { cred: 100 }, desc: 'Phone vibration on lock-in, Chain-Fuse and destroy (devices that support it).' },
+  { id: 'sfx-retro', name: 'Retro Cyber SFX', category: 'audio', slot: 'sfx', look: 'retro', price: { cred: 150 }, rarity: 'rare', desc: 'Square-wave chiptune sound effects.' },
+  { id: 'haptics-pulse', name: 'Haptic Pulse', category: 'audio', slot: 'haptics', look: 'pulse', price: { cred: 100 }, rarity: 'common', desc: 'Phone vibration on lock-in, Chain-Fuse and destroy (devices that support it).' },
 
-  { id: 'emblem-bolt', name: 'Bolt Emblem', category: 'profile', slot: 'emblem', look: '⚡', price: { cred: 80 }, desc: 'Shown next to your handle and in the VS screen.' },
-  { id: 'emblem-crown', name: 'Crown Emblem', category: 'profile', slot: 'emblem', look: '♛', price: { cred: 120, store: store('emblem-crown', 0.99) }, desc: 'Shown next to your handle and in the VS screen.' },
-  { id: 'emblem-hourglass', name: 'Hourglass Emblem', category: 'profile', slot: 'emblem', look: '⧗', price: { cred: 80 }, desc: 'Shown next to your handle and in the VS screen.' },
-  { id: 'banner-aurora', name: 'Aurora Banner', category: 'profile', slot: 'banner', look: 'banner-aurora', price: { cred: 120 }, desc: 'Profile banner behind your bot.' },
-  { id: 'banner-circuit', name: 'Circuit Banner', category: 'profile', slot: 'banner', look: 'banner-circuit', price: { cred: 120 }, desc: 'Profile banner behind your bot.' },
-  { id: 'frame-gold', name: 'Gold Badge Frame', category: 'profile', slot: 'frame', look: 'frame-gold', price: { cred: 150 }, desc: 'Gold ring around your bot portrait.' },
+  emblem('emblem-bolt', 'Bolt Emblem', '⚡', 80),
+  emblem('emblem-crown', 'Crown Emblem', '♛', 120, 'rare'),
+  emblem('emblem-hourglass', 'Hourglass Emblem', '⧗', 80),
+  emblem('emblem-star', 'Nova Emblem', '★', 80),
+  emblem('emblem-comet', 'Comet Emblem', '☄', 120, 'rare'),
+  emblem('emblem-swords', 'Crossed Blades', '⚔', 120, 'rare'),
+  emblem('emblem-hexcore', 'Hex Core', '⬢', 160, 'epic'),
+  { id: 'banner-aurora', name: 'Aurora Banner', category: 'profile', slot: 'banner', look: 'banner-aurora', price: { cred: 120 }, rarity: 'common', desc: 'Profile banner behind your bot.' },
+  { id: 'banner-circuit', name: 'Circuit Banner', category: 'profile', slot: 'banner', look: 'banner-circuit', price: { cred: 120 }, rarity: 'common', desc: 'Profile banner behind your bot.' },
+  { id: 'banner-sunset', name: 'Synth Sunset Banner', category: 'profile', slot: 'banner', look: 'banner-sunset', price: { cred: 160 }, rarity: 'rare', desc: 'A neon horizon behind your bot.' },
+  { id: 'banner-ember', name: 'Ember Banner', category: 'profile', slot: 'banner', look: 'banner-ember', price: { cred: 200 }, rarity: 'epic', desc: 'Drifting sparks behind your bot.' },
+  { id: 'frame-gold', name: 'Gold Badge Frame', category: 'profile', slot: 'frame', look: 'frame-gold', price: { cred: 150 }, rarity: 'rare', desc: 'Gold ring around your bot portrait.' },
+  { id: 'frame-neon', name: 'Neon Ring', category: 'profile', slot: 'frame', look: 'frame-neon', price: { cred: 150 }, rarity: 'rare', desc: 'A cyan-and-pink neon ring around your bot portrait.' },
+  { id: 'frame-holo', name: 'Holo Halo', category: 'profile', slot: 'frame', look: 'frame-holo', price: { cred: 260 }, rarity: 'epic', desc: 'A turning rainbow halo around your bot portrait.' },
 
   // Weekly-event exclusives: earned by finishing that event's final tier.
-  { id: 'banner-rift', name: 'Time Rift Banner', category: 'profile', slot: 'banner', look: 'banner-rift', price: null, source: 'event', event: 'ev-rift',
+  { id: 'banner-rift', name: 'Time Rift Banner', category: 'profile', slot: 'banner', look: 'banner-rift', price: null, source: 'event', event: 'ev-rift', rarity: 'epic',
     desc: 'A violet tear in time behind your bot. Time Rift event reward.' },
-  { id: 'emblem-gear', name: 'Gearheart Emblem', category: 'profile', slot: 'emblem', look: '⚙', price: null, source: 'event', event: 'ev-redline',
+  { id: 'emblem-gear', name: 'Gearheart Emblem', category: 'profile', slot: 'emblem', look: '⚙', price: null, source: 'event', event: 'ev-redline', rarity: 'epic',
     desc: 'A brass gear next to your handle. Redline Rally event reward.' },
-  { id: 'board-nebula', name: 'Nebula Grid', category: 'board', slot: 'board', look: 'theme-nebula', price: null, source: 'event', event: 'ev-masters',
+  { id: 'board-nebula', name: 'Nebula Grid', category: 'board', slot: 'board', look: 'theme-nebula', price: null, source: 'event', event: 'ev-masters', rarity: 'legendary',
     desc: 'A drifting starfield under the board. Grid Masters event reward.' },
 
-  { id: 'deck-slot', name: 'Extra deck slot', category: 'convenience', maxOwned: 3, price: { cred: 200, store: store('deck-slot', 0.99) }, desc: 'Save one more deck (up to 3 extra).' },
-  { id: 'replay-export', name: 'Replay export', category: 'convenience', price: { cred: 100 }, desc: 'Download any saved replay as a file to keep or share.' },
+  { id: 'deck-slot', name: 'Extra deck slot', category: 'convenience', maxOwned: 3, price: { cred: 200 }, rarity: 'common', desc: 'Save one more deck (up to 3 extra).' },
+  { id: 'replay-export', name: 'Replay export', category: 'convenience', price: { cred: 100 }, rarity: 'common', desc: 'Download any saved replay as a file to keep or share.' },
 ];
 
 export const itemById = (id: string) => CATALOG.find((i) => i.id === id);
@@ -126,8 +142,23 @@ export function entitlement(w: Wallet, item: ShopItem): EntitlementState {
   return 'available';
 }
 
+// ── Daily deals: three items a day at DEAL_OFF off, picked from the date (same for everyone) ──
+export const DEAL_OFF = 0.3;
+const dayHash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export function dailyDeals(now: Date): ShopItem[] {
+  const pool = CATALOG.filter((i) => i.price && i.category !== 'rig' && !i.maxOwned);
+  const key = dayOf(now);
+  return pool.map((i) => ({ i, k: dayHash(key + i.id) })).sort((a, b) => a.k - b.k).slice(0, 3).map((x) => x.i);
+}
+/** Cred price today: deals are DEAL_OFF cheaper. Without a date, the list price. */
+export function priceOf(item: ShopItem, now?: Date): number {
+  if (!item.price) return 0;
+  return now && dailyDeals(now).some((d) => d.id === item.id) ? Math.round(item.price.cred * (1 - DEAL_OFF) / 5) * 5 : item.price.cred;
+}
+
 export type ShopEvent =
-  | { type: 'buy'; id: string }
+  | { type: 'buy'; id: string; now?: Date }
   | { type: 'grant'; id: string }      // mission or event reward
   | { type: 'equip'; id: string }
   | { type: 'unequip'; slot: EquipSlot };
@@ -149,8 +180,9 @@ export function shopReduce(w: Wallet, e: ShopEvent): Transition {
       if (!item.price) return fail('Event reward: earn it by finishing the event.');
       if (state === 'locked') return fail(`Unlock ${(item.requires ?? []).map((r) => itemById(r)?.name ?? r).join(', ')} first.`);
       if (state !== 'available') return fail('Already owned.');
-      if (w.cred < item.price.cred) return fail(`You need ${item.price.cred - w.cred} more Cred.`);
-      return { wallet: grant({ ...w, cred: w.cred - item.price.cred }, item), ok: true };
+      const cost = priceOf(item, e.now);
+      if (w.cred < cost) return fail(`You need ${cost - w.cred} more Cred.`);
+      return { wallet: grant({ ...w, cred: w.cred - cost }, item), ok: true };
     }
     case 'grant':
       if (state === 'owned' || state === 'equipped') return { wallet: w, ok: true };

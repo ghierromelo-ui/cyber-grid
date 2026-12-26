@@ -1,12 +1,15 @@
-import { BadgeStack, DamageCounter, MasteryTrack } from './MasteryTrack';
-import { hasUnlock, trackFor } from './mastery';
+import { BadgeStack, DamageCounter, Wardrobe } from './MasteryTrack';
+import { TRACKS, hasUnlock, levelOf, masteryOf, trackFor } from './mastery';
 import { BOOT_FRAME, TITLES, bootLogId } from './cosmetics';
-import { BattleHub, LadderInfo } from './BattleHub';
+import { BattleHub } from './BattleHub';
+import { CurrencySheet } from './Currency';
+import { LadderRoad, type LadderJump } from './LadderRoad';
+import { claimableRanks } from './rankRewards';
 import type { PlayRequest } from './App';
 import { kernelLevel } from './kernel';
 import { daysLeft, newLadder, rankLabel, seasonAt } from './ladder';
 import { RankBadge, ShardBar } from './Rewards';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { REPLAY_VERSION, RIGS, type RigId } from '../engine';
 import { Bot, botLine } from './Bot';
 import { audio, useAudioSettings } from './audio';
@@ -19,7 +22,7 @@ import { activeMissions, claim, freshState, type MissionDef } from './missions';
 import { ABOUT_MAX, TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
-import { Shop } from './Shop';
+import { Shop, masteryReady, type ShopCat } from './Shop';
 import { PaintPicker, PaintSheet } from './Customize';
 import { freeRigs, itemById, shopReduce } from './shop';
 
@@ -246,7 +249,7 @@ function DeckSheet({ profile, save, onClose, manage }: { profile: Profile; save:
   );
 }
 
-function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void }) {
+function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void; jump?: LadderJump | null; clearJump?: () => void }) {
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
   const st = profile.stats;
   const mood = st.streak >= 2 ? 'hype' : st.streak <= -2 ? 'worried' : 'idle';
@@ -267,14 +270,17 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
   const evDone = ms.event.tiers.filter((m) => ms.st.claimed.includes(m.id)).length;
   const tips = info.tips;
   const line = !profile.tutorialDone ? greet : tip === 0 ? greet : tips[(tip - 1) % tips.length];
-  const [ladderInfo, setLadderInfo] = useState(false);
+  // After a rank-up, the ladder opens by itself and plays the climb.
+  const [road, setRoad] = useState(!!jump);
   const ladder = profile.ladder ?? newLadder(seasonAt(new Date()).id);
+  const rankReady = claimableRanks(ladder).length;
   return (
     <div className="home fit">
       <div className="h-strip">
-        <button className="hs-rank" id="rank-chip" onClick={() => setLadderInfo(true)} aria-label={`Pulse Ladder: ${rankLabel(ladder)}. Tiers and season`}>
+        <button className={`hs-rank ${rankReady ? 'ready' : ''}`} id="rank-chip" onClick={() => setRoad(true)} aria-label={`Pulse Ladder: ${rankLabel(ladder)}.${rankReady ? ` ${rankReady} rank rewards to claim.` : ''} Open the ladder`}>
           <RankBadge l={ladder} size={34} />
           <span><small>Season {seasonAt(new Date()).id} · {daysLeft(seasonAt(new Date()), new Date())}d left</small><b>{rankLabel(ladder)}</b><ShardBar l={ladder} /></span>
+          {rankReady > 0 && <em className="badge">{rankReady}</em>}
         </button>
         <button className="hs-chip" id="q-missions" onClick={() => go('missions', 'daily')} aria-label={ready ? `Missions: ${ready} ready to claim` : 'Missions'}>
           <svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="16" cy="16" r="11" /><circle cx="16" cy="16" r="6" /><circle cx="16" cy="16" r="1.5" /></svg>
@@ -301,11 +307,11 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
         <button type="button" className="iconbtn paintbtn" id="open-paint" aria-label="Paint your bot" title="Paint your bot" onClick={() => setPaint(true)}>
           <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 4 L28 12 L15 25 L7 17 Z" /><path d="M7 17 Q3 21 5 27 Q11 29 15 25" /></svg>
         </button>
-        {bootLog && <DamageCounter profile={profile} rig={rig} onOpen={() => { if (profile.botRig !== rig) save({ ...profile, botRig: rig }); go('profile', 'bot'); setTimeout(() => document.getElementById('mastery-track')?.scrollIntoView({ block: 'start' }), 120); }} />}
+        {bootLog && <DamageCounter profile={profile} rig={rig} onOpen={() => go('shop', 'mastery')} />}
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
           <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
-          {looks.title && TITLES[looks.title] && <span className="ptitle" id="home-title">{TITLES[looks.title]}</span>}
+          {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" id="home-title" title="Change title" onClick={() => go('profile', 'bot')}>{TITLES[looks.title]}</button>}
         </div>
       </section>
 
@@ -315,7 +321,7 @@ function Home({ profile, save, onPlay, onTutorial, go }: { profile: Profile; sav
           <span><small>Deck</small><b>{active.name}</b></span><i aria-hidden="true">▾</i>
         </button>} />
 
-      {ladderInfo && <LadderInfo ladder={ladder} onClose={() => setLadderInfo(false)} />}
+      {road && <LadderRoad profile={profile} save={save} jump={jump} onClose={() => { setRoad(false); clearJump?.(); }} />}
       {paint && <PaintSheet profile={profile} save={save} rig={rig} onClose={() => setPaint(false)} onShop={() => { setPaint(false); go('shop'); }} />}
       {pick && <DeckSheet profile={profile} save={save} onClose={() => setPick(false)} manage={() => { setPick(false); go('collection', 'decks'); }} />}
     </div>
@@ -437,9 +443,8 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
         <p className="dim"><b>{fuse.name}</b> ({fuse.power} Power). {fuse.text}</p>
       </details>
       <details className="more">
-        <summary>Field notes and counter-play</summary>
+        <summary>Field notes</summary>
         <ul className="tips">{info.tips.map((t) => <li key={t}>{t}</li>)}</ul>
-        <p className="dim"><b>How rivals beat it:</b> {RIGS[rig].counterPlay}</p>
         <p className="dim small">{info.bio}</p>
       </details>
 
@@ -452,7 +457,11 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
           save({ ...profile, botRig: r, active: deck?.id ?? profile.active }); setShot((n) => n + 1); setActing(true); audio.sfx(SIG_SFX[r]);
         }} />
       </section>
-      <MasteryTrack profile={profile} save={save} rig={rig} />
+      <section className="panel" id="look-titles">
+        <span className="p-kicker">Look and titles</span>
+        <p className="dim small">Titles, badges, crests and other rewards you have claimed from the Mastery pass and the Pulse Ladder. Earn more in Shop › Mastery and on the ladder.</p>
+        <Wardrobe profile={profile} save={save} rig={rig} />
+      </section>
       <section className="panel" id="paint-panel">
         <span className="p-kicker">Colours</span>
         <PaintPicker profile={profile} save={save} rig={rig} />
@@ -555,10 +564,26 @@ export function Hub(props: {
   profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string;
   tab: Tab; setTab: (t: Tab) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; onLogout: () => void;
   note?: string | null; clearNote?: () => void;
+  jump?: LadderJump | null; clearJump?: () => void;
 }) {
   const { profile, tab, setTab } = props;
-  const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub }>({ missions: 'daily', collection: 'decks', profile: 'bot' });
+  const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub; shop: ShopCat }>({ missions: 'daily', collection: 'decks', profile: 'bot', shop: 'featured' });
   const [guide, setGuide] = useState(false);
+  const [cur, setCur] = useState<string | null>(null);
+  // In-game notifications: a Mastery level reached opens a banner that leads to the Shop.
+  const [notice, setNotice] = useState<{ rig: RigId; level: number; n: number } | null>(null);
+  const saveRef = useRef(props.save); saveRef.current = props.save;
+  useEffect(() => {
+    const seen = { ...(profile.seenMastery ?? {}) };
+    let hit: { rig: RigId; level: number; n: number } | null = null;
+    for (const t of TRACKS) {
+      const lv = levelOf(t, masteryOf(profile, t.rig).xp);
+      if (lv > (seen[t.rig] ?? 0)) { hit = { rig: t.rig, level: lv, n: lv - (seen[t.rig] ?? 0) }; seen[t.rig] = lv; }
+    }
+    if (hit) { setNotice(hit); audio.sfx('win'); saveRef.current({ ...profile, seenMastery: seen }); }
+  }, [profile]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 6000); return () => clearTimeout(t); }, [notice]);
+  const shopReady = masteryReady(profile);
   useEffect(() => { audio.setSection('menu'); }, []);
   // Each tab opens at the top (and so does the hub right after onboarding).
   useEffect(() => { window.scrollTo(0, 0); }, [tab, subs]);
@@ -570,9 +595,9 @@ export function Hub(props: {
       <Backdrop />
       <header className="dev-top">
         <span className="brand" aria-label="Cyber-Grid"><i aria-hidden="true" />Cyber<b>Grid</b></span>
-        <span className="klpill" id="kl" title="Kernel Level: total cosmetic upgrades across your Modules" aria-label={`Kernel Level ${kernelLevel(profile.collection)}`}><small>KL</small>{kernelLevel(profile.collection)}</span>
-        <span className="credpill dust" id="dust" title="Flux-Dust" aria-label={`${profile.fluxDust ?? 0} Flux-Dust`}><i aria-hidden="true">✦</i>{profile.fluxDust ?? 0}</span>
-        <span className="credpill" id="cred" title="Cred" aria-label={`${profile.cred} Cred`}><i aria-hidden="true">◆</i>{profile.cred}</span>
+        <button type="button" className="klpill" id="kl" title="Kernel Level: what is it?" aria-label={`Kernel Level ${kernelLevel(profile.collection)}. What is it?`} onClick={() => setCur('kl')}><small>KL</small>{kernelLevel(profile.collection)}</button>
+        <button type="button" className="credpill dust" id="dust" title="Flux-Dust: what is it?" aria-label={`${profile.fluxDust ?? 0} Flux-Dust. What is it?`} onClick={() => setCur('dust')}><i aria-hidden="true">✦</i>{profile.fluxDust ?? 0}</button>
+        <button type="button" className="credpill" id="cred" title="Cred: what is it?" aria-label={`${profile.cred} Cred. What is it?`} onClick={() => setCur('cred')}><i aria-hidden="true">◆</i>{profile.cred}</button>
         <button type="button" className="iconbtn" id="open-guide" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
         <SoundToggles compact />
       </header>
@@ -583,17 +608,25 @@ export function Hub(props: {
               <svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[t]}</svg>
               <span>{LABELS[t]}</span>
               {t === 'missions' && ready > 0 && <em className="dot" aria-label={`${ready} ready`}>{ready}</em>}
+              {t === 'shop' && shopReady > 0 && <em className="dot" aria-label={`${shopReady} Mastery rewards ready`}>{shopReady}</em>}
             </button>
           ))}
         </nav>
         <div className="screen" key={tab}>
-          {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} />}
+          {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} />}
           {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
-          {tab === 'shop' && <Shop profile={profile} save={props.save} />}
+          {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} />}
         </div>
       </div>
+      {notice && (
+        <button type="button" className="notice" id="notice" role="status" onClick={() => { setNotice(null); go('shop', 'mastery'); }}>
+          <span className="nt-bot" aria-hidden="true"><Bot rig={notice.rig} mood="hype" size={44} pose="stand" /></span>
+          <span><small>{RIGS[notice.rig].name} Mastery</small><b>Level {notice.level} reached!</b><em>{notice.n > 1 ? `${notice.n} rewards` : 'A reward'} unlocked · claim in the Shop ›</em></span>
+        </button>
+      )}
+      {cur && <CurrencySheet profile={profile} focus={cur} onClose={() => setCur(null)} />}
       {props.note && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sn-title" onClick={props.clearNote}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>

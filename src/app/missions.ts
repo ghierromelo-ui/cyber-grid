@@ -1,12 +1,13 @@
 // ─── Daily and weekly missions, and weekly events ────────────────────────────
-// Three dailies, two weeklies and one weekly event, picked deterministically
+// Four dailies, four weeklies and one weekly event, picked deterministically
 // from the date so every player sees the same set. Missions never require a
 // locked Rig. Events rotate each Monday; their final tier grants a cosmetic
 // that cannot be bought.
 import { PRESETS, type RigId } from '../engine';
 import type { MatchSummary } from './economy';
 
-export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds';
+export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds'
+  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins';
 export interface MissionDef { id: string; text: string; metric: Metric; goal: number; reward: number; needsRig?: RigId; /** Event tiers: exclusive item granted on claim. */ item?: string }
 
 export const DAILY: MissionDef[] = [
@@ -16,6 +17,14 @@ export const DAILY: MissionDef[] = [
   { id: 'd-oc', text: 'Win a match after an accepted Overclock', metric: 'ocWins', goal: 1, reward: 60 },
   { id: 'd-stasis2', text: 'Put 2 enemy Modules in Stasis', metric: 'stasis', goal: 2, reward: 50, needsRig: 'chrono' },
   { id: 'd-mine', text: 'Detonate an Hourglass-Mine', metric: 'detonations', goal: 1, reward: 50, needsRig: 'chrono' },
+  { id: 'd-ladder', text: 'Win a Pulse Ladder match', metric: 'ladderWins', goal: 1, reward: 60 },
+  { id: 'd-power', text: 'Score 80 total Grid Power', metric: 'power', goal: 80, reward: 45 },
+  { id: 'd-high', text: 'Finish a match with 30+ Grid Power', metric: 'highScore', goal: 1, reward: 50 },
+  { id: 'd-big', text: 'Win a match by 10 Power or more', metric: 'bigWins', goal: 1, reward: 60 },
+  { id: 'd-striker', text: 'Win a match with STRIKER-01', metric: 'strikerWins', goal: 1, reward: 50 },
+  { id: 'd-aegis', text: 'Win a match with AEGIS-09', metric: 'aegisWins', goal: 1, reward: 50 },
+  { id: 'd-chrono', text: 'Win a match with CHRONO-07', metric: 'chronoWins', goal: 1, reward: 50, needsRig: 'chrono' },
+  { id: 'd-fuse2', text: 'Land 2 Chain-Fuses', metric: 'fuses', goal: 2, reward: 70 },
 ];
 export const WEEKLY: MissionDef[] = [
   { id: 'w-fuse2', text: 'Trigger 2 Chain-Fuses', metric: 'fuses', goal: 2, reward: 150 },
@@ -23,7 +32,18 @@ export const WEEKLY: MissionDef[] = [
   { id: 'w-win8', text: 'Win 8 matches', metric: 'wins', goal: 8, reward: 200 },
   { id: 'w-play10', text: 'Finish 10 matches', metric: 'finished', goal: 10, reward: 150 },
   { id: 'w-rewind', text: 'Trigger CHRONO-07\'s Temporal Buffer rewind', metric: 'rewinds', goal: 1, reward: 150, needsRig: 'chrono' },
+  { id: 'w-ladder5', text: 'Win 5 Pulse Ladder matches', metric: 'ladderWins', goal: 5, reward: 200 },
+  { id: 'w-breach3', text: 'Win 3 Firewall Breach matches', metric: 'breachWins', goal: 3, reward: 180 },
+  { id: 'w-power', text: 'Score 600 total Grid Power', metric: 'power', goal: 600, reward: 180 },
+  { id: 'w-fuse6', text: 'Land 6 Chain-Fuses', metric: 'fuses', goal: 6, reward: 220 },
+  { id: 'w-big3', text: 'Win 3 matches by 10 Power or more', metric: 'bigWins', goal: 3, reward: 200 },
+  { id: 'w-oc3', text: 'Win 3 matches after an accepted Overclock', metric: 'ocWins', goal: 3, reward: 220 },
+  { id: 'w-aegis', text: 'Win 3 matches with AEGIS-09', metric: 'aegisWins', goal: 3, reward: 180 },
+  { id: 'w-striker', text: 'Win 3 matches with STRIKER-01', metric: 'strikerWins', goal: 3, reward: 180 },
+  { id: 'w-stasis', text: 'Put 8 enemy Modules in Stasis', metric: 'stasis', goal: 8, reward: 180, needsRig: 'chrono' },
 ];
+export const DAILY_COUNT = 4;
+export const WEEKLY_COUNT = 4;
 
 export interface EventDef { id: string; name: string; blurb: string; tiers: MissionDef[] }
 /** Rotates weekly. Tier ids start with 'e-' and reset with the week. */
@@ -67,7 +87,7 @@ function pick(pool: MissionDef[], n: number, key: string) {
 
 export function activeMissions(now: Date, unlocked: RigId[]) {
   const ok = (m: MissionDef) => !m.needsRig || unlocked.includes(m.needsRig);
-  return { daily: pick(DAILY.filter(ok), 3, dayKey(now)), weekly: pick(WEEKLY.filter(ok), 2, weekKey(now)), event: activeEvent(now) };
+  return { daily: pick(DAILY.filter(ok), DAILY_COUNT, dayKey(now)), weekly: pick(WEEKLY.filter(ok), WEEKLY_COUNT, weekKey(now)), event: activeEvent(now) };
 }
 
 /** Roll the state over to the current day/week (progress of expired missions is dropped). */
@@ -92,6 +112,14 @@ const gain = (m: Metric, x: MatchSummary): number => {
     case 'ocWins': return x.won && x.overclock >= 2 ? 1 : 0;
     case 'offMetaWins': return x.won && x.offMeta ? 1 : 0;
     case 'rewinds': return x.rewound ? 1 : 0;
+    case 'ladderWins': return x.won && x.mode === 'ladder' ? 1 : 0;
+    case 'breachWins': return x.won && x.mode === 'breach' ? 1 : 0;
+    case 'bigWins': return x.won && (x.margin ?? 0) >= 10 ? 1 : 0;
+    case 'power': return x.finished ? Math.max(0, x.power ?? 0) : 0;
+    case 'highScore': return x.finished && (x.power ?? 0) >= 30 ? 1 : 0;
+    case 'strikerWins': return x.won && x.rig === 'striker' ? 1 : 0;
+    case 'aegisWins': return x.won && x.rig === 'aegis' ? 1 : 0;
+    case 'chronoWins': return x.won && x.rig === 'chrono' ? 1 : 0;
   }
 };
 

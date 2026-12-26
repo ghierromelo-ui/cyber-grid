@@ -1,37 +1,56 @@
-// ─── Shop tab: free to play. Cred unlocks + cosmetics, event exclusives. ─────
+// ─── Shop tab: free to play. Cred unlocks + cosmetics, Mastery passes, event exclusives. ─────
+// No real money anywhere: every price is Cred earned by playing.
 import { useEffect, useState } from 'react';
 import { PRESETS, RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
 import { CardFace } from './CardView';
 import { EVENTS, activeEvent } from './missions';
+import { MasteryTrack } from './MasteryTrack';
+import { TRACKS, masteryOf, pendingLevels, progress, trackFor } from './mastery';
 import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from './profile';
-import { CATALOG, entitlement, shopReduce, type ShopCategory, type ShopItem } from './shop';
+import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type ShopCategory, type ShopItem } from './shop';
 
-type Cat = ShopCategory | 'featured' | 'event';
-const CATS: { id: Cat; label: string }[] = [
-  { id: 'featured', label: 'Featured' }, { id: 'rig', label: 'Frames' }, { id: 'skin', label: 'Rig skins' }, { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' },
-  { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' }, { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
+export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event';
+const CATS: { id: ShopCat; label: string }[] = [
+  { id: 'featured', label: 'Featured' }, { id: 'mastery', label: 'Mastery' }, { id: 'rig', label: 'Frames' }, { id: 'skin', label: 'Rig skins' },
+  { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' }, { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' },
+  { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
+const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
 
-function Preview({ item }: { item: ShopItem }) {
+/** Mastery rewards waiting to be claimed, across every Rig with a track. */
+export const masteryReady = (p: Profile) => TRACKS.reduce((a, t) => a + pendingLevels(p, t.rig).length, 0);
+
+function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
+  const sz = big ? 150 : 74;
   switch (item.category) {
-    case 'skin': return <span className="sp-bot"><Bot rig={item.rig!} mood="idle" size={74} pose="stand" skin={item.look} /></span>;
+    case 'rig': return <span className="sp-bot"><Bot rig={item.rig!} mood="idle" size={sz} pose="hero" /></span>;
+    case 'skin': return <span className="sp-bot"><Bot rig={item.rig!} mood="idle" size={sz} pose="stand" skin={item.look} /></span>;
     case 'foil': return item.id.startsWith('fork-')
       ? <span className={`sp-card fork-prev fk-${item.id.slice(5)}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>
       : <span className={`sp-card ${item.look}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>;
     case 'board': return <span className={`sp-board board ${item.look}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={i === 4 ? 'p1' : i === 2 ? 'p2' : ''} />)}</span>;
-    case 'profile': return <span className={`sp-prof ${item.slot === 'banner' ? item.look : ''} ${item.slot === 'frame' ? `portrait ${item.look}` : ''}`}>{item.slot === 'emblem' ? <b className="emblem big">{item.look}</b> : <Bot rig="striker" mood="idle" size={54} pose="stand" />}</span>;
+    case 'profile': return <span className={`sp-prof ${item.slot === 'banner' ? item.look : ''}`}>{item.slot === 'emblem' ? <b className="emblem big">{item.look}</b> : <span className={`portrait ${item.slot === 'frame' ? item.look : ''}`}><Bot rig="striker" mood="idle" size={big ? 110 : 54} pose="stand" /></span>}</span>;
     case 'audio': return <span className="sp-icon" aria-hidden="true">{item.slot === 'sfx' ? '♫' : '〰'}</span>;
     default: return <span className="sp-icon" aria-hidden="true">{item.id === 'deck-slot' ? '+1' : '⇩'}</span>;
   }
 }
 
-export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) => void }) {
-  const [cat, setCat] = useState<Cat>('featured');
+function hoursToMidnight(now: Date) {
+  const m = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return Math.max(1, Math.ceil((m.getTime() - now.getTime()) / 36e5));
+}
+
+export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Profile; save: (p: Profile) => void; cat: ShopCat; setCat: (c: ShopCat) => void; onCurrency?: (id: string) => void }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
+  useEffect(() => { if (!flash) return; const id = setTimeout(() => setFlash(null), 1400); return () => clearTimeout(id); }, [flash]);
   const w = walletOf(profile);
+  const now = new Date();
+  const deals = dailyDeals(now);
+  const [mrig, setMrig] = useState<RigId>(trackFor(profile.botRig) ? profile.botRig : TRACKS[0]?.rig ?? 'striker');
 
   const apply = (p: Profile, item: ShopItem) => {
     // Unlocking a Rig also hands you its starter deck (if you have a free deck slot).
@@ -41,9 +60,10 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     return p;
   };
   const buy = (item: ShopItem) => {
-    const t = shopReduce(w, { type: 'buy', id: item.id });
+    const t = shopReduce(w, { type: 'buy', id: item.id, now });
     if (!t.ok) { setMsg(t.error ?? 'Could not buy that.'); audio.sfx('blocked'); return; }
-    audio.sfx('buff');
+    audio.sfx('fuse');
+    setFlash(item.id);
     setMsg(item.category === 'rig' ? `${item.name} unlocked! Its starter deck is in Collection.` : `${item.name} is yours.`);
     save(apply(withWallet(profile, t.wallet), item));
   };
@@ -59,88 +79,180 @@ export function Shop({ profile, save }: { profile: Profile; save: (p: Profile) =
     }
   };
 
-  // Featured: this week's event exclusive, then the cheapest things you can buy now.
-  const evId = activeEvent(new Date()).id;
-  const shelf = CATALOG.filter((i) => i.category !== 'rig');
-  const showShelf = cat !== 'rig';
-  const list = cat === 'featured'
-    ? [...shelf.filter((i) => i.event === evId), ...shelf.filter((i) => i.price && entitlement(w, i) === 'available').sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 5)]
-    : shelf.filter((i) => (cat === 'event' ? i.source === 'event' : i.category === cat));
-  return (
-    <div className="shop">
-      <header className="pg-head">
-        <h2>Shop</h2>
-        <p className="dim">Spend the Cred you earn. Everything here is cosmetic or convenience: never Power, Energy, cards or Rigs, and nothing random. Every Rig unlocks free with Cred.</p>
-      </header>
-
-      <div className="filters scroller" role="tablist">
-        {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.label}</button>)}
+  const Action = ({ item }: { item: ShopItem }) => {
+    const st = entitlement(w, item);
+    const count = w.owned[item.id] ?? 0;
+    const cost = priceOf(item, now);
+    const deal = item.price && cost < item.price.cred;
+    return (
+      <div className="si-act">
+        {st === 'locked' && !item.price && <span className="lockline">Event reward · {EVENTS.find((e) => e.id === item.event)?.name ?? 'weekly event'}</span>}
+        {st === 'locked' && item.price && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
+        {st === 'available' && item.price && (
+          <button className="primary buybtn" id={`buy-${item.id}`} disabled={profile.cred < cost} onClick={() => buy(item)}>
+            {deal && <s>{item.price.cred}</s>}<i aria-hidden="true">◆</i>{cost}{item.maxOwned && count ? ` (${count}/${item.maxOwned})` : ''}
+          </button>
+        )}
+        {(st === 'owned' || st === 'equipped') && item.slot && (
+          <button className={st === 'equipped' ? 'primary' : 'ghostbtn'} aria-pressed={st === 'equipped'} onClick={() => equip(item)}>{st === 'equipped' ? 'Equipped' : 'Equip'}</button>
+        )}
+        {st === 'owned' && !item.slot && <span className="owned-note">Owned{item.maxOwned ? ` ${count}/${item.maxOwned}` : ''}</span>}
       </div>
-      {(cat === 'featured' || cat === 'rig') && (() => {
-        const offers = CATALOG.filter((i) => i.category === 'rig' && i.rig && (cat === 'rig' || entitlement(w, i) === 'available'));
-        if (!offers.length) return cat === 'rig' ? <p className="dim">Every frame is unlocked.</p> : null;
-        return (
-          <div className={`rigoffers ${offers.length > 1 ? 'scroller' : ''}`}>
-            {offers.map((it) => {
-              const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
-              return (
-                <section key={it.id} className={`rigoffer ${st}`}>
-                  <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
-                  <div>
-                    <span className="p-kicker">{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
-                    <h3>{RIGS[r].name}</h3>
-                    <p>{it.desc}</p>
-                    {st === 'available' ? (
-                      <>
-                        <span className="m-bar big" aria-label={`${Math.min(profile.cred, cost)} of ${cost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / cost) * 100)}%` }} /></span>
-                        <div className="row">
-                          <button className="primary" id={`buy-${it.id}`} disabled={profile.cred < cost} onClick={() => buy(it)}>Unlock · {cost} Cred</button>
-                          <span className="dim">{profile.cred >= cost ? 'Ready to unlock.' : `${cost - profile.cred} Cred to go.`}</span>
-                        </div>
-                      </>
-                    ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Collection.</p>}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        );
-      })()}
+    );
+  };
+  const Item = ({ item, tag }: { item: ShopItem; tag?: string }) => {
+    const st = entitlement(w, item);
+    return (
+      <article className={`sitem ra-${item.rarity ?? 'common'} ${st} ${item.source === 'event' ? 'ev' : ''} ${flash === item.id ? 'bought' : ''}`} id={`item-${item.id}`}>
+        <Preview item={item} />
+        {tag && <span className="si-tag">{tag}</span>}
+        <span className="si-rar">{RARITY_LABEL[item.rarity ?? 'common']}</span>
+        <div className="si-text">
+          <b>{item.name}</b>
+          {item.rig && <span className="dim small"> {RIGS[item.rig as RigId].name}</span>}
+          <p>{item.desc}</p>
+        </div>
+        <Action item={item} />
+        {flash === item.id && <span className="si-burst" aria-hidden="true" />}
+      </article>
+    );
+  };
 
+  // Featured spotlight: this week's event exclusive, else the rarest thing you can buy now.
+  const ev = activeEvent(now);
+  const shelf = CATALOG.filter((i) => i.category !== 'rig');
+  const order = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
+  const spot = shelf.find((i) => i.event === ev.id && entitlement(w, i) === 'locked')
+    ?? [...shelf].filter((i) => entitlement(w, i) === 'available').sort((a, b) => order[a.rarity ?? 'common'] - order[b.rarity ?? 'common'])[0];
+  const picks = shelf.filter((i) => i.price && entitlement(w, i) === 'available' && !deals.includes(i) && i !== spot).sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 6);
+  const list = cat === 'event' ? shelf.filter((i) => i.source === 'event') : shelf.filter((i) => i.category === cat);
+  const mReady = masteryReady(profile);
 
-      {showShelf && <div className="shopgrid">
-        {list.map((item) => {
-          const st = entitlement(w, item);
-          const count = w.owned[item.id] ?? 0;
+  const rigOffers = (all: boolean) => {
+    const offers = CATALOG.filter((i) => i.category === 'rig' && i.rig && (all || entitlement(w, i) === 'available'));
+    if (!offers.length) return all ? <p className="dim">Every frame is unlocked.</p> : null;
+    return (
+      <div className={`rigoffers ${offers.length > 1 ? 'scroller' : ''}`}>
+        {offers.map((it) => {
+          const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
           return (
-            <article key={item.id} className={`sitem ${st} ${item.source === 'event' ? 'ev' : ''}`} id={`item-${item.id}`}>
-              <Preview item={item} />
-              <div className="si-text">
-                <b>{item.name}</b>
-                {item.rig && <span className="dim"> · {RIGS[item.rig as RigId].name}</span>}
-                <p>{item.desc}</p>
+            <section key={it.id} className={`rigoffer ${st} r-${r}`}>
+              <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
+              <div>
+                <span className="p-kicker">{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
+                <h3>{RIGS[r].name}</h3>
+                <p>{it.desc}</p>
+                {st === 'available' ? (
+                  <>
+                    <span className="m-bar big" aria-label={`${Math.min(profile.cred, cost)} of ${cost} Cred`}><i style={{ width: `${Math.min(100, (profile.cred / cost) * 100)}%` }} /></span>
+                    <div className="row">
+                      <button className="primary" id={`buy-${it.id}`} disabled={profile.cred < cost} onClick={() => buy(it)}>Unlock · ◆ {cost}</button>
+                      <span className="dim">{profile.cred >= cost ? 'Ready to unlock.' : `${cost - profile.cred} Cred to go.`}</span>
+                    </div>
+                  </>
+                ) : <p className="owned-note">Unlocked. Pick it in Profile, or build a deck for it in Collection.</p>}
               </div>
-              <div className="si-act">
-                {st === 'locked' && !item.price && <span className="lockline">Event reward · {EVENTS.find((e) => e.id === item.event)?.name ?? 'weekly event'}</span>}
-                {st === 'locked' && item.price && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
-                {st === 'available' && item.price && (
-                  <button className="primary" disabled={profile.cred < item.price.cred} onClick={() => buy(item)}>{item.price.cred} Cred{item.maxOwned && count ? ` (${count}/${item.maxOwned})` : ''}</button>
-                )}
-                {st === 'available' && item.price?.store && (
-                  // Optional store purchase for cosmetics. No payment provider is connected in the web build.
-                  <button className="ghostbtn storebtn" disabled title="Store purchases arrive with the mobile apps" data-sku={item.price.store.sku}>
-                    ${item.price.store.usd.toFixed(2)} · in the app
-                  </button>
-                )}
-                {(st === 'owned' || st === 'equipped') && item.slot && (
-                  <button className={st === 'equipped' ? 'primary' : 'ghostbtn'} aria-pressed={st === 'equipped'} onClick={() => equip(item)}>{st === 'equipped' ? 'Equipped' : 'Equip'}</button>
-                )}
-                {st === 'owned' && !item.slot && <span className="owned-note">Owned{item.maxOwned ? ` ${count}/${item.maxOwned}` : ''}</span>}
-              </div>
-            </article>
+            </section>
           );
         })}
-      </div>}
+      </div>
+    );
+  };
+
+  const MasteryPromo = () => {
+    const t = trackFor(mrig); if (!t) return null;
+    const pr = progress(t, masteryOf(profile, mrig).xp);
+    return (
+      <button type="button" className={`mpromo r-${mrig} ${mReady ? 'ready' : ''}`} id="mastery-promo" onClick={() => setCat('mastery')}>
+        <span className="mp-bot"><Bot rig={mrig} mood={mReady ? 'happy' : 'idle'} size={120} pose="hero" /></span>
+        <span className="mp-text">
+          <span className="p-kicker">Mastery pass · free</span>
+          <b>{RIGS[mrig].name} Mastery</b>
+          <span className="mp-lv">Level <em>{pr.level}</em> / {pr.max}</span>
+          <span className="m-bar big"><i style={{ width: `${pr.next ? (pr.into / pr.need) * 100 : 100}%` }} /></span>
+          <span className="mp-cta">{mReady ? `${mReady} reward${mReady > 1 ? 's' : ''} ready to claim ›` : 'See all 30 rewards ›'}</span>
+        </span>
+        {mReady > 0 && <em className="badge big">{mReady}</em>}
+      </button>
+    );
+  };
+
+  return (
+    <div className="shop">
+      <header className="shop-hero">
+        <div>
+          <h2>Shop</h2>
+          <p>Earned in matches, never bought with money. Looks only: nothing here changes Power.</p>
+        </div>
+        <button type="button" className="sh-cred" id="shop-cred" onClick={() => onCurrency?.('cred')} aria-label={`${profile.cred} Cred. What is Cred?`}>
+          <small>Your Cred</small><b><i aria-hidden="true">◆</i>{profile.cred.toLocaleString()}</b>
+        </button>
+      </header>
+
+      <div className="filters scroller shop-cats" role="tablist">
+        {CATS.map((c) => (
+          <button key={c.id} role="tab" id={`shop-${c.id}`} aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>
+            {c.label}{c.id === 'mastery' && mReady > 0 && <em className="dot">{mReady}</em>}
+          </button>
+        ))}
+      </div>
+
+      {cat === 'featured' && (
+        <>
+          {spot && (
+            <section className={`spotlight ra-${spot.rarity ?? 'common'}`} id="spotlight">
+              <span className="spot-shine" aria-hidden="true" />
+              <span className="spot-prev"><Preview item={spot} big /></span>
+              <div className="spot-text">
+                <span className="p-kicker">{spot.source === 'event' ? `This week's event exclusive · ${ev.name}` : 'Spotlight'}</span>
+                <h3>{spot.name}</h3>
+                <span className="si-rar">{RARITY_LABEL[spot.rarity ?? 'common']}</span>
+                <p>{spot.desc}</p>
+                <Action item={spot} />
+              </div>
+            </section>
+          )}
+          <MasteryPromo />
+          <section className="deals" aria-labelledby="deals-title">
+            <div className="sec-head"><h3 id="deals-title">Daily deals</h3><span className="deal-clock">{Math.round(DEAL_OFF * 100)}% off · new deals in {hoursToMidnight(now)}h</span></div>
+            <div className="shopgrid">{deals.map((d) => <Item key={d.id} item={d} tag={`−${Math.round(DEAL_OFF * 100)}%`} />)}</div>
+          </section>
+          {rigOffers(false)}
+          {picks.length > 0 && (
+            <section aria-labelledby="picks-title">
+              <div className="sec-head"><h3 id="picks-title">Within reach</h3><span className="dim small">Cheapest things you can buy next</span></div>
+              <div className="shopgrid">{picks.map((i) => <Item key={i.id} item={i} />)}</div>
+            </section>
+          )}
+        </>
+      )}
+
+      {cat === 'mastery' && (
+        <section className="mpass">
+          <p className="dim">Each frame has a free 30-level Mastery pass. Earn Telemetry XP by playing that frame, then claim each reward here when you're ready.</p>
+          <div className="filters" role="tablist" aria-label="Frame">
+            {(Object.keys(RIGS) as RigId[]).map((r) => (
+              <button key={r} role="tab" aria-selected={mrig === r} className={`chip ${mrig === r ? 'on' : ''}`} disabled={!trackFor(r)} onClick={() => setMrig(r)}>
+                {RIGS[r].name}{!trackFor(r) && ' · soon'}{trackFor(r) && pendingLevels(profile, r).length > 0 && <em className="dot">{pendingLevels(profile, r).length}</em>}
+              </button>
+            ))}
+          </div>
+          {trackFor(mrig) && (() => {
+            const n = pendingLevels(profile, mrig).length;
+            return (
+              <div className={`mp-banner r-${mrig}`}>
+                <span className="mp-bot"><Bot rig={mrig} mood={n ? 'happy' : 'idle'} size={130} pose="hero" /></span>
+                <span><span className="p-kicker">Free pass · 30 levels</span><b>{RIGS[mrig].name} Mastery</b><small>{n ? `${n} reward${n > 1 ? 's' : ''} waiting. Tap a glowing level or Claim All.` : 'Play this frame to earn Telemetry XP.'}</small></span>
+              </div>
+            );
+          })()}
+          <MasteryTrack profile={profile} save={save} rig={mrig} />
+          <p className="dim small">Equip what you unlock in Profile › My bot › Look and titles.</p>
+        </section>
+      )}
+
+      {cat === 'rig' && rigOffers(true)}
+      {cat !== 'featured' && cat !== 'mastery' && cat !== 'rig' && <div className="shopgrid">{list.map((item) => <Item key={item.id} item={item} />)}</div>}
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

@@ -5,6 +5,7 @@
 // particles and the master chassis), a CSS class, or an audio cue.
 import type { RigId } from '../engine';
 import type { RewardType } from './mastery';
+import { LADDER_TITLES } from './rankRewards';
 
 /** Every file under assets/cosmetics, by path relative to it (e.g. "emotes/calculated.svg") → URL. */
 const URLS = import.meta.glob<string>('./assets/cosmetics/**/*.{svg,png}', { eager: true, import: 'default', query: '?url' });
@@ -21,6 +22,7 @@ export const TITLES: Record<string, string> = {
   'title.first-strike-specialist': 'First-Strike Specialist',
   'title.combo-architect': 'Combo Architect',
   'title.unstoppable-bus': 'Unstoppable Bus',
+  ...LADDER_TITLES,
 };
 export interface Badge { name: string; src: string; cls: string; animated: boolean }
 /** Avatar badges (front layer) and crests (back layer) on profile and lobby cards. */

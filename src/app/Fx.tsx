@@ -1,5 +1,6 @@
 // ─── Shared visual FX: animated cyberspace backdrop + sound toggles ──────────
 import { useMemo, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { audio, useAudioSettings } from './audio';
 
 /** Layered animated backdrop: perspective data-floor, drifting motes, light beams. */
@@ -56,4 +57,9 @@ export function Seg<T extends string>({ id, value, set, items }: { id: string; v
       ))}
     </div>
   );
+}
+
+/** Render full-screen layers at the page root, so no scrolling screen or sticky header can clip or cover them. */
+export function Portal({ children }: { children: ReactNode }) {
+  return typeof document === 'undefined' ? <>{children}</> : createPortal(children, document.body);
 }

@@ -118,7 +118,7 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
   }
 
   const credTotal = cred.reduce((a, l) => a + l.amount, 0);
-  const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals));
+  const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals), x.mode);
   p = recordMatch(p, {
     at: now.getTime(), rig: x.loadout.rig, rival: x.rival, outcome, reason: r.reason, you: r.scores.p1, them: r.scores.p2,
     stakes: r.stakes, cred: credTotal, credLines: cred, fuses: x.fuses, rewound: r.rewound === 'p1', replay: x.log,

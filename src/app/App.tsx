@@ -9,6 +9,7 @@ import { STRENGTHS, botFor, matchRating, newLadder, seasonAt } from './ladder';
 import { breachNodes, modeDef, type ModeId, type PortSetup } from './modes';
 import { looksFor, useProfile, type Profile, type SavedLoadout } from './profile';
 import { settleMatch, withSeason } from './settle';
+import type { LadderJump } from './LadderRoad';
 
 /** What the Battle Hub asks for. */
 export type PlayRequest =
@@ -65,6 +66,8 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   latest.current = { started, screen, tab, match, matchId, tutorial, loadoutId, replay, setup };
   // Season rollover: pay the finished season when the hub opens.
   const [seasonNote, setSeasonNote] = useState<string | null>(null);
+  // A rank-up in the last match(es): the ladder plays the climb when the hub opens.
+  const [jump, setJump] = useState<LadderJump | null>(null);
   useEffect(() => {
     if (!profile || screen !== 'hub') return;
     const r = withSeason(profile);
@@ -103,6 +106,8 @@ export function App({ saved }: { saved: Partial<Saved> }) {
       mode: st.mode, result: r, loadout: l, rival: rival ?? log?.p2.rig ?? st.rival, rivalRating: st.rating, fuses, log: verified(log, r), tel, node,
     });
     save(next);
+    const sh = report.shards;
+    if (sh && sh.after.rank > sh.before.rank) setJump((j) => ({ from: j ? Math.min(j.from, sh.before.rank) : sh.before.rank, to: sh.after.rank }));
     return report;
   };
 
@@ -113,12 +118,12 @@ export function App({ saved }: { saved: Partial<Saved> }) {
         rivalLabel={setup ? `${modeDef(setup.mode).name} · ${botFor(setup.rating).label}` : undefined}
         ai={setup ? botFor(setup.rating) : undefined} rematchLabel={setup?.mode === 'breach' ? 'Retry node' : setup?.mode === 'port' ? 'Run lobby again' : 'Play again'}
         bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)} emotes={profile.unlocks?.filter((u) => u.startsWith('emote.'))}
-        onFinish={onFinish} onRematch={tutorial ? () => play({ mode: 'ladder' }) : rematch} onExit={() => { setScreen('hub'); setMatch(null); }} />
+        onFinish={onFinish} onRematch={tutorial ? () => play({ mode: 'ladder' }) : rematch} onExit={() => { if (jump) setTab('home'); setScreen('hub'); setMatch(null); }} />
     );
   }
   return (
     <Hub profile={profile} save={save} mode={link.mode} saving={link.saving} status={link.status}
       tab={tab} setTab={setTab} onPlay={play} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }}
-      note={seasonNote} clearNote={() => setSeasonNote(null)} />
+      note={seasonNote} clearNote={() => setSeasonNote(null)} jump={jump} clearJump={() => setJump(null)} />
   );
 }

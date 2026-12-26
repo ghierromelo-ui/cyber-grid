@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from '
 import { FUSES, MODULES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Loadout, type RigId } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { audio } from './audio';
+import { Portal } from './Fx';
 import { TIPS } from './tips';
 import { applyPreset, deletePreset, savePreset } from './presets';
 import { moduleSlotsOf } from './profile';
@@ -85,6 +86,9 @@ export function BigCard({ id, pr }: { id: string; pr?: ModuleProgress }) {
 export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[]; start: number; active?: Loadout; onClose: () => void; kit?: Kit }) {
   const [i, setI] = useState(start);
   const [flip, setFlip] = useState(false);
+  // Upgrade celebration over the card: tier name, rings and sparks.
+  const [fx, setFx] = useState<{ n: number; label: string; sub: string; tier: number } | null>(null);
+  useEffect(() => { if (!fx) return; const t = setTimeout(() => setFx(null), 2600); return () => clearTimeout(t); }, [fx]);
   const card = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   const id = ids[i];
@@ -117,7 +121,7 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
   };
   const rig = (fuse ?? m)!.rig;
   return (
-    <div className={`inspector ${rig ? `r-${rig}` : 'neutral'}`} role="dialog" aria-modal="true" aria-labelledby="ci-name" onPointerDown={down} onPointerUp={up}>
+    <Portal><div className={`inspector ${rig ? `r-${rig}` : 'neutral'}`} role="dialog" aria-modal="true" aria-labelledby="ci-name" onPointerDown={down} onPointerUp={up}>
       <div className="in-glow" aria-hidden="true" />
       <div className="in-top">
         <span className="dim small">{i + 1} / {ids.length}</span>
@@ -125,7 +129,7 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
       </div>
       <div className="in-stage">
         <button className="iconbtn in-nav" aria-label="Previous card" onClick={() => go(-1)}>‹</button>
-        <div className={`ci-card ${flip ? 'flipped' : ''}`} key={id} ref={card} onPointerMove={tilt} onPointerLeave={untilt}>
+        <div className={`ci-card ${flip ? 'flipped' : ''} ${fx ? `upgrading t${fx.tier}` : ''}`} key={id} ref={card} onPointerMove={tilt} onPointerLeave={untilt}>
           {!flip ? <div className="ci-front" key="f"><BigCard id={id} pr={kit && m ? progressOf(kit.profile.collection, m.id) : undefined} /></div> : <div className="ci-back" key="b">
             <b>{(fuse ?? m)!.name}</b>
             {fuse && <p>Pieces: {fuse.pieces.map((p) => moduleDef(p).name).join(' + ')}, in a row, column or diagonal.</p>}
@@ -137,6 +141,14 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
           </div>}
         </div>
         <button className="iconbtn in-nav" id="ci-next" aria-label="Next card" onClick={() => go(1)}>›</button>
+        {fx && (
+          <div className={`upfx t${fx.tier}`} key={fx.n} aria-hidden="true">
+            <i className="uf-ring" /><i className="uf-ring r2" /><i className="uf-ring r3" /><i className="uf-flash" />
+            <span className="uf-rays" />
+            <span className="uf-sparks">{Array.from({ length: 18 }, (_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>
+            <span className="uf-text"><small>{fx.sub}</small><b>{fx.label}</b><em>{'◆'.repeat(Math.max(0, fx.tier))}</em></span>
+          </div>
+        )}
       </div>
       <div className="in-info" key={`t${id}`}>
         <h2 id="ci-name">{(fuse ?? m)!.name}</h2>
@@ -148,15 +160,15 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
         </p>
         <p className="in-text">{(fuse ?? m)!.text}</p>
         {active && m && <p className="dim small">{copies ? `In your active deck${copies > 1 ? ` ×${copies}` : ''}.` : m.rig && m.rig !== active.rig ? `Only for ${RIGS[m.rig].name} decks.` : 'Not in your active deck.'}</p>}
-        {kit && m && <KernelPanel kit={kit} id={m.id} />}
+        {kit && m && <KernelPanel kit={kit} id={m.id} onFx={(label, sub, tier) => { setFlip(false); document.querySelector('.inspector')?.scrollTo({ top: 0, behavior: 'smooth' }); setFx((f) => ({ n: (f?.n ?? 0) + 1, label, sub, tier })); }} />}
         <p className="dim small in-hint">Tilt the card, tap it to flip, swipe for the next one.</p>
       </div>
-    </div>
+    </div></Portal>
   );
 }
 
 /** Upgrade, Fork and Mastery: purely cosmetic, paid with Sync-Bits and Flux-Dust. */
-function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
+function KernelPanel({ kit, id, onFx }: { kit: Kit; id: string; onFx?: (label: string, sub: string, tier: number) => void }) {
   const { profile, save } = kit;
   const pr = progressOf(profile.collection, id);
   const dust = profile.fluxDust ?? 0, ubits = profile.syncBitsUniversal ?? 0, rerolls = profile.forkRerollCoins ?? 0;
@@ -170,7 +182,7 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
   const left = pool.filter((k) => !pr.forks?.includes(k)).length;
   // A Reroll Coin works on the Fork on display, else the newest one.
   const target = pr.show && pr.forks?.includes(pr.show) ? pr.show : pr.last && pr.forks?.includes(pr.last) ? pr.last : undefined;
-  const commit = (r: { purse: Purse; ok: boolean; error?: string }, ok: string, opts: { cred?: number; surge?: 'upgrade' | 'fork' } = {}) => {
+  const commit = (r: { purse: Purse; ok: boolean; error?: string }, ok: string, opts: { cred?: number; surge?: 'upgrade' | 'fork'; fx?: [string, string, number] } = {}) => {
     if (!r.ok) { setMsg(r.error ?? 'Not yet.'); audio.sfx('debuff'); return; }
     let p: Profile = { ...profile, fluxDust: r.purse.dust, syncBitsUniversal: r.purse.ubits, forkRerollCoins: r.purse.rerolls, collection: r.purse.collection, cred: profile.cred + (opts.cred ?? 0) };
     let note = ok;
@@ -180,7 +192,8 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
       p = c.profile;
       for (const g of c.gains) note += ` +${g.xp} ${RIGS[g.rig].name} Mastery XP${g.to > g.from ? ` (Lv ${g.to}!)` : ''}.`;
     }
-    save(p); setMsg(note); audio.sfx('buff');
+    save(p); setMsg(note);
+    if (opts.fx) { onFx?.(...opts.fx); audio.sfx('fuse'); setTimeout(() => audio.sfx('win'), 450); } else audio.sfx('buff');
   };
   const show = (key: string) => save({ ...profile, collection: { ...purse.collection, [id]: { ...pr, show: key } } });
   return (
@@ -196,7 +209,7 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
         <div className="kp-up">
           <span><b>Next: {next.name}</b> <small className="dim">{next.blurb}</small></span>
           <button className="primary" id="kp-upgrade" disabled={pr.bits + ubits < next.bits || dust < next.dust}
-            onClick={() => commit(upgrade(purse, id), `Upgraded to ${next.name}! Kernel Level +${next.kl}.`, { surge: 'upgrade' })}>
+            onClick={() => commit(upgrade(purse, id), `Upgraded to ${next.name}! Kernel Level +${next.kl}.`, { surge: 'upgrade', fx: [next.name, 'Upgraded', pr.tier + 1] })}>
             Upgrade · {next.bits} Bits · {next.dust} Dust
           </button>
         </div>
@@ -207,7 +220,7 @@ function KernelPanel({ kit, id }: { kit: Kit; id: string }) {
             <button className="primary" id="kp-fork" disabled={!left} onClick={() => {
               const r = fork(purse, id, ctx);
               const cred = (r.levels ?? []).reduce((a, l) => a + masteryReward(l).cred, 0);
-              commit(r, r.key ? `Forked: ${forkName(r.key)}!` : '', { cred, surge: 'fork' });
+              commit(r, r.key ? `Forked: ${forkName(r.key)}!` : '', { cred, surge: 'fork', fx: r.key ? [forkName(r.key), 'Forked', MAX_TIER] : undefined });
             }}>Fork · {FORK_COST.bits} Bits · {FORK_COST.dust} Dust</button>
           </div>
           {target && (

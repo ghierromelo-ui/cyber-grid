@@ -51,26 +51,26 @@ read `fuseDef(id)`.
 
 Free paints (`src/app/paints.ts`) work on every frame with no extra art.
 
-## Shop items and store offers
+## Shop items
 
-Every Shop item has a Cred price (`price.cred`), or is an event reward with
-`price: null`. A cosmetic item may also carry an optional store offer:
-
-```ts
-price: { cred: 250, store: { sku: 'cg.cosmetic.fork-chrome', usd: 1.99 } }
-```
+Add an entry to `CATALOG` in `src/app/shop.ts`. Shop items cost Cred; weekly
+event exclusives have `price: null`, `source: 'event'` and the event id. Give
+each item a `rarity` (common, rare, epic, legendary): it sets the card trim in
+the Shop. Three items a day are on a daily deal (`dailyDeals`, 30% off), picked
+from the date so every player sees the same deals.
 
 Rules, enforced by `src/app/progression.test.ts`:
 
-- Store offers are allowed only on `STORE_CATEGORIES` (skins, Fork and foil
-  frames, arena themes, SFX/haptics, profile items, deck slots). Never on Rigs.
-- Every item stays buyable with Cred, so nothing is money-only.
+- There are no real-money prices: a price is `{ cred }` and nothing else.
 - Cred, Clock-Shards, Sync-Bits, Flux-Dust and Kernel Level are never sold.
+- Nothing sold changes Power, Bandwidth, cards or match rules, and nothing is random.
 
-The web build has no payment provider, so store buttons show as disabled
-("in the app"). When the game is wrapped for iOS/Android, wire the SKUs to the
-platform store billing and grant the item through `shopReduce` on a verified
-receipt.
+## Pulse Ladder rank rewards
+
+`src/app/rankRewards.ts` lists what each rank pays (`rankRewards`). Every rank
+from 2 to 100 pays once per season, the first time it is reached; tier starts
+unlock a title (`TIER_TITLES`). Players claim them on the ladder road, which
+opens on its own after a rank-up.
 
 ## Fork frames
 
@@ -99,7 +99,7 @@ Tracks are data, not code. To add one:
 2. Add a track to `tracks` in `src/app/data/rig_mastery_config.json`, with
    `rigId` set to the Rig's name (`"AEGIS-09"`), its XP weights, surges (passive
    keys, Overclocked-turn tags, collection tags) and 30 `levels`.
-   `xpRequired` is cumulative; `isClaimable: false` grants the level automatically.
+   `xpRequired` is cumulative; `isClaimable: false` would grant the level automatically; the shipped track keeps every level manual, so players claim each reward themselves.
 3. Give new unlock ids a look: titles, badges, emotes and battle toggles in
    `src/app/cosmetics.ts`; Rig paints (shaders, chassis palettes, master
    chassis with an `aura`) in `src/app/paints.ts` with `unlock` and `rigs`; Fork

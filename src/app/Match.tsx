@@ -752,7 +752,9 @@ export function MatchScreen(props: MatchProps) {
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
             {!tutorial && report && <RewardReport report={report} stakes={result.stakes} fuses={fuseCount.current} />}
             <div className="row">
-              <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Battle Hub</button>
+              {report?.shards && report.shards.after.rank > report.shards.before.rank
+                ? <button className="primary climb" id="to-ladder" onClick={props.onExit}>Climb to rank {report.shards.after.rank} ›</button>
+                : <button className="ghostbtn" id="to-hub" onClick={props.onExit}>Battle Hub</button>}
               {props.replay && <button className="ghostbtn" id="review" onClick={() => setReview(true)}>Review grid</button>}
               <button className="primary" id="rematch" onClick={props.onRematch} autoFocus>{tutorial ? 'Play a real match' : props.rematchLabel ?? 'Rematch'}</button>
             </div>
