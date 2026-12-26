@@ -19,6 +19,8 @@ import chronoWin from '../app/assets/chrono-win.webp';
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const art = (id: string) => cardArt[`../app/assets/cards/${id}.webp`];
 const PLAY = './play/';
+const TRAILER = './media/trailer.mp4';
+const TRAILER_POSTER = './media/trailer-poster.jpg';
 const RIG_ORDER: RigId[] = ['striker', 'aegis', 'chrono'];
 const RIG_ART: Record<RigId, string> = { striker: strikerArt, aegis: aegisArt, chrono: chronoArt };
 const RIG_WIN: Record<RigId, string> = { striker: strikerWin, aegis: aegisWin, chrono: chronoWin };
@@ -36,14 +38,22 @@ function useAccount() {
   return { session: s, ready, email: s?.user.email ?? null };
 }
 
-/** Reveal sections as they scroll in (respects reduced motion through CSS). */
+/** Reveal sections as they scroll in (respects reduced motion through CSS).
+ *  Marks with a data attribute, which React never resets on re-render, and also
+ *  watches for sections that appear later (such as the loaded leaderboard). */
 function useReveal() {
   useEffect(() => {
-    const els = document.querySelectorAll('.rv');
-    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    const show = (e: Element) => e.setAttribute('data-in', '');
+    if (!('IntersectionObserver' in window)) {
+      const all = () => document.querySelectorAll('.rv:not([data-in])').forEach(show);
+      all(); const mo = new MutationObserver(all); mo.observe(document.body, { childList: true, subtree: true }); return () => mo.disconnect();
+    }
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } }), { threshold: 0.12 });
+    const seen = new WeakSet<Element>();
+    const scan = () => document.querySelectorAll('.rv:not([data-in])').forEach((e) => { if (!seen.has(e)) { seen.add(e); io.observe(e); } });
+    scan();
+    const mo = new MutationObserver(scan); mo.observe(document.body, { childList: true, subtree: true });
+    return () => { io.disconnect(); mo.disconnect(); };
   }, []);
 }
 
@@ -217,6 +227,29 @@ function Frames() {
   );
 }
 
+/** The trailer: a still until pressed, then plays with sound. Nothing downloads before that. */
+function Trailer() {
+  const v = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState<'idle' | 'playing' | 'ended'>('idle');
+  const play = () => { const el = v.current; if (!el) return; el.currentTime = state === 'ended' ? 0 : el.currentTime; setState('playing'); void el.play(); };
+  return (
+    <div className={`s-trailer rv ${state}`}>
+      <video ref={v} id="trailer-video" src={TRAILER} poster={TRAILER_POSTER} preload="none" playsInline controls={state === 'playing'}
+        onEnded={() => setState('ended')} aria-label="Cyber-Grid trailer" />
+      {state !== 'playing' && (
+        <div className="s-trailer-over">
+          <button className="s-play" id="trailer-play" onClick={play} aria-label={state === 'ended' ? 'Watch the trailer again' : 'Play the trailer'}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
+          </button>
+          {state === 'ended'
+            ? <div className="s-trailer-end"><b>Ready to jack in?</b><a className="s-btn primary" href={PLAY}>Play free now</a></div>
+            : <span className="s-trailer-tag">Watch the trailer · 0:24</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Leaderboard() {
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   useEffect(() => { void topPlayers(10).then(setRows); }, []);
@@ -274,7 +307,7 @@ export function Site() {
   }, []);
   const season = seasonAt(new Date());
   const counts = { modules: MODULES.length, fuses: FUSES.length, frames: RIG_ORDER.length };
-  const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const nav = [['#trailer', 'Trailer'], ['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
     <>
@@ -315,19 +348,29 @@ export function Site() {
                   ? <a className="s-btn ghost xl" href={PLAY}>Continue as {acct.email.split('@')[0]}</a>
                   : <button className="s-btn ghost xl" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
               </div>
+              <a className="s-watch" id="hero-trailer" href="#trailer" onClick={() => setTimeout(() => document.getElementById('trailer-play')?.click(), 600)}>
+                <span aria-hidden="true">▶</span> Watch the trailer
+              </a>
               <ul className="s-proof">
                 <li><b>3 min</b> matches</li><li><b>{counts.frames}</b> bot frames</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
               </ul>
             </div>
             <div className="s-hero-art">
-              <img className="s-bot l" src={aegisArt} alt="" aria-hidden="true" />
-              <img className="s-bot r" src={chronoArt} alt="" aria-hidden="true" />
-              <img className="s-bot c" src={strikerArt} alt="STRIKER-01, AEGIS-09 and CHRONO-07, the three bot frames" />
               <DemoBoard />
+              <div className="s-bots">
+                <img className="s-bot l" src={aegisArt} alt="" aria-hidden="true" />
+                <img className="s-bot r" src={chronoArt} alt="" aria-hidden="true" />
+                <img className="s-bot c" src={strikerArt} alt="STRIKER-01, AEGIS-09 and CHRONO-07, the three bot frames" />
+              </div>
             </div>
           </div>
-          <a className="s-scroll" href="#how" aria-label="Scroll to how to play"><i /></a>
+          <a className="s-scroll" href="#trailer" aria-label="Scroll to the trailer"><i /></a>
         </section>
+
+        {/* Trailer */}
+        <Section id="trailer" kicker="Official trailer" title={<>Enter <span>the Grid.</span></>} className="s-trailer-sec">
+          <Trailer />
+        </Section>
 
         {/* How to play */}
         <Section id="how" kicker="How a match plays" title={<>Five turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
