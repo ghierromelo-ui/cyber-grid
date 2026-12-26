@@ -50,7 +50,7 @@ export interface EventDef { id: string; name: string; blurb: string; tiers: Miss
 export const EVENTS: EventDef[] = [
   { id: 'ev-rift', name: 'Time Rift', blurb: 'The grid is unstable this week. Keep playing to seal the rift.', tiers: [
     { id: 'e-rift-1', text: 'Finish 4 matches', metric: 'finished', goal: 4, reward: 60 },
-    { id: 'e-rift-2', text: 'Land 3 Chain-Fuses', metric: 'fuses', goal: 3, reward: 100 },
+    { id: 'e-rift-2', text: 'Land 3 Chain-Fuses', metric: 'fuses', goal: 3, reward: 100, item: 'back-rift' },
     { id: 'e-rift-3', text: 'Win 5 matches', metric: 'wins', goal: 5, reward: 120, item: 'banner-rift' },
   ] },
   { id: 'ev-redline', name: 'Redline Rally', blurb: 'Overclock pays double glory. Push the stakes.', tiers: [

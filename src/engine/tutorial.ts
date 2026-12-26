@@ -29,7 +29,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { turn: 1, phase: 'info', title: 'Welcome, Operator',
     text: 'You and the Rival share these 9 tiles. The match lasts 5 turns. At the end, whoever has more total Power on the grid wins.' },
   { turn: 1, phase: 'info', title: 'Cost and Power',
-    text: 'Top-left number on a card: its cost. Yellow number: its Power. You get 1 Bandwidth to spend on Turn 1, 2 on Turn 2, and so on.' },
+    text: 'Cyan ◆ number (top-left): what the card costs. Gold number: its Power, which adds to your score. The orb at the bottom shows your Bandwidth to spend: 1 on Turn 1, 2 on Turn 2, and so on.' },
   { turn: 1, phase: 'plan', title: 'Play your first Module',
     text: 'Drag Pulse-1 onto the glowing tile 7 (bottom left), then press Lock in.',
     expect: [{ defId: 'pulse-1', tile: 7 }] },

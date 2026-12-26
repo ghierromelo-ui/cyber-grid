@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PRESETS, RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
+import { CardBack } from './CardBack';
 import { CardFace } from './CardView';
 import { EVENTS, activeEvent } from './missions';
 import { MasteryTrack } from './MasteryTrack';
@@ -14,7 +15,7 @@ import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type S
 export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event';
 const CATS: { id: ShopCat; label: string }[] = [
   { id: 'featured', label: 'Featured' }, { id: 'mastery', label: 'Mastery' }, { id: 'rig', label: 'Frames' }, { id: 'skin', label: 'Rig skins' },
-  { id: 'foil', label: 'Card foils' }, { id: 'board', label: 'Grids' }, { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' },
+  { id: 'foil', label: 'Card foils' }, { id: 'cardback', label: 'Card backs' }, { id: 'board', label: 'Grids' }, { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' },
   { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
 const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
@@ -30,6 +31,7 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
     case 'foil': return item.id.startsWith('fork-')
       ? <span className={`sp-card fork-prev fk-${item.id.slice(5)}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>
       : <span className={`sp-card ${item.look}`}><span className="card mini"><CardFace defId="pulse-3" /></span></span>;
+    case 'cardback': return <span className={`sp-cback ${big ? 'big' : ''}`}><CardBack id={item.look} /></span>;
     case 'board': return <span className={`sp-board board ${item.look}`} aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={i === 4 ? 'p1' : i === 2 ? 'p2' : ''} />)}</span>;
     case 'profile': return <span className={`sp-prof ${item.slot === 'banner' ? item.look : ''}`}>{item.slot === 'emblem' ? <b className="emblem big">{item.look}</b> : <span className={`portrait ${item.slot === 'frame' ? item.look : ''}`}><Bot rig="striker" mood="idle" size={big ? 110 : 54} pose="stand" /></span>}</span>;
     case 'audio': return <span className="sp-icon" aria-hidden="true">{item.slot === 'sfx' ? '♫' : '〰'}</span>;

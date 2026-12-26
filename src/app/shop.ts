@@ -8,9 +8,9 @@
 //     and nothing is random: daily deals rotate by date, the same for everyone.
 import { RIGS, type RigId } from '../engine';
 
-export type ShopCategory = 'rig' | 'skin' | 'foil' | 'board' | 'audio' | 'profile' | 'convenience';
+export type ShopCategory = 'rig' | 'skin' | 'foil' | 'cardback' | 'board' | 'audio' | 'profile' | 'convenience';
 export type EquipSlot =
-  | `skin:${RigId}` | 'foil' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
+  | `skin:${RigId}` | 'foil' | 'cardback' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
 export type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface ShopItem {
@@ -99,7 +99,19 @@ export const CATALOG: ShopItem[] = [
   { id: 'frame-neon', name: 'Neon Ring', category: 'profile', slot: 'frame', look: 'frame-neon', price: { cred: 150 }, rarity: 'rare', desc: 'A cyan-and-pink neon ring around your bot portrait.' },
   { id: 'frame-holo', name: 'Holo Halo', category: 'profile', slot: 'frame', look: 'frame-holo', price: { cred: 260 }, rarity: 'epic', desc: 'A turning rainbow halo around your bot portrait.' },
 
+  // Card backs: the face-down side of your Modules, seen when cards land before the reveal.
+  { id: 'back-circuit', name: 'Gold Circuit', category: 'cardback', slot: 'cardback', look: 'back-circuit', price: { cred: 120 }, rarity: 'common', desc: 'Gold traces on deep teal.' },
+  { id: 'back-chevron', name: 'Pulse Chevron', category: 'cardback', slot: 'cardback', look: 'back-chevron', price: { cred: 120 }, rarity: 'common', desc: 'Mint chevrons racing upward.' },
+  { id: 'back-hive', name: 'Neon Hive', category: 'cardback', slot: 'cardback', look: 'back-hive', price: { cred: 160 }, rarity: 'rare', desc: 'A magenta honeycomb.' },
+  { id: 'back-striker', name: 'Blade Edge', category: 'cardback', slot: 'cardback', look: 'back-striker', price: { cred: 180 }, rarity: 'rare', desc: 'Slash marks in STRIKER-01 crimson and steel.' },
+  { id: 'back-aegis', name: 'Shell Plate', category: 'cardback', slot: 'cardback', look: 'back-aegis', price: { cred: 180 }, rarity: 'rare', desc: 'Armour plating in AEGIS-09 blue.' },
+  { id: 'back-chrono', name: 'Clockwork', category: 'cardback', slot: 'cardback', look: 'back-chrono', price: { cred: 180 }, rarity: 'rare', desc: 'Turning dials in CHRONO-07 violet.' },
+  { id: 'back-ember', name: 'Ember Core', category: 'cardback', slot: 'cardback', look: 'back-ember', price: { cred: 240 }, rarity: 'epic', desc: 'Molten rays around a burning core.' },
+  { id: 'back-signal', name: 'Deep Signal', category: 'cardback', slot: 'cardback', look: 'back-signal', price: { cred: 400 }, rarity: 'legendary', desc: 'A starfield with a slow neon shimmer.' },
+
   // Weekly-event exclusives: earned by finishing that event's final tier.
+  { id: 'back-rift', name: 'Rift Back', category: 'cardback', slot: 'cardback', look: 'back-rift', price: null, source: 'event', event: 'ev-rift', rarity: 'epic',
+    desc: 'A violet tear in time on every card back. Time Rift event reward.' },
   { id: 'banner-rift', name: 'Time Rift Banner', category: 'profile', slot: 'banner', look: 'banner-rift', price: null, source: 'event', event: 'ev-rift', rarity: 'epic',
     desc: 'A violet tear in time behind your bot. Time Rift event reward.' },
   { id: 'emblem-gear', name: 'Gearheart Emblem', category: 'profile', slot: 'emblem', look: '⚙', price: null, source: 'event', event: 'ev-redline', rarity: 'epic',
@@ -209,13 +221,13 @@ export const lookFor = (w: Wallet | undefined, slot: EquipSlot) => {
 
 /** Everything cosmetic the player has equipped, resolved for rendering. */
 export interface Looks {
-  skin?: string; foil?: string; board?: string; sfx?: string; haptics?: string; emblem?: string; banner?: string; frame?: string;
+  skin?: string; foil?: string; cardback?: string; board?: string; sfx?: string; haptics?: string; emblem?: string; banner?: string; frame?: string;
   /** Rig Mastery cosmetics: aura overlay, title, badge, hit VFX, Chain-Fuse stinger, board trim. */
   palette?: string; aura?: string; finisher?: string; visor?: string; title?: string; badge?: string; crest?: string; hitFx?: string; stinger?: string; trim?: string;
 }
 export function looksOf(w: Wallet, rig: RigId): Looks {
   return {
-    skin: lookFor(w, `skin:${rig}`), foil: lookFor(w, 'foil'), board: lookFor(w, 'board'), sfx: lookFor(w, 'sfx'),
+    skin: lookFor(w, `skin:${rig}`), foil: lookFor(w, 'foil'), cardback: lookFor(w, 'cardback'), board: lookFor(w, 'board'), sfx: lookFor(w, 'sfx'),
     haptics: lookFor(w, 'haptics'), emblem: lookFor(w, 'emblem'), banner: lookFor(w, 'banner'), frame: lookFor(w, 'frame'),
   };
 }

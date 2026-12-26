@@ -20,6 +20,8 @@ import type { ModeId } from './modes';
 import type { Looks } from './shop';
 import { RIG_INFO, RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
+import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
+import { Matchmaking } from './Matchmaking';
 
 const TURN_SECONDS = 30;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,6 +137,8 @@ export function MatchScreen(props: MatchProps) {
   const dragRef = useRef<{ uid: string; x0: number; y0: number; active: boolean } | null>(null);
   // ── Presentation state (VFX, intro, banners) ──
   const [intro, setIntro] = useState(true);
+  // Matchmaking screen first (not in the tutorial), then the VS intro.
+  const [searching, setSearching] = useState(!tutorial);
   const [rivalLine] = useState(() => { const l = RIG_INFO[match.players.p2.rig].rivalLines; return l[Math.floor(Math.random() * l.length)]; });
   const [turnFx, setTurnFx] = useState<number | null>(null);
   const [revealFx, setRevealFx] = useState(0);
@@ -171,14 +175,14 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Intro: VS splash with both signature moves ──
   useEffect(() => {
-    if (!intro) return;
+    if (!intro || searching) return;
     audio.sfx('turn');
     const a = setTimeout(() => audio.sfx(SIG_SFX[props.bot.rig]), 650);
     const b = setTimeout(() => audio.sfx(SIG_SFX[rival.rig]), 1100);
     const c = setTimeout(() => setIntro(false), reduced ? 600 : 4300);
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intro]);
+  }, [intro, searching]);
   // ── Turn banner + card deal each new planning phase ──
   useEffect(() => {
     if (intro || playback || recap || match.phase !== 'planning' || bannerTurn.current === match.turn) return;
@@ -463,6 +467,22 @@ export function MatchScreen(props: MatchProps) {
     return { ...describeDef(u.defId), lines: br.lines, owner: u.owner === 'p1' ? 'Yours' : 'Rival' };
   }, [inspect, view]);
 
+  const myBack = props.looks?.cardback ?? DEFAULT_BACK;
+  const rivalBack = RIG_BACK[rival.rig] ?? DEFAULT_BACK;
+  const backOf = (p: PlayerId) => (p === 'p1' ? myBack : rivalBack);
+  // Cards that land face down at the reveal and flip one by one: tiles still to be placed this turn.
+  const facedown = useMemo(() => {
+    const m = new Map<TileId, PlayerId[]>();
+    if (!playback) return m;
+    let steps = 0;
+    playback.events.forEach((e, i) => {
+      if (e.kind === 'step') steps++;
+      if (steps > 1 || i <= playback.idx || (e.kind !== 'place' && e.kind !== 'collide')) return;
+      const t = e.tiles[0];
+      if (t && !m.has(t)) m.set(t, e.kind === 'collide' ? ['p1', 'p2'] : [e.owner ?? 'p1']);
+    });
+    return m;
+  }, [playback]);
   const byCost = (a: Card, b: Card) => moduleDef(a.defId).cost - moduleDef(b.defId).cost;
   const plannedPower = plan.reduce((n, p) => n + moduleDef(handCardDef(p.cardUid) ?? 'pulse-1').power, 0);
   const canAfford = me.hand.some((c) => !plannedCards.has(c.uid) && moduleDef(c.defId).cost <= bwLeft);
@@ -504,7 +524,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2" key={`s2${sc.p2}`}>{sc.p2}</b>
-                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span></span>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span></span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
           </section>
@@ -530,7 +550,9 @@ export function MatchScreen(props: MatchProps) {
                     aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
                     onPointerEnter={(e) => e.pointerType === 'mouse' && u && setInspect({ kind: 'unit', uid: u.uid })}>
                     <span className="tnum">{t}</span>
-                    {u && <span className="unit"><UnitFace s={view} u={u} /></span>}
+                    {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} /></span>}
+                    {u && lit && ev?.kind === 'place' && <span className="flipout" key={`fo${playback?.idx}`}><CardBack id={backOf(u.owner)} /></span>}
+                    {!u && facedown.has(t) && <span className={`fdown n${facedown.get(t)!.length}`}>{facedown.get(t)!.map((p) => <CardBack key={p} id={backOf(p)} className={p} />)}</span>}
                     {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
                     {pins.filter((p) => p.tile === t).map((p) => {
@@ -643,15 +665,13 @@ export function MatchScreen(props: MatchProps) {
             )}
           </section>
 
-          <div className="handbar">
-            <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
-              {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
-              <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
-            </span>
-            {plan.length > 0 && <span className="proj">+{plannedPower} ⚡ planned</span>}
-            {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
-              disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
-          </div>
+          {(plan.length > 0 || (!tutorial && emotes.length > 0)) && (
+            <div className="handbar">
+              {plan.length > 0 && <span className="proj">+{plannedPower} ⚡ planned</span>}
+              {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
+                disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
+            </div>
+          )}
 
           <section className="hand" aria-label="Your hand">
             {me.hand.map((c, i) => (
@@ -678,9 +698,14 @@ export function MatchScreen(props: MatchProps) {
                 <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
               </>
             ) : (
+              <>
+              <span className={`bworb ${bwLeft === 0 ? 'empty' : ''}`} role="img" aria-label={`Bandwidth: ${bwLeft} of ${me.bandwidth} left to spend`} title="Bandwidth left to spend this turn">
+                <b>{bwLeft}</b><small>of {me.bandwidth} ◆</small>
+              </span>
               <button className={`primary ${plan.length && planning ? 'armed' : ''}`} id="lock" onClick={lockIn} disabled={!planning || (tutorial && !tutorialReady)}>
                 Lock in{planning && !tutorial ? ` · ${Math.max(0, timeLeft)}s` : ''}
               </button>
+              </>
             )}
           </section>
         </div>
@@ -707,7 +732,10 @@ export function MatchScreen(props: MatchProps) {
       {ocFx && (
         <div className={`ocfx ${ocFx.by}`} aria-hidden="true"><span>Overclock</span><b>{ocFx.stakes}x</b></div>
       )}
-      {intro && (
+      {searching && (
+        <Matchmaking name={props.bot.name} rig={props.bot.rig} looks={props.looks} modeLabel={props.rivalLabel ?? props.modeLabel} rivalRig={rival.rig} rivalBack={rivalBack} onDone={() => setSearching(false)} />
+      )}
+      {intro && !searching && (
         <div className="vs-intro" role="dialog" aria-label="Match start" onClick={() => setIntro(false)}>
           <div className="vs-side p1">
             <Bot rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood="idle" size={170} action={sigMove(props.bot.rig)} />

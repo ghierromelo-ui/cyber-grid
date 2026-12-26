@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
+import { CardBack } from './CardBack';
 import { CardFace } from './CardView';
 import { TITLES } from './cosmetics';
 import { PaintPicker } from './Customize';
@@ -38,12 +39,13 @@ const DEFAULT_PREVIEW: Partial<Record<EquipSlot, (rig: RigId) => ReactNode>> = {
   banner: (rig) => <span className="sp-prof lk-plain"><span className="portrait"><Bot rig={rig} mood="idle" size={54} pose="stand" /></span></span>,
   frame: (rig) => <span className="sp-prof"><span className="portrait"><Bot rig={rig} mood="idle" size={54} pose="stand" /></span></span>,
   emblem: () => <span className="sp-icon lk-none" aria-hidden="true">–</span>,
+  cardback: () => <span className="sp-cback"><CardBack /></span>,
   foil: () => <span className="sp-card"><span className="card mini"><CardFace defId="pulse-3" /></span></span>,
   board: () => <span className="sp-board board" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} className={i === 4 ? 'p1' : i === 2 ? 'p2' : ''} />)}</span>,
   sfx: () => <span className="sp-icon" aria-hidden="true">♪</span>,
   haptics: () => <span className="sp-icon lk-none" aria-hidden="true">–</span>,
 };
-const DEFAULT_NAME: Partial<Record<EquipSlot, string>> = { banner: 'Standard', frame: 'No frame', emblem: 'No emblem', foil: 'Standard', board: 'Classic grid', sfx: 'Standard sounds', haptics: 'Off' };
+const DEFAULT_NAME: Partial<Record<EquipSlot, string>> = { banner: 'Standard', frame: 'No frame', emblem: 'No emblem', cardback: 'Standard Grid', foil: 'Standard', board: 'Classic grid', sfx: 'Standard sounds', haptics: 'Off' };
 
 /** One cosmetic slot: Default, then every item for it. */
 function Locker({ profile, save, slot, title, note, onShop }: {
@@ -119,6 +121,7 @@ export function StyleView({ profile, save, onShop, onEdit }: { profile: Profile;
       </section>
       <h3 className="style-h">Matches</h3>
       {L('foil', 'Card finish', 'The border on every Module you play.')}
+      {L('cardback', 'Card back', 'The face-down side of your cards: shown when they land on the grid, before the reveal.')}
       {L('board', 'Battle grid', 'The 3x3 board your matches are played on.')}
       {L('sfx', 'Sound effects')}
       {L('haptics', 'Vibration', 'Phones that support it buzz on lock-in, Chain-Fuse and destroy.')}

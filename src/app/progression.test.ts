@@ -76,7 +76,7 @@ describe('non-pay-to-win guarantees', () => {
   });
   it('no shop item touches match rules', () => {
     const cats = new Set(CATALOG.map((i) => i.category));
-    expect([...cats].every((c) => ['rig', 'skin', 'foil', 'board', 'audio', 'profile', 'convenience'].includes(c))).toBe(true);
+    expect([...cats].every((c) => ['rig', 'skin', 'foil', 'cardback', 'board', 'audio', 'profile', 'convenience'].includes(c))).toBe(true);
   });
 });
 
