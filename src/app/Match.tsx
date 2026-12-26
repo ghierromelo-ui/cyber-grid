@@ -552,24 +552,8 @@ export function MatchScreen(props: MatchProps) {
         </div>
       )}
 
-          <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-            <div className="dock-mid">
-              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span>
-                {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
-                  disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
-              </div>
-              {arming ? <div className="bubble emote" aria-live="polite"><img src={emoteById(arming)?.src} alt="" /> Tap a tile to pin {emoteById(arming)?.name}. <button className="linkbtn" onClick={() => setArming(null)}>Cancel</button></div>
-                : <div className="bubble" aria-live="polite">{myLine}</div>}
-              <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
-                {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
-                <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
-              </span>
-            </div>
-            <div className="score p1" key={`s1${sc.p1}`} aria-label="Your Grid Power">{sc.p1}</div>
-          </section>
-
-          <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''}`} aria-live="polite">
+          <div className="dockwrap">
+          <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''} ${ev ? 'live' : 'over'}`} aria-live="polite">
             {ev ? (
               <p className={`narrate ${ev.kind} ${ev.owner ?? ''}`} key={`n${playback?.idx}`}>{ev.kind === 'step' ? <b>{ev.text}</b> : ev.detail ?? ev.text}</p>
             ) : cryoFor ? (
@@ -590,6 +574,23 @@ export function MatchScreen(props: MatchProps) {
               <span className="dim">Drag a card onto a tile, or tap a card then a tile. Tap anything on the grid to inspect it.</span>
             )}
           </section>
+          <section className="dock" aria-label="Your bot">
+            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+            <div className="dock-mid">
+              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span>
+                {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
+                  disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
+              </div>
+              {arming ? <div className="bubble emote" aria-live="polite"><img src={emoteById(arming)?.src} alt="" /> Tap a tile to pin {emoteById(arming)?.name}. <button className="linkbtn" onClick={() => setArming(null)}>Cancel</button></div>
+                : <div className="bubble" aria-live="polite">{myLine}</div>}
+              <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
+                {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
+                <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
+              </span>
+            </div>
+            <div className="score p1" key={`s1${sc.p1}`} aria-label="Your Grid Power">{sc.p1}</div>
+          </section>
+          </div>
 
           <section className="hand" aria-label="Your hand">
             {me.hand.map((c, i) => (

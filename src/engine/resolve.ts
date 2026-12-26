@@ -283,14 +283,23 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   for (const fu of fused) {
     const fd = fuseDef(fu.defId);
     if (fd.onFuse === 'omni') {
-      const victims = enemyNeighbours(s, fu).filter((e) => power(s, e) <= 3);
+      const victims = crosshair(s, fu.tile, fu.owner, 'row');
       fuseActions.push(() => {
         for (const v of victims) {
           if (!s.units[v.uid]) continue;
           if (isIndestructible(s, v)) {
             emit({ kind: 'blocked', text: `${cap(whose(v))} survives OMNI-BLADE`, tiles: [v.tile], owner: v.owner, detail: `${cap(at(v))} is protected, so OMNI-BLADE can't destroy it.` });
-          } else { removeUnit(s, v, gone); emit({ kind: 'destroy', text: `OMNI-BLADE shreds ${whose(v)}`, tiles: [v.tile], owner: v.owner, detail: `OMNI-BLADE destroys enemy neighbours with 3 Power or less: ${at(v)} is gone.` }); }
+          } else { removeUnit(s, v, gone); emit({ kind: 'destroy', text: `OMNI-BLADE shreds ${whose(v)}`, tiles: [v.tile], owner: v.owner, detail: `OMNI-BLADE destroys every enemy in its row: ${at(v)} is gone.` }); }
         }
+      });
+    } else if (fd.onFuse === 'rail') {
+      // Strongest enemy with 15 Power or less (ties: lowest tile number).
+      const v = unitsOf(s, opponent(fu.owner)).filter((e) => power(s, e) <= 15).sort((x, y) => power(s, y) - power(s, x) || x.tile - y.tile)[0];
+      if (v) fuseActions.push(() => {
+        if (!s.units[v.uid]) return;
+        if (isIndestructible(s, v)) {
+          emit({ kind: 'blocked', text: `${cap(whose(v))} survives RAIL-BEAM`, tiles: [v.tile], owner: v.owner, detail: `RAIL-BEAM targets the strongest enemy with 15 Power or less, but ${at(v)} is protected.` });
+        } else { removeUnit(s, v, gone); emit({ kind: 'destroy', text: `RAIL-BEAM vaporises ${whose(v)}`, tiles: [v.tile], owner: v.owner, detail: `RAIL-BEAM destroys the strongest enemy with 15 Power or less: ${at(v)} is gone.` }); }
       });
     } else if (fd.onFuse === 'zero') {
       const victims = unitsOf(s, opponent(fu.owner));

@@ -78,11 +78,11 @@ export const MODULES: ModuleDef[] = [
 
 export const FUSES: FuseDef[] = [
   { id: 'omni-blade', name: 'OMNI-BLADE', pieces: ['edge-blade', 'arc-blade', 'lance-blade'], power: 14, rig: 'striker',
-    keywords: [], onFuse: 'omni', text: 'On-Fuse: destroys adjacent enemies with 3 or less Power.' },
+    keywords: [], onFuse: 'omni', text: 'On-Fuse: destroys every enemy in its row.' },
   { id: 'zero-kelvin', name: 'ZERO-KELVIN', pieces: ['cryo-spike', 'barrier-bit', 'glitch-mine'], power: 10, rig: 'aegis',
     keywords: [], onFuse: 'zero', text: 'On-Fuse: -2 Power to every enemy on the board.' },
   { id: 'rail-beam', name: 'RAIL-BEAM', pieces: ['pulse-1', 'pulse-2', 'pulse-3'], power: 15, rig: null,
-    keywords: ['indestructible', 'undebuffable'], onFuse: 'rail', text: 'Pure raw power. Cannot be debuffed or destroyed.' },
+    keywords: ['indestructible', 'undebuffable'], onFuse: 'rail', text: 'On-Fuse: destroys the strongest enemy with 15 Power or less. Cannot be debuffed or destroyed.' },
   { id: 'paradox-edge', name: 'PARADOX-EDGE', pieces: ['tick-lock', 'haste-bus', 'cadence-blade'], power: 9, rig: 'chrono',
     keywords: [], onFuse: 'paradox', text: 'On-Fuse: -5 Power to the strongest enemy in its row or column. A 5-Power afterimage strikes again at the end of next turn.' },
 ];

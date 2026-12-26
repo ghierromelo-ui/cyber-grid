@@ -2153,3 +2153,15 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
   .match .actions button{min-height:38px}
   .match .coach{max-height:60dvh;overflow-y:auto}
 }
+
+/* Card details never cover the grid: during planning they sit over your bot's
+   strip (nothing to tap there); the replay narration still floats above it. */
+.match .dockwrap{position:relative;flex:none}
+.match .inspect.over{top:0;bottom:0;max-height:none;display:flex;flex-direction:column;justify-content:center;padding:6px 12px;font-size:13px;line-height:1.3;z-index:4}
+.match .inspect.over b{font-size:14px}
+.match .inspect.over .lines{max-height:2.8em;overflow-y:auto}
+.match .inspect.over.empty{display:none}
+@media (orientation: landscape) and (max-height: 600px) {
+  .match .inspect.over{position:absolute;top:0;bottom:0}
+  .match .inspect.live{position:static}
+}

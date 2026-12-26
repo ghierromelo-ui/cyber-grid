@@ -20,9 +20,9 @@ export const TUTORIAL_P2 = ['hydro-node', 'pulse-2', 'pulse-1', 'pulse-3', 'edge
 export const TUTORIAL_RIVAL: Record<number, { defId: string; tile: TileId }[]> = {
   1: [{ defId: 'hydro-node', tile: 1 }],
   2: [{ defId: 'pulse-2', tile: 6 }],
-  3: [{ defId: 'pulse-1', tile: 3 }],
-  4: [{ defId: 'pulse-1', tile: 5 }, { defId: 'pulse-3', tile: 9 }],
-  5: [{ defId: 'arc-blade', tile: 8 }],
+  3: [{ defId: 'pulse-1', tile: 8 }],
+  4: [{ defId: 'pulse-1', tile: 4 }, { defId: 'pulse-3', tile: 9 }],
+  5: [{ defId: 'arc-blade', tile: 1 }],
 };
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
@@ -41,18 +41,18 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { turn: 2, phase: 'info', title: 'Destroyed!',
     text: 'The Hydro-Node hit 0 Power and was destroyed. Tip: tap any card on the grid to see its Power.' },
   { turn: 3, phase: 'plan', title: 'Same tile?',
-    text: 'Play Lance-Blade on tile 3. If both players pick the same tile, the more expensive card gets it.',
-    expect: [{ defId: 'lance-blade', tile: 3 }] },
+    text: 'Play Lance-Blade on tile 8, straight below your Arc-Blade. If both players pick the same tile, the more expensive card gets it.',
+    expect: [{ defId: 'lance-blade', tile: 8 }] },
   { turn: 3, phase: 'info', title: 'Tile won',
-    text: 'The Rival tried tile 3 too, with a cheaper card. Your Lance-Blade won the tile and their card went back to their hand.' },
+    text: 'The Rival tried tile 8 too, with a cheaper card. Your Lance-Blade won the tile and their card went back to their hand.' },
   { turn: 4, phase: 'plan', title: 'Chain-Fuse',
-    text: 'Three Blades in a row fuse into one big card. Play Edge-Blade on tile 1 and Volt-Node on tile 4. Then press Overclock to double the stakes, and Lock in.',
-    expect: [{ defId: 'edge-blade', tile: 1 }, { defId: 'volt-node', tile: 4 }], overclock: true },
+    text: 'Three Blades in a line fuse into one big card. Play Edge-Blade on the middle tile 5 and Volt-Node on tile 3. Then press Overclock to double the stakes, and Lock in.',
+    expect: [{ defId: 'edge-blade', tile: 5 }, { defId: 'volt-node', tile: 3 }], overclock: true },
   { turn: 4, phase: 'info', title: 'OMNI-BLADE!',
-    text: 'Your Blades fused into OMNI-BLADE: 14 Power on one tile, and two tiles freed. The Rival accepted your Overclock, so this match is worth double.' },
+    text: 'Your Blades fused into OMNI-BLADE: 14 Power on tile 5, and it destroyed every Rival card in its row. The Rival accepted your Overclock, so this match is worth double.' },
   { turn: 5, phase: 'plan', title: 'The finisher',
-    text: 'Last turn! Giga-Core has 10 Power but loses Power next to empty tiles. Play it on the middle tile 5, then Lock in.',
-    expect: [{ defId: 'giga-core', tile: 5 }] },
+    text: 'Last turn! Giga-Core has 10 Power but loses Power next to empty tiles. Play it on tile 2, between your Volt-Node and OMNI-BLADE, then Lock in.',
+    expect: [{ defId: 'giga-core', tile: 2 }] },
 ];
 
 export function createTutorialMatch(): MatchState {
