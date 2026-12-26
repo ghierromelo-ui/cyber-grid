@@ -83,7 +83,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
           <ul className="fuse-list">
             <li><Glyph id="omni-blade" size={20} /> <b>OMNI-BLADE</b> 14: Edge + Arc + Lance-Blade</li>
             <li><Glyph id="zero-kelvin" size={20} /> <b>ZERO-KELVIN</b> 10: Cryo-Spike + Barrier-Bit + Glitch-Mine</li>
-            <li><Glyph id="rail-beam" size={20} /> <b>RAIL-BEAM</b> 15: Pulse-1 + Pulse-2 + Pulse-3</li>
+            <li><Glyph id="rail-beam" size={20} /> <b>RAIL-BEAM</b> 12: Pulse-1 + Pulse-2 + Pulse-3</li>
             <li><Glyph id="paradox-edge" size={20} /> <b>PARADOX-EDGE</b> 9: Tick-Lock + Haste-Bus + Cadence-Blade. Strikes now and again next turn.</li>
           </ul>
         </div>

@@ -161,7 +161,7 @@ describe('chain-fuses', () => {
     put(s2, 'p2', 'pulse-1', 7);
     const r = run(s2, [['pulse-2', 5]], [['glitch-mine', 4]]);
     expect(unitAt(r.state, 5)!.defId).toBe('rail-beam');
-    expect(pw(r.state, 5)).toBe(15);
+    expect(pw(r.state, 5)).toBe(12);
   });
   it('ZERO-KELVIN hits every enemy', () => {
     const s = fresh('striker', 'aegis');

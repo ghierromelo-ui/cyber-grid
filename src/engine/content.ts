@@ -81,7 +81,7 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'omni', text: 'On-Fuse: destroys every enemy in its row.' },
   { id: 'zero-kelvin', name: 'ZERO-KELVIN', pieces: ['cryo-spike', 'barrier-bit', 'glitch-mine'], power: 10, rig: 'aegis',
     keywords: [], onFuse: 'zero', text: 'On-Fuse: -2 Power to every enemy on the board.' },
-  { id: 'rail-beam', name: 'RAIL-BEAM', pieces: ['pulse-1', 'pulse-2', 'pulse-3'], power: 15, rig: null,
+  { id: 'rail-beam', name: 'RAIL-BEAM', pieces: ['pulse-1', 'pulse-2', 'pulse-3'], power: 12, rig: null,
     keywords: [], onFuse: 'rail', text: 'On-Fuse: destroys the strongest enemy with 15 Power or less.' },
   { id: 'paradox-edge', name: 'PARADOX-EDGE', pieces: ['tick-lock', 'haste-bus', 'cadence-blade'], power: 9, rig: 'chrono',
     keywords: [], onFuse: 'paradox', text: 'On-Fuse: -5 Power to the strongest enemy in its row or column. A 5-Power afterimage strikes again at the end of next turn.' },
