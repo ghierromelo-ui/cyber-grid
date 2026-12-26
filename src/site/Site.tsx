@@ -6,7 +6,7 @@ import { RIG_INFO, RIG_COLOR } from '../app/rigInfo';
 import { MODES } from '../app/modes';
 import { TIERS, seasonAt, daysLeft } from '../app/ladder';
 import {
-  accountsEnabled, onAuth, resetPassword, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
+  accountsEnabled, onAuth, resetPassword, socialProviders, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
   type LeaderRow,
 } from '../net/backend';
 import strikerArt from '../app/assets/striker-stand.webp';
@@ -65,6 +65,8 @@ function AuthModal({ view: v0, onClose }: { view: AuthView; onClose: () => void 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'err' | 'ok'; text: string } | null>(null);
   const first = useRef<HTMLInputElement>(null);
+  const [social, setSocial] = useState({ google: false, discord: false });
+  useEffect(() => { void socialProviders().then(setSocial); }, []);
   useEffect(() => { first.current?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose, view]);
 
   const submit = async (e: FormEvent) => {
@@ -96,11 +98,11 @@ function AuthModal({ view: v0, onClose }: { view: AuthView; onClose: () => void 
           </>
         ) : (
           <>
-            {(view === 'signin' || view === 'signup') && (
+            {(view === 'signin' || view === 'signup') && (social.google || social.discord) && (
               <>
                 <div className="s-oauth">
-                  <button type="button" className="s-btn ghost wide" id="auth-google" onClick={() => oauth('google')}><GoogleMark /> Continue with Google</button>
-                  <button type="button" className="s-btn ghost wide" id="auth-discord" onClick={() => oauth('discord')}><DiscordMark /> Continue with Discord</button>
+                  {social.google && <button type="button" className="s-btn ghost wide" id="auth-google" onClick={() => oauth('google')}><GoogleMark /> Continue with Google</button>}
+                  {social.discord && <button type="button" className="s-btn ghost wide" id="auth-discord" onClick={() => oauth('discord')}><DiscordMark /> Continue with Discord</button>}
                 </div>
                 <div className="s-or"><span>or with email</span></div>
               </>

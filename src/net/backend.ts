@@ -56,6 +56,17 @@ export async function signInWith(provider: 'google' | 'discord' | 'apple'): Prom
   const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: here() } });
   return error ? fail(error) : { ok: true };
 }
+/** Social sign-ins switched on in the Supabase project, so the site only offers working buttons. */
+export async function socialProviders(): Promise<{ google: boolean; discord: boolean }> {
+  const none = { google: false, discord: false };
+  if (!accountsEnabled) return none;
+  try {
+    const r = await fetch(`${SB_URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    if (!r.ok) return none;
+    const ext = ((await r.json()) as { external?: Record<string, boolean> }).external ?? {};
+    return { google: !!ext.google, discord: !!ext.discord };
+  } catch { return none; }
+}
 export async function resetPassword(email: string): Promise<AuthResult> {
   const c = await sb(); if (!c) return { ok: false, error: 'Accounts are not set up on this site yet.' };
   const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: `${here()}?reset=1` });
