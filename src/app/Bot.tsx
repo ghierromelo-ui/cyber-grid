@@ -201,7 +201,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
   const p: Pose = pose === 'hero' && rig !== 'chrono' ? 'battle' : pose;
   const up = mood === 'win' || mood === 'hype';
   return (
-    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p === 'hero' ? 'stand pose-hero' : p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} style={skin ? { filter: skin } : undefined}>
+    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p === 'hero' ? 'stand pose-hero' : p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} key={`${skin ?? ''}|${palette ?? ''}|${visor ?? ''}`} style={skin ? { filter: skin } : undefined}>
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}

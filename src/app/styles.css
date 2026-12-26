@@ -2129,3 +2129,27 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .dc-hide{position:absolute;top:-8px;left:-8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;
   background:rgba(4,6,40,.9);border:1px solid rgba(255,255,255,.35);cursor:pointer;z-index:2}
 .dc-hide:hover{background:var(--pink)}
+
+/* Match on a phone held sideways: board on the left, bot, details, hand and
+   buttons on the right. The details panel sits in the right column, so it
+   never covers the grid. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .match{grid-template-columns:minmax(0,1fr)!important;max-width:none;gap:0;padding:6px calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+  .match .side{display:none}
+  .match .feedbtn{display:inline-flex!important}
+  .match>.col{flex-direction:row;gap:10px}
+  .match>.col{align-items:stretch;height:calc(100dvh - 12px - env(safe-area-inset-bottom))}
+  .match .col-a{flex:1 1 0;min-width:0;gap:4px;height:100%;align-self:stretch}
+  .match .col-a .bar.rival{min-height:0}
+  .match .turnbar{margin:0}
+  .match .col-b{flex:0 0 min(48%,440px);min-width:0;height:100%;overflow-y:auto;overscroll-behavior:contain;gap:5px;justify-content:flex-end}
+  .match .inspect{position:static;max-height:none;flex:0 1 auto;min-height:0;overflow-y:auto;box-shadow:none;font-size:13px;padding:6px 10px}
+  .match .inspect.empty{display:none}
+  .match .bar.rival{padding:2px 8px}
+  .match .dock{padding:2px 8px 2px 2px}
+  .match .dock .bot{width:40px}
+  .match .dock .bubble{-webkit-line-clamp:1}
+  .match .hand .card{padding-top:16px;max-width:84px}
+  .match .actions button{min-height:38px}
+  .match .coach{max-height:60dvh;overflow-y:auto}
+}
