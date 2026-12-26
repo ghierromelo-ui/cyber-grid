@@ -307,7 +307,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump }: { prof
         <button type="button" className="iconbtn paintbtn" id="open-paint" aria-label="Paint your bot" title="Paint your bot" onClick={() => setPaint(true)}>
           <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 4 L28 12 L15 25 L7 17 Z" /><path d="M7 17 Q3 21 5 27 Q11 29 15 25" /></svg>
         </button>
-        {bootLog && <DamageCounter profile={profile} rig={rig} onOpen={() => go('shop', 'mastery')} />}
+        {bootLog && !profile.wear?.rig?.[rig]?.hideCounter && <DamageCounter profile={profile} rig={rig} onOpen={() => go('shop', 'mastery')} onHide={() => save({ ...profile, wear: { ...(profile.wear ?? {}), rig: { ...(profile.wear?.rig ?? {}), [rig]: { ...(profile.wear?.rig?.[rig] ?? {}), hideCounter: true } } } })} />}
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
           <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>

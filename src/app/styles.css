@@ -2125,3 +2125,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .sp-board{grid-template-rows:repeat(3,minmax(0,1fr));position:relative;place-items:stretch}
 .sp-board.board::before{display:none}
 .spot-prev .sp-board{gap:6px;padding:12px}
+.dmgcounter{position:relative}
+.dc-hide{position:absolute;top:-8px;left:-8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;
+  background:rgba(4,6,40,.9);border:1px solid rgba(255,255,255,.35);cursor:pointer;z-index:2}
+.dc-hide:hover{background:var(--pink)}

@@ -19,7 +19,7 @@ import type { RigMastery } from './mastery';
 export interface Wear {
   title?: string; badge?: string; crest?: string; hitFx?: string; stinger?: string; trim?: string;
   /** Per-Rig layers: visor shader and master chassis skin (the palette is the Rig's paint). */
-  rig?: Partial<Record<RigId, { visor?: string; master?: string }>>;
+  rig?: Partial<Record<RigId, { visor?: string; master?: string; /** Hide the Live Damage Counter on Play. */ hideCounter?: boolean }>>;
 }
 /** A Module look preset: the card frame (foil) and the look each Module shows. */
 export interface LookPreset { id: string; name: string; foil?: string; looks: Record<string, string> }

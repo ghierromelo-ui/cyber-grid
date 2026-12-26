@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RIGS, moduleDef, type RigId } from '../engine';
 import { audio } from './audio';
 import { Portal } from './Fx';
-import { BADGES, CRESTS, EMOTES, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
+import { BADGES, bootLogId, CRESTS, EMOTES, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
 import { claim, claimAll, godForkOptions, masteryOf, needsChoice, pendingLevels, progress, rewardById, trackFor, type RewardDef } from './mastery';
 import { moduleSlotsOf, type Profile, type Wear } from './profile';
 
@@ -52,7 +52,7 @@ export function UnlockBurst({ rewards, onDone }: { rewards: RewardDef[]; onDone:
 }
 
 /** Lobby hook: Mastery Frame level chip and the Live Damage Counter. */
-export function DamageCounter({ profile, rig, onOpen }: { profile: Profile; rig: RigId; onOpen: () => void }) {
+export function DamageCounter({ profile, rig, onOpen, onHide }: { profile: Profile; rig: RigId; onOpen: () => void; onHide?: () => void }) {
   const t = trackFor(rig)!;
   const m = masteryOf(profile, rig);
   const pr = progress(t, m.xp);
@@ -80,6 +80,8 @@ export function DamageCounter({ profile, rig, onOpen }: { profile: Profile; rig:
         <span className="dim">Best {m.damage?.best ?? 0} · {m.damage?.matches ?? 0} matches</span>
       </span>
       {pending > 0 && <em className="badge big" aria-label={`${pending} rewards to claim`}>{pending}</em>}
+      {onHide && <span role="button" tabIndex={0} className="dc-hide" id="dc-hide" title="Hide (turn it back on in Profile › Look and titles)" aria-label="Hide the Live Damage Counter"
+        onClick={(e) => { e.stopPropagation(); audio.sfx('tap'); onHide(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onHide(); } }}>✕</span>}
     </button>
   );
 }
@@ -199,7 +201,7 @@ export function Wardrobe({ profile, save, rig }: { profile: Profile; save: (p: P
   const toggles = Object.keys(TOGGLES).filter((k) => u.has(k));
   const emotes = EMOTES.filter((e) => u.has(e.id));
   const wear = (patch: Partial<Wear>) => { audio.sfx('tap'); save({ ...profile, wear: { ...w, ...patch } }); };
-  const wearRig = (patch: { visor?: string; master?: string }) => wear({ rig: { ...(w.rig ?? {}), [rig]: { ...rw, ...patch } } });
+  const wearRig = (patch: { visor?: string; master?: string; hideCounter?: boolean }) => wear({ rig: { ...(w.rig ?? {}), [rig]: { ...rw, ...patch } } });
   const chips = (label: string, list: string[], cur: string | undefined, name: (k: string) => string, set: (k?: string) => void, pic?: (k: string) => string) => list.length > 0 && (
     <>
       <span className="lbl">{label}</span>
@@ -221,6 +223,12 @@ export function Wardrobe({ profile, save, rig }: { profile: Profile; save: (p: P
       {chips('Crest', crests, w.crest, (k) => CRESTS[k].name, (k) => wear({ crest: k }), (k) => CRESTS[k].src)}
       {chips(`Visor shader · ${RIGS[rig].name}`, visors, rw.visor, (k) => VISORS[k].def.name, (k) => wearRig({ visor: k }))}
       {chips(`Master chassis · ${RIGS[rig].name}`, masters, rw.master, (k) => MASTERS[k].def.name, (k) => wearRig({ master: k }))}
+      {u.has(bootLogId(rig)) && (
+        <label className="toggle" htmlFor="tg-counter">
+          <span>Live Damage Counter <small className="dim">on the Play screen for {RIGS[rig].name}</small></span>
+          <input id="tg-counter" type="checkbox" checked={!rw.hideCounter} onChange={(e) => wearRig({ hideCounter: !e.target.checked })} />
+        </label>
+      )}
       {toggles.map((k) => {
         const tg = TOGGLES[k];
         return (
