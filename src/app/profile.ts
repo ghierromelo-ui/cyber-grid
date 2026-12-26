@@ -13,6 +13,7 @@ import { masterSkin, visorFits } from './cosmetics';
 import type { LadderState } from './ladder';
 import type { Collection } from './kernel';
 import type { BreachState, ModeId, PortSetup } from './modes';
+import { accountsEnabled, profileDoc, sb, session, signOut, SITE_SIGNIN, type CloudDoc } from '../net/backend';
 import type { RigMastery } from './mastery';
 
 /** Equip slots for Mastery cosmetics. */
@@ -159,8 +160,7 @@ export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now
 export type LinkMode = 'cloud' | 'guest';
 export type LinkStatus = 'linking' | 'ready' | 'new' | 'error';
 
-type Snap = { exists: boolean; data(): unknown; metadata?: { fromCache?: boolean } };
-type DocRef = { set(v: unknown): Promise<void>; onSnapshot(cb: (s: Snap) => void, err?: (e: unknown) => void): () => void; delete(): Promise<void> };
+type DocRef = CloudDoc;
 type Db = { doc(path: string): DocRef };
 type User = { id(): Promise<string> };
 type Use = (name: string) => Promise<unknown>;
@@ -206,6 +206,12 @@ export function useProfile() {
   /** Whether a Claude account answered: then the start screen can offer it. */
   const [cloudAvailable, setCloudAvailable] = useState(false);
   const [nonce, setNonce] = useState(0);
+  /** Which account system this copy of the game uses: the Claude artifact, the website, or none. */
+  const [provider, setProvider] = useState<'claude' | 'site' | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  /** Guest progress was just copied to a new account. */
+  const [moved, setMoved] = useState(false);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
   const ref = useRef<DocRef | null>(null);
   const writing = useRef(false);
   const queued = useRef<Profile | null | undefined>(undefined);
@@ -223,7 +229,28 @@ export function useProfile() {
     let cancelled = false;
     (async () => {
       const use = (globalThis as unknown as { claude?: { use?: Use } }).claude?.use;
-      if (!use) return goGuest();
+      if (!use) {
+        // On the website: a Cyber-Grid account (Supabase), else a guest save on this device.
+        const ss = await withTimeout(session(), 8000);
+        const c = ss ? await sb() : null;
+        if (cancelled) return;
+        setProvider(accountsEnabled ? 'site' : null);
+        if (!ss || !c) return goGuest();
+        setCloudAvailable(true); setAccount(ss.user.email ?? 'your account');
+        setMode('cloud'); setStatus('linking');
+        const doc = profileDoc(c, ss.user.id);
+        ref.current = doc;
+        unsub = doc.onSnapshot((snap) => {
+          if (ref.current !== doc || writing.current) return;
+          if (snap.exists) { setProfile(migrateProfile(snap.data() as Profile)); setStatus('ready'); return; }
+          // First sign-in: bring this device's guest progress onto the account.
+          const local = readLocal();
+          if (local) { setProfile(local); setStatus('ready'); setMoved(true); queued.current = local; void flushRef.current(); }
+          else { setProfile(null); setStatus('new'); }
+        }, () => setStatus('error'));
+        return;
+      }
+      setProvider('claude');
       const db = (await withTimeout(use('db'), 9000)) as Db | null;
       const user = db ? ((await withTimeout(use('user'), 5000)) as User | null) : null;
       const id = user ? await withTimeout(user.id(), 5000) : null;
@@ -246,7 +273,12 @@ export function useProfile() {
   }, [goGuest, nonce]);
 
   /** Switch back from guest to the signed-in account. */
-  const goCloud = useCallback(() => { setStatus('linking'); setNonce((n) => n + 1); }, []);
+  const goCloud = useCallback(() => {
+    if (provider === 'site' && mode === 'guest' && !account) { location.href = SITE_SIGNIN; return; }
+    setStatus('linking'); setNonce((n) => n + 1);
+  }, [provider, mode, account]);
+  /** Website accounts: sign out and return to the start screen as a guest. */
+  const logOut = useCallback(async () => { await signOut(); setAccount(null); setCloudAvailable(false); goGuest(); }, [goGuest]);
 
   const flush = useCallback(async () => {
     if (writing.current || queued.current === undefined || !ref.current) return;
@@ -259,6 +291,7 @@ export function useProfile() {
     }
     writing.current = false; setSaving(false);
   }, []);
+  flushRef.current = flush;
 
   /** Save a profile (or null to delete it). One write at a time; latest wins. */
   const save = useCallback((p: Profile | null) => {
@@ -269,5 +302,6 @@ export function useProfile() {
     void flush();
   }, [mode, flush]);
 
-  return { mode, status, profile, save, saving, goGuest, goCloud, cloudAvailable };
+  const accountName = provider === 'site' ? 'Cyber-Grid account' : 'Claude account';
+  return { mode, status, profile, save, saving, goGuest, goCloud, cloudAvailable, provider, account, accountName, moved, logOut };
 }

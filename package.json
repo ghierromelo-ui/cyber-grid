@@ -10,9 +10,11 @@
     "test": "vitest run",
     "sim": "vite-node scripts/sim.ts",
     "balance": "vite-node scripts/balance.ts",
-    "passives": "vite-node scripts/passives.ts"
+    "passives": "vite-node scripts/passives.ts",
+    "build:artifact": "tsc --noEmit && vite build -c vite.artifact.config.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

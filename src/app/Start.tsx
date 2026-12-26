@@ -9,6 +9,7 @@ import type { LinkMode, LinkStatus, Profile } from './profile';
 export interface StartLink {
   mode: LinkMode; status: LinkStatus; profile: Profile | null; cloudAvailable: boolean;
   goGuest: () => void; goCloud: () => void;
+  provider?: 'claude' | 'site' | null; account?: string | null; accountName?: string; moved?: boolean; logOut?: () => void;
 }
 
 function Logo() {
@@ -25,8 +26,13 @@ export function Start({ link, onEnter }: { link: StartLink; onEnter: () => void 
   useEffect(() => { audio.setSection('menu'); }, []);
   const p = link.profile;
   const go = () => { audio.unlock(); audio.sfx('turn'); onEnter(); };
+  const site = link.provider === 'site';
+  const name = link.accountName ?? 'Claude account';
   const switcher = link.mode === 'cloud'
-    ? <button className="linkbtn" id="start-guest" onClick={link.goGuest}>Play as a guest instead</button>
+    ? site
+      ? <button className="linkbtn" id="start-signout" onClick={link.logOut}>Sign out</button>
+      : <button className="linkbtn" id="start-guest" onClick={link.goGuest}>Play as a guest instead</button>
+    : site ? <button className="linkbtn" id="start-cloud" onClick={link.goCloud}>Sign in or create an account to save across devices</button>
     : link.cloudAvailable ? <button className="linkbtn" id="start-cloud" onClick={link.goCloud}>Use my Claude account</button> : null;
 
   let panel;
@@ -48,12 +54,13 @@ export function Start({ link, onEnter }: { link: StartLink; onEnter: () => void 
         <div className="acct">
           <span className="acct-bot"><Bot rig={p.botRig} mood="happy" size={72} pose="stand" /></span>
           <div>
-            <span className={`acct-mode ${link.mode}`}>{link.mode === 'cloud' ? 'Claude account' : 'Guest · this device'}</span>
+            <span className={`acct-mode ${link.mode}`}>{link.mode === 'cloud' ? (site && link.account ? link.account : name) : 'Guest · this device'}</span>
             <b>{p.handle}</b>
             <span className="dim">{p.botName} · {RIGS[p.botRig].name}</span>
             <span className="acct-nums"><em>{p.cred} Cred</em><em>{st.wins}W {st.losses}L</em></span>
           </div>
         </div>
+        {link.moved && <p className="moved" role="status">Your guest progress is now saved to your account.</p>}
         <button className="primary big" id="start-continue" onClick={go}>Continue</button>
         {switcher}
       </>
@@ -63,8 +70,10 @@ export function Start({ link, onEnter }: { link: StartLink; onEnter: () => void 
       <>
         <h2>Welcome, Operator</h2>
         <p className="dim">{link.mode === 'cloud'
-          ? 'You are signed in with your Claude account. Create your Rig-Link and your progress is saved to it, privately.'
-          : 'You are playing as a guest: progress is saved on this device. Open the game while signed in to Claude to keep it on your account.'}</p>
+          ? `You are signed in with your ${name}. Create your Rig-Link and your progress is saved to it, privately.`
+          : site
+            ? 'You are playing as a guest: progress is saved on this device. Sign in to keep it on your account and play on any device.'
+            : 'You are playing as a guest: progress is saved on this device. Open the game while signed in to Claude to keep it on your account.'}</p>
         <button className="primary big" id="start-new" onClick={go}>Create my Rig-Link</button>
         {switcher}
       </>

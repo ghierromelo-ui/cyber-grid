@@ -202,7 +202,7 @@ export function Onboard({ mode, onCreate, onBack }: { mode: LinkMode; onCreate: 
           <form onSubmit={(e) => { e.preventDefault(); if (ok) setStep(2); }}>
             <span className="p-kicker">Step 1 of 2</span>
             <h1>Who's jacking in?</h1>
-            <p className="dim">{mode === 'cloud' ? 'Saved privately to your Claude account.' : 'Guest profile, saved on this device.'}</p>
+            <p className="dim">{mode === 'cloud' ? 'Saved privately to your account.' : 'Guest profile, saved on this device.'}</p>
             <label htmlFor="ob-handle">Your handle</label>
             <input id="ob-handle" value={handle} maxLength={16} autoComplete="nickname" placeholder="e.g. NeonFox" onChange={(e) => setHandle(e.target.value)} />
             <label htmlFor="ob-bot">Name your bot</label>
@@ -552,8 +552,8 @@ function SettingsView({ profile, save, mode, saving, status, onLogout }: { profi
         <span className="p-kicker">Account</span>
         <SaveBadge mode={mode} saving={saving} status={status} />
         <p className="dim">{mode === 'cloud'
-          ? 'Signed in with your Claude account. Your profile is private: other players have their own and cannot see yours.'
-          : 'Guest mode: this profile lives in this browser only. Open the game while signed in to Claude to save to your account.'}</p>
+          ? 'Signed in to your account. Your profile is private: other players have their own and cannot see yours.'
+          : 'Guest mode: this profile lives in this browser only. Sign in to save it to your account.'}</p>
         <div className="row">
           <button className="ghostbtn" id="logout" onClick={onLogout}>Log out</button>
           <button className="ghostbtn danger" onClick={() => setConfirm(true)}>Reset profile</button>

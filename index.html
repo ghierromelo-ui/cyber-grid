@@ -3,20 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1620a8" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Cyber-Grid" />
-  <meta name="format-detection" content="telephone=no" />
-  <title>Cyber-Grid</title>
-  <meta name="claude:search" content="Cyber-Grid is a fast browser card battler on a shared 3x3 grid. Register a handheld Rig-Link profile with your own animated bot, build decks, browse the card library, learn in a guided tutorial, then play five simultaneous turns against an AI rival, chaining fuses and doubling stakes with Overclock. Ultramarine board with mint and pink pieces, a tactical grid card game." />
+  <title>Cyber-Grid · Free tactical bot battles in your browser</title>
+  <meta name="description" content="Three-minute bot battles on a 3×3 grid. Deploy in secret, reveal at once, Chain-Fuse your Modules and Overclock the stakes. Free to play in your browser on phone, tablet or desktop. No download, no pay-to-win." />
+  <meta name="theme-color" content="#0a0f5c" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="%VITE_SITE_URL%" />
+  <meta property="og:site_name" content="Cyber-Grid" />
+  <meta property="og:title" content="Cyber-Grid · Outthink. Outfuse. Overclock." />
+  <meta property="og:description" content="Free three-minute bot battles on a 3×3 grid. Play instantly in your browser." />
+  <meta property="og:image" content="%VITE_SITE_URL%og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cyber-Grid · Outthink. Outfuse. Overclock." />
+  <meta name="twitter:description" content="Free three-minute bot battles on a 3×3 grid. Play instantly in your browser." />
+  <meta name="twitter:image" content="%VITE_SITE_URL%og.jpg" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"VideoGame","name":"Cyber-Grid","description":"A free tactical card battler: three-minute bot battles on a shared 3×3 grid with simultaneous turns, Chain-Fuses and Overclock stakes.","genre":["Strategy","Card battler"],"gamePlatform":["Web browser","iOS","Android"],"applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <div id="root"><p style="padding:24px;font:600 18px system-ui;color:#fff">Booting Cyber-Grid…</p></div>
-  <script type="module" src="/src/main.tsx"></script>
+  <div id="root"></div>
+  <noscript><p style="padding:24px;font:600 18px system-ui;color:#fff;background:#0a0f5c">Cyber-Grid needs JavaScript to run.</p></noscript>
+  <script type="module" src="./src/site/main.tsx"></script>
 </body>
 </html>

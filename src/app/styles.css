@@ -2171,3 +2171,4 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fwtable tr.watched td{color:#ffd86b}
 .fwtable tr.flag td{color:var(--pink)}
 .fwtable small{font-size:10px;opacity:.8}
+.st-panel .moved{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(95,240,200,.14);color:var(--mint);font-size:13px}
