@@ -11,7 +11,7 @@ import { kernelLevel } from './kernel';
 import { daysLeft, newLadder, rankLabel, seasonAt } from './ladder';
 import { RankBadge, ShardBar } from './Rewards';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { fuseDef, REPLAY_VERSION, RIGS, type RigId } from '../engine';
+import { fuseDef, REPLAY_MIN_VERSION, RIGS, type RigId } from '../engine';
 import { Bot, botLine } from './Bot';
 import { audio, useAudioSettings } from './audio';
 import { Backdrop, Seg, SoundToggles } from './Fx';
@@ -355,7 +355,7 @@ function History({ list, profile }: { list: Profile['history']; profile: Profile
             <span className="dim">{RIGS[h.rig].name} vs {RIGS[h.rival].name}</span>
             <span className={h.cred >= 0 ? 'plus' : 'minus'}>{h.cred >= 0 ? '+' : '−'}{Math.abs(h.cred)}</span>
             <span className="dim when">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
-            {h.replay && h.replay.v === REPLAY_VERSION
+            {h.replay && h.replay.v >= REPLAY_MIN_VERSION
               ? <button className="replaybtn" onClick={() => setView(h)} aria-label={`Replay ${h.outcome} ${h.you} to ${h.them}`}>▶ Replay</button>
               : <span className="replaybtn none" title={h.replay ? 'Recorded under older rules, so it cannot be replayed' : 'Replays are kept for your 10 most recent matches'}>—</span>}
           </li>

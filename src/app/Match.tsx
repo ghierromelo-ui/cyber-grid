@@ -8,7 +8,7 @@ import {
   type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
-import { Bot, botLine, type BotAction, type Mood } from './Bot';
+import { Bot, type BotAction, type Mood } from './Bot';
 import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
 import { CardFace, UnitFace, describeDef } from './CardView';
@@ -23,6 +23,24 @@ import { ReplayViewer } from './Replay';
 
 const TURN_SECONDS = 30;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** How fast a turn plays out. Normal is deliberately slow enough to read every step. */
+type Speed = 'slow' | 'normal' | 'fast';
+const SPEED_X: Record<Speed, number> = { slow: 2.1, normal: 1.5, fast: 0.75 };
+const SPEED_NAME: Record<Speed, string> = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
+const SPEED_NEXT: Record<Speed, Speed> = { slow: 'normal', normal: 'fast', fast: 'slow' };
+const SPEED_KEY = 'cybergrid.speed';
+const readSpeed = (): Speed => { try { const v = localStorage.getItem(SPEED_KEY); return v === 'slow' || v === 'fast' ? v : 'normal'; } catch { return 'normal'; } };
+/** Events worth a line in the end-of-turn recap. */
+const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive']);
+interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1: number; p2: number }; lines: GameEvent[] }
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+/** Plain words for who is ahead. */
+function leadText(p1: number, p2: number, opening = false) {
+  if (p1 > p2) return `You lead by ${p1 - p2}`;
+  if (p2 > p1) return `Rival leads by ${p2 - p1}`;
+  return opening ? 'Most Power after turn 5 wins' : 'Tied';
+}
 
 const SFX: Partial<Record<GameEvent['kind'], Sfx>> = {
   place: 'place', collide: 'collide', bounce: 'debuff', reveal: 'deal', buff: 'buff', debuff: 'debuff', blocked: 'blocked',
@@ -77,6 +95,10 @@ export function MatchScreen(props: MatchProps) {
   const [inspect, setInspect] = useState<Inspect>(null);
   const [cryoFor, setCryoFor] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
+  const [speed, setSpeedState] = useState<Speed>(readSpeed);
+  const setSpeed = (v: Speed) => { setSpeedState(v); try { localStorage.setItem(SPEED_KEY, v); } catch { /* private mode */ } };
+  const [paused, setPaused] = useState(false);
+  const [recap, setRecap] = useState<Recap | null>(null);
   const [feed, setFeed] = useState<FeedTurn[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   // Rig Mastery: battle emotes, hit VFX and the Master Chassis finisher.
@@ -99,7 +121,7 @@ export function MatchScreen(props: MatchProps) {
   const ranked = props.mode === 'ladder';
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed'>(null);
+  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed' | 'menu'>(null);
   const [drag, setDrag] = useState<{ uid: string; x: number; y: number } | null>(null);
   const [hoverTile, setHoverTile] = useState<TileId | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
@@ -131,7 +153,7 @@ export function MatchScreen(props: MatchProps) {
 
   const me = match.players.p1;
   const rival = match.players.p2;
-  const planning = match.phase === 'planning' && !playback && !intro;
+  const planning = match.phase === 'planning' && !playback && !intro && !recap;
   // Stickers belong to one turn: drop them when the next turn's planning starts.
   useEffect(() => { if (!planning) { setArming(null); setEmoteOpen(false); } }, [planning]);
   useEffect(() => { setPins([]); }, [match.turn]);
@@ -159,13 +181,13 @@ export function MatchScreen(props: MatchProps) {
   }, [intro]);
   // ── Turn banner + card deal each new planning phase ──
   useEffect(() => {
-    if (intro || playback || match.phase !== 'planning' || bannerTurn.current === match.turn) return;
+    if (intro || playback || recap || match.phase !== 'planning' || bannerTurn.current === match.turn) return;
     bannerTurn.current = match.turn;
     setTurnFx(match.turn);
     audio.sfx('turn');
     const id = setTimeout(() => setTurnFx(null), 2300);
     return () => clearTimeout(id);
-  }, [intro, playback, match.phase, match.turn]);
+  }, [intro, playback, recap, match.phase, match.turn]);
   // ── Overclock slam ──
   useEffect(() => {
     if (match.stakes > lastStakes.current) {
@@ -208,7 +230,7 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Rival plans (hidden) and may Overclock at the start of each planning phase ──
   useEffect(() => {
-    if (match.phase !== 'planning' || playback) return;
+    if (match.phase !== 'planning' || playback || recap) return;
     if (aiPlan.current.turn !== match.turn) {
       let plays: Play[];
       if (tutorial) {
@@ -226,7 +248,7 @@ export function MatchScreen(props: MatchProps) {
       aiRaiseChecked.current = match.turn;
       if (aiWantsOverclock(match, 'p2', match.turn) && canOverclock(match, 'p2')) { rec({ t: 'oc', p: 'p2' }); setMatch(overclock(match, 'p2')); }
     }
-  }, [match, playback, setMatch, tutorial, rival.hand]);
+  }, [match, playback, recap, setMatch, tutorial, rival.hand]);
 
   // ── Rival answers the player's Overclock ──
   useEffect(() => {
@@ -272,18 +294,24 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Resolution playback ──
   const finishPlayback = useCallback((pb: Playback) => {
-    setFeed((f) => [...f, { turn: pb.before.turn, events: pb.events, score: scores(pb.after) }]);
+    const after = scores(pb.after);
+    setFeed((f) => [...f, { turn: pb.before.turn, events: pb.events, score: after }]);
     setMatch(pb.after);
     setPlayback(null);
-  }, [setMatch]);
+    setPaused(false);
+    // Between turns: stop and show what just happened, until the player taps on.
+    if (!tutorial && pb.after.phase === 'planning') {
+      setRecap({ turn: pb.before.turn, before: scores(pb.before), after, lines: pb.events.filter((e) => RECAP_KINDS.has(e.kind)) });
+    }
+  }, [setMatch, tutorial]);
   useEffect(() => {
-    if (!playback) return;
+    if (!playback || paused) return;
     const e = playback.events[playback.idx];
-    const ms = reduced ? 240 : (playback.idx === 0 ? 500 : 0) + (HOLD[e.kind] ?? 1100);
+    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + (HOLD[e.kind] ?? 1100)) * SPEED_X[speed];
     const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playback, finishPlayback]);
+  }, [playback, finishPlayback, paused, speed]);
   /** Next event now (tap on a cinematic or cut-in). */
   function advance() {
     if (!playback) return;
@@ -402,12 +430,6 @@ export function MatchScreen(props: MatchProps) {
     : diff >= 5 ? 'happy' : diff <= -5 ? 'worried' : 'idle';
   const rivalMood: Mood = result ? (result.winner === 'p2' ? 'win' : result.winner === 'p1' ? 'lose' : 'happy')
     : ev ? eventMood(ev, 'p2') : diff <= -5 ? 'happy' : diff >= 5 ? 'worried' : 'idle';
-  const seed = match.turn * 7 + (playback?.idx ?? 0);
-  const myLine = ev?.kind === 'fuse' && ev.owner === 'p1' ? `CHAIN-FUSE! ${ev.text.replace(/^You fuse /, '')}`
-    : ev?.kind === 'collide' && ev.owner === 'p1' ? 'Collision won. That tile is ours!'
-    : ev?.kind === 'collide' && ev.owner === 'p2' ? 'Bounced! They outbid us.'
-    : match.phase === 'overclock-response' ? 'Stakes are rising… steady, Operator.'
-    : botLine(myMood, seed);
 
   // ── Adaptive music: arrangement follows the turn/stakes, harmony follows the score ──
   const section: Section = result ? (result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'menu')
@@ -442,24 +464,23 @@ export function MatchScreen(props: MatchProps) {
   }, [inspect, view]);
 
   const byCost = (a: Card, b: Card) => moduleDef(a.defId).cost - moduleDef(b.defId).cost;
+  const plannedPower = plan.reduce((n, p) => n + moduleDef(handCardDef(p.cardUid) ?? 'pulse-1').power, 0);
+  const canAfford = me.hand.some((c) => !plannedCards.has(c.uid) && moduleDef(c.defId).cost <= bwLeft);
+  const total = sc.p1 + sc.p2;
+  const lead = leadText(sc.p1, sc.p2, match.turn === 1 && !total);
+  const hint = match.turn === 1 && !plan.length
+    ? `Turn 1: you have ${me.bandwidth} Bandwidth ◆. Tap a card that costs ${me.bandwidth} or less, then tap a tile. Its Power ⚡ adds to your score.`
+    : plan.length && !canAfford ? `Planned +${plannedPower} Power. You're out of Bandwidth: press Lock in.`
+    : plan.length ? `Planned +${plannedPower} Power. Add more if you have Bandwidth left, then Lock in.`
+    : `Tap a card, then a tile. A card costs Bandwidth ◆ and adds its Power ⚡ to your score. Most Power after turn 5 wins.`;
 
   return (
     <main ref={mainRef} className={`match lv-${section} ${playback ? 'resolving' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
       <Backdrop level={section} />
       <div className="col">
         <div className="col-a">
-          <section className="bar rival" aria-label="Rival">
-            <div className="who">
-              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={46} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
-              <span className="tag p2">Rival</span>{!tutorial && <span className="modetag" title={props.modeLabel}>{props.rivalLabel ?? props.modeLabel}</span>}
-              <b>{RIGS[rival.rig].name}</b>
-              <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span>
-            </div>
-            <div className="score p2" key={`s2${sc.p2}`} aria-label="Rival Grid Power">{sc.p2}</div>
-          </section>
-
-          <section className="turnbar">
-            <span className="turn">Turn {Math.min(match.turn, 5)}/5</span>
+          <section className="turnbar mtop">
+            <span className="turn">Turn {Math.min(match.turn, 5)}<small>/5</small></span>
             <span className="pips" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
             <div className="timer" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
@@ -468,7 +489,24 @@ export function MatchScreen(props: MatchProps) {
               onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Abort.">
               Overclock
             </button>
-            <button className="iconbtn" id="help" onClick={() => setSheet('help')} aria-label="How to play">?</button>
+            <button className="iconbtn" id="menu-btn" onClick={() => setSheet('menu')} aria-label="Match menu: how to play, your cards, speed, abort">☰</button>
+          </section>
+
+          <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
+            <div className="sb-side p1">
+              <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1" key={`s1${sc.p1}`}>{sc.p1}</b></span>
+            </div>
+            <div className="sb-mid">
+              <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
+              <div className="tug" aria-hidden="true"><i style={{ width: `${total ? (sc.p1 / total) * 100 : 50}%` }} /></div>
+              <span className={`sb-lead ${sc.p1 > sc.p2 ? 'p1' : sc.p2 > sc.p1 ? 'p2' : ''}`}>{lead}</span>
+            </div>
+            <div className="sb-side p2">
+              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2" key={`s2${sc.p2}`}>{sc.p2}</b>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <i key={c.uid} />)}</span></span>
+              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
+            </div>
           </section>
 
           <section className="boardwrap">
@@ -521,6 +559,22 @@ export function MatchScreen(props: MatchProps) {
             </div>
             {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
             {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
+            {recap && (
+              <div className="recap" role="dialog" aria-labelledby="rc-title">
+                <h2 id="rc-title">Turn {recap.turn} recap</h2>
+                <div className="rc-score">
+                  <span className="p1"><small>You</small><b>{recap.after.p1}</b><em>{signed(recap.after.p1 - recap.before.p1)} this turn</em></span>
+                  <span className="p2"><small>Rival</small><b>{recap.after.p2}</b><em>{signed(recap.after.p2 - recap.before.p2)} this turn</em></span>
+                </div>
+                <ul className="rc-lines">
+                  {recap.lines.slice(0, 6).map((e, i) => <li key={i} className={e.owner ?? ''}>{e.text}</li>)}
+                  {!recap.lines.length && <li>Nobody played a Module this turn.</li>}
+                </ul>
+                {recap.lines.length > 6 && <button type="button" className="linkbtn" onClick={() => setSheet('feed')}>See all {recap.lines.length} in the feed</button>}
+                <p className="rc-lead"><b>{leadText(recap.after.p1, recap.after.p2)}.</b> {5 - recap.turn === 1 ? 'Final turn next: everything is on the line.' : `${5 - recap.turn} turns left.`}</p>
+                <button type="button" className="primary" id="recap-next" autoFocus onClick={() => setRecap(null)}>{recap.turn + 1 >= 5 ? 'Play the final turn' : `Plan turn ${recap.turn + 1}`}</button>
+              </div>
+            )}
             {emoteOpen && planning && (
               <div className="emotewheel" role="menu" aria-label="Grid stickers" onClick={() => setEmoteOpen(false)}>
                 <div className="ew-ring" onClick={(e) => e.stopPropagation()}>
@@ -562,17 +616,19 @@ export function MatchScreen(props: MatchProps) {
             </aside>
           )}
 
-          <div className="dockwrap">
-          <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''} ${ev ? 'live' : 'over'}`} aria-live="polite">
+          <section className={`inspect info ${ev ? 'live' : ''}`} aria-live="polite">
             {ev ? (
               <p className={`narrate ${ev.kind} ${ev.owner ?? ''}`} key={`n${playback?.idx}`}>{ev.kind === 'step' ? <b>{ev.text}</b> : ev.detail ?? ev.text}</p>
+            ) : arming ? (
+              <span className="emote-ask"><img src={emoteById(arming)?.src} alt="" /> Tap a tile to pin {emoteById(arming)?.name}. <button className="linkbtn" onClick={() => setArming(null)}>Cancel</button></span>
             ) : cryoFor ? (
               <span className="cryo-ask">Tap a glowing tile to freeze it next turn. <button className="ghostbtn" onClick={() => setCryoFor(null)}>Random</button></span>
             ) : inspectInfo ? (
               <>
-                <b>{inspectInfo.name}</b>{inspectInfo.owner && <span className="dim"> · {inspectInfo.owner}</span>}
-                {inspectInfo.cost !== null && <span className="dim"> · cost {inspectInfo.cost}</span>}
-                <span className="dim"> · power {inspectInfo.power}</span>
+                <span className="ii-head"><b>{inspectInfo.name}</b>{inspectInfo.owner && <span className="dim"> · {inspectInfo.owner}</span>}
+                  {inspectInfo.cost !== null && <span className="ii-cost"> ◆ {inspectInfo.cost}</span>}
+                  <span className="ii-pow"> ⚡ {inspectInfo.power}</span>
+                  <button type="button" className="ii-x" aria-label="Close" onClick={() => setInspect(null)}>✕</button></span>
                 <div>{inspectInfo.text}{inspectInfo.extra && <em> {inspectInfo.extra}.</em>}</div>
                 {inspectInfo.lines && (
                   <div className="lines">{inspectInfo.lines.map((l, i) => (
@@ -580,26 +636,21 @@ export function MatchScreen(props: MatchProps) {
                   ))}</div>
                 )}
               </>
+            ) : recap ? (
+              <span className="dim">Read the recap, then plan your next turn.</span>
             ) : (
-              <span className="dim">Drag a card onto a tile, or tap a card then a tile. Tap anything on the grid to inspect it.</span>
+              <span className="hint">{hint}</span>
             )}
           </section>
-          <section className="dock" aria-label="Your bot">
-            <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={74} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-            <div className="dock-mid">
-              <div className="dock-name"><span className="tag p1">You</span><b>{props.bot.name}</b><span className="dim">{RIGS[me.rig].name}</span>
-                {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
-                  disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
-              </div>
-              {arming ? <div className="bubble emote" aria-live="polite"><img src={emoteById(arming)?.src} alt="" /> Tap a tile to pin {emoteById(arming)?.name}. <button className="linkbtn" onClick={() => setArming(null)}>Cancel</button></div>
-                : <div className="bubble" aria-live="polite">{myLine}</div>}
-              <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
-                {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
-                <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
-              </span>
-            </div>
-            <div className="score p1" key={`s1${sc.p1}`} aria-label="Your Grid Power">{sc.p1}</div>
-          </section>
+
+          <div className="handbar">
+            <span className="bw" aria-label={`Bandwidth ${bwLeft} of ${me.bandwidth}`}>
+              {Array.from({ length: me.bandwidth }, (_, i) => <i key={i} className={i < bwLeft ? 'on' : ''} />)}
+              <span>{bwLeft}/{me.bandwidth} Bandwidth</span>
+            </span>
+            {plan.length > 0 && <span className="proj">+{plannedPower} ⚡ planned</span>}
+            {!tutorial && emotes.length > 0 && <button className={`iconbtn emotebtn ${arming ? 'on' : ''}`} id="emote-btn" aria-label="Grid stickers" aria-expanded={emoteOpen}
+              disabled={!planning} title={planning ? 'Pin a sticker on a tile' : 'Stickers: during your turn'} onClick={() => { setArming(null); setEmoteOpen((o) => !o); }}>☺</button>}
           </div>
 
           <section className="hand" aria-label="Your hand">
@@ -612,19 +663,20 @@ export function MatchScreen(props: MatchProps) {
                 disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${moduleDef(c.defId).cost}, power ${moduleDef(c.defId).power}`}>
                 <CardFace defId={c.defId} />
                 {c.echoed && <span className="echoed" title="Echoed: cannot Chain-Fuse">Echo</span>}
+                {planning && moduleDef(c.defId).cost > bwLeft && !plannedCards.has(c.uid) && <span className="need" aria-hidden="true">Needs ◆{moduleDef(c.defId).cost}</span>}
               </button>
             ))}
             {!me.hand.length && <span className="dim">Hand empty</span>}
           </section>
 
-          <section className="actions">
-            <button className="ghostbtn" id="deck" onClick={() => setSheet('deck')}>Deck {me.deck.length}</button>
+          <section className={`actions ${playback ? 'playing' : ''}`}>
             <button className="ghostbtn feedbtn" id="feed" onClick={() => setSheet('feed')} aria-label="Live feed">Feed</button>
-            {tutorial
-              ? <button className="ghostbtn" id="tut-exit" onClick={props.onExit}>Exit</button>
-              : <button className="ghostbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Abort</button>}
             {playback ? (
-              <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
+              <>
+                <button className="ghostbtn" id="pause" aria-pressed={paused} onClick={() => setPaused((v) => !v)}>{paused ? '▶ Play' : '❚❚ Pause'}</button>
+                <button className="ghostbtn" id="speed" onClick={() => setSpeed(SPEED_NEXT[speed])} aria-label={`Speed ${SPEED_NAME[speed]}. Tap to change.`}>{SPEED_NAME[speed]}</button>
+                <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
+              </>
             ) : (
               <button className={`primary ${plan.length && planning ? 'armed' : ''}`} id="lock" onClick={lockIn} disabled={!planning || (tutorial && !tutorialReady)}>
                 Lock in{planning && !tutorial ? ` · ${Math.max(0, timeLeft)}s` : ''}
@@ -671,6 +723,27 @@ export function MatchScreen(props: MatchProps) {
             <q className="vs-tag">{rivalLine}</q>
           </div>
           <button type="button" className="linkbtn" id="intro-skip" onClick={() => setIntro(false)}>Tap to skip</button>
+        </div>
+      )}
+
+      {sheet === 'menu' && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mm-title" onClick={() => setSheet(null)}>
+          <div className="sheet matchmenu" onClick={(e) => e.stopPropagation()}>
+            <h2 id="mm-title">{tutorial ? 'Training' : props.rivalLabel ?? props.modeLabel}</h2>
+            <div className="mm-speed" role="radiogroup" aria-label="Battle speed">
+              <span>Battle speed</span>
+              {(['slow', 'normal', 'fast'] as Speed[]).map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={speed === v} id={`speed-${v}`} className={`chip ${speed === v ? 'on' : ''}`} onClick={() => setSpeed(v)}>{SPEED_NAME[v]}</button>
+              ))}
+            </div>
+            <div className="row"><span className="dim">Sound</span><SoundToggles /></div>
+            <button className="ghostbtn" id="help" onClick={() => setSheet('help')}>How to play</button>
+            <button className="ghostbtn" id="deck" onClick={() => setSheet('deck')}>Your cards · {me.deck.length} left in deck</button>
+            {tutorial
+              ? <button className="ghostbtn" id="tut-exit" onClick={props.onExit}>Exit the tutorial</button>
+              : <button className="ghostbtn danger" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Abort the match</button>}
+            <button className="primary" onClick={() => setSheet(null)} autoFocus>Back to the match</button>
+          </div>
         </div>
       )}
 

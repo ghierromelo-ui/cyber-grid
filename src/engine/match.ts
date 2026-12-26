@@ -26,8 +26,12 @@ export function deckList(l: Loadout): string[] {
   return [...RIGS[l.rig].signature, ...l.neutrals];
 }
 
-/** fixedOrder: exact deck order per player (tutorials); otherwise decks are shuffled. */
-export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules): MatchState {
+/**
+ * fixedOrder: exact deck order per player (tutorials); otherwise decks are shuffled.
+ * playableOpener: make sure each opening hand holds a card that player can afford on turn 1
+ * (the cheapest card in the deck swaps in, no extra randomness). Replays from v5 on use it.
+ */
+export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules, playableOpener = false): MatchState {
   const tiles = Object.fromEntries(TILES.map((id) => [id, { id, unit: null, lockedOnTurn: null } as Tile])) as Record<TileId, Tile>;
   const s: MatchState = {
     rng: seed >>> 0, uidCounter: 0, turn: 1, phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
@@ -42,10 +46,24 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
     const list = fixedOrder?.[p] ?? deckList(l);
     const cards: Card[] = list.map((defId, i) => ({ uid: `${p}c${i}`, defId }));
     s.players[p].deck = fixedOrder ? cards : shuffle(s, cards);
-    drawCards(s, p, RIGS[s.players[p].rig].openingHand + clampBonus(rules?.handBonus));
-    s.players[p].bandwidth = RIGS[s.players[p].rig].baseBandwidth + clampBonus(rules?.bandwidthBonus);
+    const handN = RIGS[s.players[p].rig].openingHand + clampBonus(rules?.handBonus);
+    const bw = RIGS[s.players[p].rig].baseBandwidth + clampBonus(rules?.bandwidthBonus);
+    if (playableOpener && !fixedOrder) ensurePlayable(s.players[p].deck, handN, bw);
+    drawCards(s, p, handN);
+    s.players[p].bandwidth = bw;
   }
   return s;
+}
+
+/** If none of the first `n` cards costs `bw` or less, swap the cheapest later card into the last hand slot. */
+function ensurePlayable(deck: Card[], n: number, bw: number) {
+  const cost = (c: Card) => moduleDef(c.defId).cost;
+  if (deck.slice(0, n).some((c) => cost(c) <= bw)) return;
+  let best = -1;
+  for (let i = n; i < deck.length; i++) if (cost(deck[i]) <= bw && (best < 0 || cost(deck[i]) < cost(deck[best]))) best = i;
+  if (best < 0) return;
+  const k = Math.min(n, deck.length) - 1;
+  [deck[k], deck[best]] = [deck[best], deck[k]];
 }
 
 const clampBonus = (n?: number) => Math.max(0, Math.min(2, Math.floor(n ?? 0)));

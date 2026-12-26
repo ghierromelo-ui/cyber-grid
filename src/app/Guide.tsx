@@ -28,7 +28,8 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
         <h3>Tips</h3>
         <ul className="tips">
           <li>Tap or hover over any card or tile to see its full text and how its Power adds up.</li>
-          <li>The Deck button during a match shows your hand, what's left in your deck, and your discards.</li>
+          <li>The ☰ menu during a match has Your cards (hand, what's left in your deck, and your discards), the battle speed and Abort.</li>
+          <li>Each turn plays out step by step, then a recap shows what changed. Use Pause or the speed button if it moves too fast.</li>
           <li>Contest the centre: tile 5 touches the most neighbours.</li>
           <li>Save Giga-Core for Turn 5, on a tile with few empty neighbours.</li>
         </ul>

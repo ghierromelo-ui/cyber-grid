@@ -41,7 +41,7 @@ function resolveSetup(p: Profile, l: SavedLoadout, req: PlayRequest): MatchSetup
 function newMatch(l: SavedLoadout, st: MatchSetup) {
   const seed = st.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
   const rival = { rig: st.rival, neutrals: PRESETS[st.rival] };
-  return { state: createMatch(seed, l, rival, undefined, st.rules), log: newReplayLog(seed, l, rival, st.rules) };
+  return { state: createMatch(seed, l, rival, undefined, st.rules, true), log: newReplayLog(seed, l, rival, st.rules) };
 }
 /** Keep a replay only if re-running it reproduces the real result exactly. */
 function verified(log: ReplayLog | undefined, r: MatchResult): ReplayLog | undefined {
