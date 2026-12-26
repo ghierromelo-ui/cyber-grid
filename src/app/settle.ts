@@ -1,5 +1,6 @@
 // ─── Settle a finished match: every reward, per Battle Hub mode ──────────────
 import { deckList, type MatchResult, type ReplayLog, type RigId, type Telemetry } from '../engine';
+import { tallyFuses } from './fuseWatch';
 import { credFor, dustFor, shardsFor, summarise, type CredLine } from './economy';
 import { applyKernelMatch, kernelLevel, type KernelGain } from './kernel';
 import { applyShards, rollSeason, updateMmr, type LadderState } from './ladder';
@@ -116,6 +117,9 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
     if (finished && r.reason === 'score') p = withDamage(p, track.rig, r.scores.p1);
     mastery = { rig: track.rig, xp: xp.total, weight: xp.weight, lines: xp.lines, from: up.from, to: up.to, auto: up.auto, pending: pendingLevels(p, track.rig).length };
   }
+
+  // Fuse watch: which fused cards landed, for both seats, and whether that side won.
+  p = { ...p, fuseStats: tallyFuses(p.fuseStats, x.tel, { p1: x.loadout.rig, p2: x.rival }, r.winner) };
 
   const credTotal = cred.reduce((a, l) => a + l.amount, 0);
   const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals), x.mode);

@@ -179,6 +179,12 @@ describe('settling a match', () => {
     expect(Object.values(report.kernel.bits)).toEqual([2]);
     expect(profile.history[0]).toMatchObject({ mode: 'ladder', shards: 4 });
   });
+  it('records the Rival\'s RAIL-BEAM in the fuse watch', () => {
+    const tel = { fuses: { p1: 0, p2: 1 }, fused: { p1: [], p2: ['rail-beam'] }, rewinds: { p1: 0, p2: 0 }, stasis: { p1: 0, p2: 0 }, detonations: { p1: 0, p2: 0 } };
+    const { p, x } = ctx('ladder', res('p2', 1), { tel });
+    const a = settleMatch(p, x, now).profile;
+    expect(a.fuseStats).toEqual({ 'aegis:rail-beam': { n: 1, won: 1 } });
+  });
   it('Port Direct pays no Cred, Dust or Shards and does not advance missions', () => {
     const { p, x } = ctx('port', res('p1', 8));
     const { profile, report } = settleMatch(p, x, now);

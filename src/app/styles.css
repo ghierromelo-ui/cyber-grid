@@ -2165,3 +2165,9 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
   .match .inspect.over{position:absolute;top:0;bottom:0}
   .match .inspect.live{position:static}
 }
+.fwtable{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.fwtable td{padding:6px 4px;border-top:1px solid var(--edge)}
+.fwtable td:last-child{text-align:right;white-space:nowrap}
+.fwtable tr.watched td{color:#ffd86b}
+.fwtable tr.flag td{color:var(--pink)}
+.fwtable small{font-size:10px;opacity:.8}

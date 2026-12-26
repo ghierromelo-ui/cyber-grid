@@ -10,7 +10,7 @@ import { kernelLevel } from './kernel';
 import { daysLeft, newLadder, rankLabel, seasonAt } from './ladder';
 import { RankBadge, ShardBar } from './Rewards';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { REPLAY_VERSION, RIGS, type RigId } from '../engine';
+import { fuseDef, REPLAY_VERSION, RIGS, type RigId } from '../engine';
 import { Bot, botLine } from './Bot';
 import { audio, useAudioSettings } from './audio';
 import { Backdrop, Seg, SoundToggles } from './Fx';
@@ -25,6 +25,7 @@ import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop, masteryReady, type ShopCat } from './Shop';
 import { PaintPicker, PaintSheet } from './Customize';
 import { freeRigs, itemById, shopReduce } from './shop';
+import { watchStatus } from './fuseWatch';
 
 export type Tab = 'home' | 'missions' | 'collection' | 'shop' | 'profile';
 /** Older saves stored other tab names. */
@@ -470,6 +471,31 @@ function BotView({ profile, save }: { profile: Profile; save: (p: Profile | null
   );
 }
 
+/** Fuse watch: how often each fused card's side won, across this player's matches (both seats). */
+function FuseWatch({ profile }: { profile: Profile }) {
+  const st = profile.fuseStats ?? {};
+  const rows = Object.entries(st).sort((a, b) => b[1].n - a[1].n);
+  if (!rows.length) return null;
+  const watch = watchStatus(st);
+  return (
+    <section className="panel" id="fuse-watch">
+      <span className="p-kicker">Fuse watch</span>
+      <p className="dim small">Win rate of the side that landed each fused card, in your matches (yours and the Rival's).</p>
+      <table className="fwtable"><tbody>
+        {rows.map(([k, v]) => {
+          const [rig, f] = k.split(':') as [RigId, string];
+          const w = watch.find((x) => x.rig === rig && x.fuse === f);
+          return (
+            <tr key={k} className={w?.flag ? 'flag' : w ? 'watched' : ''}>
+              <td>{RIGS[rig].name}</td><td>{fuseDef(f).name}</td><td>{v.n} matches</td><td><b>{Math.round((100 * v.won) / v.n)}%</b>{w && <small> {w.flag ? 'over limit' : `limit ${Math.round(w.limit * 100)}%`}</small>}</td>
+            </tr>
+          );
+        })}
+      </tbody></table>
+    </section>
+  );
+}
+
 function RecordView({ profile }: { profile: Profile }) {
   const st = profile.stats;
   const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
@@ -486,6 +512,7 @@ function RecordView({ profile }: { profile: Profile }) {
         {profile.history.length ? <History list={profile.history} profile={profile} /> : <p className="dim">No matches yet. Your results and replays show up here.</p>}
       </section>
       <RigTelemetry profile={profile} />
+      <FuseWatch profile={profile} />
     </>
   );
 }

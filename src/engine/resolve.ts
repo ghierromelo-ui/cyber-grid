@@ -277,6 +277,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     emit({ kind: 'fuse', text: `${does(fz.p, 'fuse')} ${fd.name}!`, tiles: [...fz.line], owner: fz.p, fuseId: fz.fuseId,
       detail: `${fd.pieces.map((x) => moduleDef(x).name).join(', ')} line up on tiles ${fz.line.join('-')} and merge into ${fd.name} (${fd.power} Power) on tile ${mid}. The other two tiles are freed. ${fd.text}` });
     tel.fuses[fz.p]++;
+    (tel.fused ??= { p1: [], p2: [] })[fz.p].push(fz.fuseId);
   }
   // Resolve On-Fuse targets from a snapshot taken after all fusions land
   const fuseActions: (() => void)[] = [];

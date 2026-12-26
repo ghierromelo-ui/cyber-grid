@@ -119,6 +119,8 @@ export interface Telemetry {
   /** How often each Rig passive clause actually did something, per player (key: e.g. 'aegis.intact'). */
   passive?: Record<PlayerId, Record<string, number>>;
   fuses: Record<PlayerId, number>;
+  /** Fuse ids each player landed, in order. */
+  fused?: Record<PlayerId, string[]>;
   rewinds: Record<PlayerId, number>;
   stasis: Record<PlayerId, number>;
   detonations: Record<PlayerId, number>;

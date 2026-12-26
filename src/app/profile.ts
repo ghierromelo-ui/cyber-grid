@@ -74,6 +74,8 @@ export interface Profile {
   unlocks?: string[];
   /** Highest Mastery level per Rig the player has been told about (in-game notifications). */
   seenMastery?: Partial<Record<RigId, number>>;
+  /** Fuse watch: matches each Rig's fused card landed in, and how many it won (both seats). */
+  fuseStats?: import('./fuseWatch').FuseStats;
   /** Equipped cosmetics (unlock ids). Unset slots show nothing. */
   wear?: Wear;
   /** Wild Sync-Bits: spendable on any Module's upgrade or Fork. */

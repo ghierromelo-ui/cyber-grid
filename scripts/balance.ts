@@ -9,9 +9,10 @@
 // A Rig passes when its win rate (draws count half) sits inside the band.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fuseKey, watchStatus } from '../src/app/fuseWatch';
 import { cpus } from 'node:os';
 import {
-  aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves, createMatch, isLocked, moduleDef, MODULES,
+  aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves, createMatch, fuseDef, isLocked, moduleDef, MODULES,
   neutralSlots, overclock, PRESETS, resolveTurn, RIGS, TILES, validateLoadout,
   type Loadout, type MatchState, type Play, type PlayerId, type RigId,
 } from '../src/engine';
@@ -56,7 +57,7 @@ function randomPlan(s: MatchState, p: PlayerId, roll: (n: number) => number): Pl
 }
 
 interface Row { mode: 'archetype' | 'random'; r1: RigId; r2: RigId; winner: 'p1' | 'p2' | 'draw'; margin: number; stakes: number;
-  fuses: [number, number]; rewinds: [number, number]; stasis: [number, number]; detonations: [number, number] }
+  fuses: [number, number]; rewinds: [number, number]; stasis: [number, number]; detonations: [number, number]; fused: [string[], string[]] }
 
 function play(mode: Row['mode'], r1: RigId, r2: RigId, seed: number): Row {
   const roll = rng(seed * 7919 + 13);
@@ -81,7 +82,7 @@ function play(mode: Row['mode'], r1: RigId, r2: RigId, seed: number): Row {
   const r = s.result!, t = s.telemetry!;
   const pair = (x: Record<PlayerId, number>): [number, number] => [x.p1, x.p2];
   return { mode, r1, r2, winner: r.winner, margin: Math.abs(r.scores.p1 - r.scores.p2), stakes: r.stakes,
-    fuses: pair(t.fuses), rewinds: pair(t.rewinds), stasis: pair(t.stasis), detonations: pair(t.detonations) };
+    fuses: pair(t.fuses), rewinds: pair(t.rewinds), stasis: pair(t.stasis), detonations: pair(t.detonations), fused: [[...new Set(t.fused?.p1 ?? [])], [...new Set(t.fused?.p2 ?? [])]] };
 }
 
 /** The matches of one shard: an even slice of the full schedule. */
@@ -167,6 +168,20 @@ function summarise(rows: Row[], secs: number) {
     const margins = rs.map((r) => r.margin).sort((x, y) => x - y);
     lines.push('', `Seat check: p1 wins ${pct(p1)}. Draws ${pct(draws)}. Median final margin ${margins[Math.floor(margins.length / 2)]} Power.`, '');
   }
-  lines.push(ok ? 'Result: every Rig is inside its band.' : 'Result: at least one Rig is OUTSIDE its band.');
+  // Fuse watch: win rate of the matches each fused card lands in (recommended decks).
+  const arch = rows.filter((r) => r.mode === 'archetype');
+  const fs: Record<string, { n: number; won: number }> = {};
+  for (const r of arch) [r.r1, r.r2].forEach((rig, i) => r.fused[i].forEach((f) => {
+    const k = fuseKey(rig, f); fs[k] ??= { n: 0, won: 0 }; fs[k].n++; if (r.winner === (i ? 'p2' : 'p1')) fs[k].won++;
+  }));
+  lines.push('## Fuse watch (recommended decks)', '', 'Win rate of the matches each fused card lands in.', '', '| Rig | Fuse | Lands in | Win rate when landed |', '|---|---|---|---|');
+  for (const [k, v] of Object.entries(fs).sort()) {
+    const [rig, f] = k.split(':') as [RigId, string];
+    const games = arch.filter((r) => r.r1 === rig || r.r2 === rig).length;
+    lines.push(`| ${RIGS[rig].name} | ${fuseDef(f).name} | ${pct(v.n / games)} | ${pct(v.won / v.n)} |`);
+  }
+  for (const w of watchStatus(fs, 30)) { if (w.flag) ok = false; lines.push('', `Watch: ${RIGS[w.rig].name} ${fuseDef(w.fuse).name} wins ${w.rate === null ? 'n/a' : pct(w.rate)} when landed (${w.n} matches). Limit ${pct(w.limit)}: ${w.flag ? 'OVER, needs a look' : 'ok'}.`); }
+  lines.push('');
+  lines.push(ok ? 'Result: every Rig is inside its band.' : 'Result: at least one Rig is OUTSIDE its band, or a watched fuse is over its limit.');
   return { ok, text: lines.join('\n') };
 }
