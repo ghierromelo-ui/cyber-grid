@@ -10,7 +10,9 @@ Until accounts are set up, everything still works: players play as guests, progr
 their browser, and the leaderboard shows its empty state. Guest progress moves to the player's
 account the first time they sign in.
 
-## 1. Turn on GitHub Pages (2 minutes)
+## 1. GitHub Pages (done)
+
+The repository is public and Pages deploys from GitHub Actions. To set it up again elsewhere:
 
 1. GitHub → the `cyber-grid` repository → **Settings → Pages**.
 2. Under **Build and deployment → Source**, choose **GitHub Actions**.
@@ -24,19 +26,17 @@ their row-level security rules and table access from `supabase/schema.sql` are a
 project address and publishable key are in the committed `.env` file. The publishable key is
 designed to be public; never put the `service_role` or secret key in this repository.
 
-Still to do in the Supabase dashboard (these settings are not reachable from code):
+Dashboard settings (done; not reachable from code):
 
-1. **Authentication → URL Configuration**
-   - **Site URL**: `https://ghierromelo-ui.github.io/cyber-grid/`
-   - **Redirect URLs**: add `https://ghierromelo-ui.github.io/cyber-grid/**`
-   Without this, confirmation and password-reset emails link to `localhost`.
-2. **Email sending.** Supabase's built-in email only delivers to members of your Supabase team
-   and a few emails per hour. For real players, either
-   - turn off **Authentication → Sign In / Providers → Email → Confirm email** (players are
-     signed in straight away), or
-   - set up your own email service under **Authentication → Emails → SMTP Settings**
-     (needed for password-reset emails to reach players).
-3. **Google / Discord sign-in (optional).** Enable them under Authentication → Providers with a
+- **Authentication → URL Configuration**: Site URL and Redirect URLs point at
+  `https://ghierromelo-ui.github.io/cyber-grid/`.
+- **Confirm email is off**, so new players are signed in straight away. Supabase's built-in
+  email only reaches your own Supabase team, so password-reset emails won't reach players until
+  you add an email service under **Authentication → Emails → SMTP Settings**.
+
+Optional:
+
+- **Google / Discord sign-in.** Enable them under Authentication → Providers with a
    client ID and secret from Google Cloud Console or the Discord developer portal. The buttons
    appear on the site automatically once a provider is enabled.
 
