@@ -552,6 +552,16 @@ export function MatchScreen(props: MatchProps) {
         </div>
       )}
 
+          {/* Phones held sideways: the live feed fills the free space above your bot (CSS shows it only there) */}
+          {!(coach && match.phase === 'planning') && (
+            <aside className="minifeed" aria-label="Live feed">
+              <button type="button" className="mf-head" id="minifeed-open" onClick={() => setSheet('feed')} aria-label="Open the live feed">
+                <span>Live feed</span><span className="mf-more" aria-hidden="true">⤢</span>
+              </button>
+              <div className="mf-body"><Feed turns={liveFeed} live={!!playback} /></div>
+            </aside>
+          )}
+
           <div className="dockwrap">
           <section className={`inspect ${!cryoFor && !inspectInfo ? 'empty' : ''} ${ev ? 'live' : 'over'}`} aria-live="polite">
             {ev ? (

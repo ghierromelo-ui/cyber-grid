@@ -1313,6 +1313,7 @@ details.more > :not(summary){margin-top:6px}
 .fi{font-size:14px;text-align:center;color:var(--dim)}
 .ft li.p1 .fi{color:var(--mint)}.ft li.p2 .fi{color:var(--pink)}.ft li.fuse .fi,.ft li.passive .fi{color:var(--gold)}
 .side{max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:20px}
+.feedbtn{justify-content:center;align-items:center;text-align:center}
 @media(min-width:900px){.feedbtn{display:none}}
 @media(prefers-reduced-motion:reduce){.fusecine,.cutin{animation:none}}
 
@@ -2132,7 +2133,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @media (orientation: landscape) and (max-height: 600px) {
   .match{grid-template-columns:minmax(0,1fr)!important;max-width:none;gap:0;padding:6px calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
   .match .side{display:none}
-  .match .feedbtn{display:inline-flex!important}
+  .match .feedbtn{display:none!important}
   .match>.col{flex-direction:row;gap:10px}
   .match>.col{align-items:stretch;height:calc(100dvh - 12px - env(safe-area-inset-bottom))}
   .match .col-a{flex:1 1 0;min-width:0;gap:4px;height:100%;align-self:stretch}
@@ -2150,6 +2151,17 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
   .match .coach{max-height:60dvh;overflow-y:auto}
 }
 
+/* Live feed panel for phones held sideways (hidden elsewhere) */
+.match .minifeed{display:none;flex:1 1 0;min-height:64px;flex-direction:column;border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(26,36,160,.8),rgba(8,12,78,.86));border:1px solid rgba(150,210,255,.22)}
+.match .mf-head{display:flex;align-items:center;justify-content:space-between;flex:none;width:100%;min-height:30px;padding:4px 10px;border:0;border-bottom:1px solid rgba(150,210,255,.18);
+  background:rgba(4,6,40,.35);color:var(--ink);font:700 13px var(--font,inherit);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.match .mf-more{font-size:15px;color:var(--cyan,#5ff0ff)}
+.match .mf-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 10px;font-size:12.5px;line-height:1.35}
+.match .mf-body .feed{gap:8px}
+.match .mf-body h3{font-size:13px}
+.match .mf-body p{margin:0}
+@media (orientation: landscape) and (max-height: 600px) { .match .minifeed{display:flex} }
 /* Card details never cover the grid: during planning they sit over your bot's
    strip (nothing to tap there); the replay narration still floats above it. */
 .match .dockwrap{position:relative;flex:none}
@@ -2180,4 +2192,8 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
   .start .st-bots .sb .bot{height:clamp(60px,28dvh,150px)}
   .start .st-bots .sb.c .bot{height:clamp(70px,38dvh,190px)}
   .start .logo{font-size:clamp(28px,9dvh,48px);margin-top:4px}
+}
+/* Smallest phones sideways (iPhone SE): the turn number already says it, so drop the dots that crowd the stakes badge */
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 720px) {
+  .match .turnbar .pips{display:none}
 }
