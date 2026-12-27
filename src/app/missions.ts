@@ -174,7 +174,8 @@ export const FEATURED_EVENTS: EventDef[] = [
       { id: 'f-zen-3', text: 'Win 6 matches', metric: 'wins', goal: 6, reward: 220 },
       { id: 'f-zen-4', text: 'Win 3 matches with ZENITH-05', metric: 'zenithWins', goal: 3, reward: 150, needsRig: 'zenith', item: 'skin-zenith-overcharge' },
       { id: 'f-zen-5', text: 'Spend 8 Charges with ZENITH-05', metric: 'chargeSpent', goal: 8, reward: 200, needsRig: 'zenith', item: 'emblem-visor' },
-      { id: 'f-zen-6', text: 'Land ZENITH-RAY', metric: 'fuseHits', fuse: 'zenith-ray', goal: 1, reward: 250, needsRig: 'zenith', item: 'banner-zenith-burst' },
+      { id: 'f-zen-6', text: 'Land ZENITH-RAY', metric: 'fuseHits', fuse: 'zenith-ray', goal: 1, reward: 150, needsRig: 'zenith' },
+      { id: 'f-zen-7', text: 'Win 5 matches with ZENITH-05', metric: 'zenithWins', goal: 5, reward: 250, needsRig: 'zenith', item: 'banner-zenith-burst' },
     ] },
   { id: 'fe-salvage', kind: 'featured', days: 14, rig: 'salvage', name: 'Scrapyard Uprising: SALVAGE-04',
     blurb: 'The recycler rises from the junk heap. Learn to cycle, earn Cred toward it, then make nothing go to waste.', tiers: [
@@ -183,7 +184,8 @@ export const FEATURED_EVENTS: EventDef[] = [
       { id: 'f-sal-3', text: 'UNINSTALL 5 of your Modules', metric: 'uninstalls', goal: 5, reward: 220 },
       { id: 'f-sal-4', text: 'Win 3 matches with SALVAGE-04', metric: 'salvageWins', goal: 3, reward: 150, needsRig: 'salvage', item: 'skin-salvage-railgun' },
       { id: 'f-sal-5', text: 'Spend a full set of 3 Scrap Charges', metric: 'scrapUsed', goal: 3, reward: 200, needsRig: 'salvage', item: 'emblem-scrap' },
-      { id: 'f-sal-6', text: 'Land ZERO-WASTE', metric: 'fuseHits', fuse: 'zero-waste', goal: 1, reward: 250, needsRig: 'salvage', item: 'banner-salvage-rail' },
+      { id: 'f-sal-6', text: 'Land ZERO-WASTE', metric: 'fuseHits', fuse: 'zero-waste', goal: 1, reward: 150, needsRig: 'salvage' },
+      { id: 'f-sal-7', text: 'Win 5 matches with SALVAGE-04', metric: 'salvageWins', goal: 5, reward: 250, needsRig: 'salvage', item: 'banner-salvage-rail' },
     ] },
 ];
 export const EVENTS: EventDef[] = [...WEEKLY_EVENTS, ...FEATURED_EVENTS];

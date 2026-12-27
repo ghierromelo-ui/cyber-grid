@@ -179,7 +179,7 @@ describe('weekly and featured events', () => {
     expect(on(0, 31).ev.rig).toBe('striker'); // the 35-day cycle repeats, in step with the 5-week season
     expect(on(0, 31).key).not.toBe(on(11, 27).key);
     expect(featuredDaysLeft(on(11, 27), new Date(2026, 11, 27, 15))).toBe(7);
-    expect(FEATURED_EVENTS.every((e) => e.tiers.length === 6)).toBe(true);
+    expect(FEATURED_EVENTS.map((e) => e.tiers.length)).toEqual([6, 7, 7]);
   });
   it('featured tiers keep their progress for the whole event, across Monday resets', () => {
     const sun = new Date(2026, 11, 27, 12), mon = new Date(2026, 11, 28, 12);

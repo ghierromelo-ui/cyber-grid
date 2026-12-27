@@ -2,6 +2,7 @@
 // Fixed decks + fixed rival plays, so every lesson lands exactly as described.
 // Each step teaches ONE thing: it spotlights one part of the screen and either
 // waits for Next or for one small action (pick a card, tap a tile, Lock in).
+import { fuseDef } from './content';
 import { createMatch } from './match';
 import type { MatchState, TileId } from './types';
 
@@ -77,7 +78,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   S(3, 4, 'You won the tile', 'Your Lance-Blade (cost 3) beat their Pulse-1 (cost 1). Their card went back to their hand.', { focus: 'tiles:8' }),
   // ── 4 · Chain-Fuse ──
   S(4, 4, 'A set of three', 'Arc-Blade, Edge-Blade and Lance-Blade are a set. See the chain icon on them.', { focus: 'tiles:2,8' }),
-  S(4, 4, 'Line them up', 'Get all three in one line (row, column or diagonal) and they fuse into one huge card. That is a Chain-Fuse.', { focus: 'tiles:2,5,8' }),
+  S(4, 4, 'Line them up', 'Get all three in one line (row, column or diagonal) or an L-shape and they fuse into one huge card. That is a Chain-Fuse.', { focus: 'tiles:2,5,8' }),
   S(4, 4, 'The missing piece', 'Tap Edge-Blade.', { focus: 'card:edge-blade', do: 'select', card: 'edge-blade' }),
   S(4, 4, 'Fill the gap', 'Tap tile 5, between your two Blades.', { focus: 'tiles:5', do: 'place', card: 'edge-blade', tile: 5 }),
   S(4, 4, 'Spend the rest', 'You still have Bandwidth left. Tap Volt-Node: it gives +2 to your cards touching it.', { focus: 'card:volt-node', do: 'select', card: 'volt-node' }),
@@ -86,7 +87,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   S(5, 4, 'Feeling lucky?', 'Overclock doubles what this match is worth. The Rival must accept it or give up the match.', { focus: 'overclock' }),
   S(5, 4, 'Double it', 'Press Overclock.', { focus: 'overclock', do: 'overclock' }),
   S(5, 4, 'Lock in', 'The Rival accepted. Now press Lock in and watch your Blades.', { focus: 'lock', do: 'lock' }),
-  S(4, 5, 'OMNI-BLADE!', 'Your three Blades fused into OMNI-BLADE: 14 Power. It also destroyed every Rival card in its row.', { focus: 'tiles:4,5,6' }),
+  S(4, 5, 'OMNI-BLADE!', `Your three Blades fused into OMNI-BLADE: ${fuseDef('omni-blade').power} Power. It also destroyed every Rival card in its row.`, { focus: 'tiles:4,5,6' }),
   // ── 6 · FLUSH ──
   S(6, 5, 'A card you do not want', 'Hydro-Node only has 1 Power. You would rather have something better in your hand.', { focus: 'card:hydro-node' }),
   S(6, 5, 'FLUSH swaps it', 'FLUSH puts a card at the bottom of your deck and gives you the top card instead. Your first FLUSH each match is free.', { focus: 'card:hydro-node' }),

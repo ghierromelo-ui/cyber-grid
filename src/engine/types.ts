@@ -137,6 +137,8 @@ export interface Telemetry {
   flush?: Record<PlayerId, number>;
   uninstall?: Record<PlayerId, number>;
   scrapConsumed?: Record<PlayerId, number>;
+  /** Chain-Link draws (the missing fuse piece pulled to the top of the deck). */
+  links?: Record<PlayerId, number>;
   chargeSpent?: Record<PlayerId, number>;
 }
 
@@ -272,6 +274,12 @@ export const LINES: [TileId, TileId, TileId][] = [
   [1, 4, 7], [2, 5, 8], [3, 6, 9],
   [1, 5, 9], [3, 5, 7],
 ];
+/** Bent chains (L-shapes): three tiles touching side by side, corner in the middle (where the fuse lands). */
+export const BENDS: [TileId, TileId, TileId][] = ([[1, 2, 4, 5], [2, 3, 5, 6], [4, 5, 7, 8], [5, 6, 8, 9]] as TileId[][]).flatMap(([a, b, c, d]) => [
+  [b, a, c], [a, b, d], [a, c, d], [b, d, c],
+] as [TileId, TileId, TileId][]);
+/** Every shape a Chain-Fuse can form in: straight lines first, then bent chains. The middle tile gets the fuse. */
+export const FUSE_SHAPES: [TileId, TileId, TileId][] = [...LINES, ...BENDS];
 /** Turns in a new match. Older saved matches and replays keep 5 (see lastTurn). */
 export const MAX_TURNS = 6;
 export const LEGACY_TURNS = 5;

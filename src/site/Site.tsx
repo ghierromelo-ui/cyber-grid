@@ -470,7 +470,7 @@ export function Site() {
             {[
               { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
               { n: '02', t: 'Reveal at once', d: 'Both sides flip together. Same tile? The pricier card wins it. Neighbours buff, debuff and destroy.', img: 'glitch-mine' },
-              { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces and they merge into one fused card with a game-changing effect.', img: 'omni-blade' },
+              { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces, straight or bent, and they merge into one fused card with a game-changing effect. Start a chain and your draws bring the missing pieces.', img: 'omni-blade' },
               { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after six turns wins.', img: 'overclock-mod' },
             ].map((s) => (
               <li key={s.n} className="s-step rv">

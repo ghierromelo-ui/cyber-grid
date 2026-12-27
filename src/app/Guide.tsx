@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { RIGS, type TileId } from '../engine';
+import { FUSES, RIGS, moduleDef, type TileId } from '../engine';
 import { Glyph } from './Art';
 import { Bot } from './Bot';
 
@@ -81,12 +81,12 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       <section className="g-two">
         <div>
           <h3>Chain-Fuses</h3>
-          <p>Get the 3 pieces of a fuse in one straight line (a row, column or diagonal, in any order) and they merge into one powerful unit on the middle tile. That also frees the other two tiles. Pieces have a chain icon.</p>
+          <p>Get the 3 pieces of a fuse into one chain, in any order, and they merge into one powerful unit on the middle tile. A chain is a straight line (row, column or diagonal) or a bent L of three tiles touching side by side; in an L the fuse lands on the corner. That also frees the other two tiles. Pieces have a chain icon.</p>
+          <p><b>Chain-Link:</b> once one or two pieces of a fuse are down with room for the rest, your draw each turn is a missing piece from your deck. Block a rival's chain by playing into its open tile.</p>
           <ul className="fuse-list">
-            <li><Glyph id="omni-blade" size={20} /> <b>OMNI-BLADE</b> 14: Edge + Arc + Lance-Blade</li>
-            <li><Glyph id="zero-kelvin" size={20} /> <b>ZERO-KELVIN</b> 10: Cryo-Spike + Barrier-Bit + Glitch-Mine</li>
-            <li><Glyph id="rail-beam" size={20} /> <b>RAIL-BEAM</b> 12: Pulse-1 + Pulse-2 + Pulse-3</li>
-            <li><Glyph id="paradox-edge" size={20} /> <b>PARADOX-EDGE</b> 9: Tick-Lock + Haste-Bus + Cadence-Blade. Strikes now and again next turn.</li>
+            {FUSES.map((f) => (
+              <li key={f.id}><Glyph id={f.id} size={20} /> <b>{f.name}</b> {f.power}: {f.pieces.map((x) => moduleDef(x).name).join(' + ')}</li>
+            ))}
           </ul>
         </div>
         <Mini cells={{ 1: 'p1', 5: 'f', 9: 'p1' }} labels={{ 1: '1', 5: '2', 9: '3' }} />

@@ -161,7 +161,39 @@ describe('chain-fuses', () => {
     put(s2, 'p2', 'pulse-1', 7);
     const r = run(s2, [['pulse-2', 5]], [['glitch-mine', 4]]);
     expect(unitAt(r.state, 5)!.defId).toBe('rail-beam');
-    expect(pw(r.state, 5)).toBe(12);
+    // 11 Power, -2 from the Glitch-Mine next to it (RAIL-BEAM took Cryo-Spike: ties go to the lowest tile).
+    expect(pw(r.state, 5)).toBe(9);
+  });
+  it('a bent chain (L-shape) fuses on its corner tile', () => {
+    const s = fresh('striker', 'aegis');
+    put(s, 'p1', 'edge-blade', 2);
+    put(s, 'p1', 'arc-blade', 1);
+    const r = run(s, [['lance-blade', 4]]);
+    expect(unitAt(r.state, 1)!.defId).toBe('omni-blade');
+    expect(unitAt(r.state, 2)).toBeNull();
+    expect(unitAt(r.state, 4)).toBeNull();
+  });
+  it('Chain-Link: with a chain started, the turn\'s draw is a missing piece (same number of cards)', () => {
+    const s = fresh('striker', 'aegis');
+    put(s, 'p1', 'edge-blade', 1);
+    put(s, 'p1', 'arc-blade', 2);
+    s.players.p1.deck = [{ uid: 'd1', defId: 'pulse-1' }, { uid: 'd2', defId: 'hydro-node' }, { uid: 'd3', defId: 'lance-blade' }];
+    const r = run(s);
+    expect(r.state.players.p1.hand.map((c) => c.defId)).toEqual(['lance-blade']);
+    expect(r.state.players.p1.deck.map((c) => c.defId)).toEqual(['pulse-1', 'hydro-node']);
+    expect(r.events.some((e) => e.text.startsWith('Chain-Link'))).toBe(true);
+  });
+  it('Chain-Link does nothing when the chain is blocked or the piece is already in hand', () => {
+    const blocked = fresh('striker', 'aegis');
+    put(blocked, 'p1', 'edge-blade', 1); put(blocked, 'p1', 'arc-blade', 2); put(blocked, 'p2', 'pulse-1', 3);
+    put(blocked, 'p2', 'pulse-1', 4); put(blocked, 'p2', 'pulse-1', 5); put(blocked, 'p2', 'pulse-1', 6);
+    blocked.players.p1.deck = [{ uid: 'd1', defId: 'pulse-1' }, { uid: 'd3', defId: 'lance-blade' }];
+    expect(run(blocked).state.players.p1.hand.map((c) => c.defId)).toEqual(['pulse-1']);
+    const held = fresh('striker', 'aegis');
+    put(held, 'p1', 'edge-blade', 1); put(held, 'p1', 'arc-blade', 2);
+    held.players.p1.hand = [{ uid: 'hl', defId: 'lance-blade' }];
+    held.players.p1.deck = [{ uid: 'd1', defId: 'pulse-1' }, { uid: 'd3', defId: 'lance-blade' }];
+    expect(run(held).state.players.p1.hand.map((c) => c.defId)).toEqual(['lance-blade', 'pulse-1']);
   });
   it('ZERO-KELVIN hits every enemy', () => {
     const s = fresh('striker', 'aegis');

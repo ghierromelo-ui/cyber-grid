@@ -132,7 +132,7 @@ export function CardInspect({ ids, start, active, onClose, kit }: { ids: string[
         <div className={`ci-card ${flip ? 'flipped' : ''} ${fx ? `upgrading t${fx.tier}` : ''}`} key={id} ref={card} onPointerMove={tilt} onPointerLeave={untilt}>
           {!flip ? <div className="ci-front" key="f"><BigCard id={id} pr={kit && m ? progressOf(kit.profile.collection, m.id) : undefined} /></div> : <div className="ci-back" key="b">
             <b>{(fuse ?? m)!.name}</b>
-            {fuse && <p>Pieces: {fuse.pieces.map((p) => moduleDef(p).name).join(' + ')}, in a row, column or diagonal.</p>}
+            {fuse && <p>Pieces: {fuse.pieces.map((p) => moduleDef(p).name).join(' + ')}, in a line or an L-shape (Chain-Link draws the missing pieces).</p>}
             {inFuse && <p className="fuse-note"><Glyph id={inFuse.id} size={18} /><span>Piece of <b>{inFuse.name}</b>: {inFuse.pieces.map((p) => moduleDef(p).name).join(' + ')}</span></p>}
             {TIPS[id] && <p><b className="mint">Tip.</b> {TIPS[id]}</p>}
             {m?.counterTag && <p><b className="pink">Countered by.</b> {m.counterTag}</p>}

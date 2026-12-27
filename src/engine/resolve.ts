@@ -3,13 +3,13 @@
 // → 3) Chain-Fuse → 4) Timers (delayed queue) → 5) Cleanup (locks expire, draw,
 // bandwidth, final scan + Temporal Buffer rewind). Ongoing effects are derived.
 // Pure: takes a state, returns a new one.
-import { adjacent, column, emptyAdjacent, enemyNeighbours, mirrorTile, opponent, row, unitAt, unitsOf } from './board';
+import { adjacent, column, emptyAdjacent, enemyNeighbours, isLocked, mirrorTile, opponent, row, unitAt, unitsOf } from './board';
 import { FUSES, RIGS, fuseDef, moduleDef } from './content';
 import { countPassive, hasPassive } from './passives';
 import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
 import { rollInt } from './rng';
 import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
-import { LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
+import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
 import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
@@ -397,7 +397,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   const fusions: { p: PlayerId; fuseId: string; line: [TileId, TileId, TileId] }[] = [];
   for (const p of PLAYERS) {
     const used = new Set<string>();
-    for (const line of LINES) {
+    for (const line of FUSE_SHAPES) {
       const us = line.map((tt) => unitAt(s, tt));
       if (us.some((x) => !x || x.owner !== p || x.kind !== 'module' || used.has(x.uid) || x.echoed || x.echoOf || inStasis(s, x))) continue;
       const ids = us.map((x) => x!.defId).sort().join();
@@ -603,6 +603,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const ps = s.players[p];
       let extra = ps.extraDrawNext;
       if (fluxDraw) extra += unitsOf(s, p).filter((u) => ongoingOf(u, s) === 'flux').length;
+      chainLink(s, p, emit);
       drawCards(s, p, 1 + extra);
       ps.extraDrawNext = 0;
       ps.bandwidth = Math.max(s.turn, RIGS[ps.rig].baseBandwidth) + ps.bonusBandwidthNext + bandwidthBonus(s);
@@ -610,6 +611,52 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     }
   }
   return { state: s, events };
+}
+
+/**
+ * Chain-Link (every Rig): you have a Chain-Fuse started (one or two of its pieces in a line, the rest of
+ * that line open) and a missing piece is in your deck but not in your hand → it moves to the top of the
+ * deck, so this turn's normal draw is that piece. Same number of cards drawn; it only chooses which.
+ * Lines with two pieces down come first.
+ */
+export function findChainLink(s: MatchState, p: PlayerId): { fuseId: string; piece: string; line: [TileId, TileId, TileId]; open: TileId[]; have: number } | null {
+  const ps = s.players[p];
+  let best: { fuseId: string; piece: string; line: [TileId, TileId, TileId]; open: TileId[]; have: number } | null = null;
+  for (const line of FUSE_SHAPES) {
+    const open: TileId[] = [];
+    let bad = false;
+    const mine: string[] = [];
+    for (const t of line) {
+      const u = unitAt(s, t);
+      if (!u) { if (isLocked(s, t)) bad = true; else open.push(t); }
+      else if (u.owner === p && u.kind === 'module' && !u.echoed && !u.echoOf) mine.push(u.defId);
+      else bad = true;
+    }
+    if (bad || !open.length || !mine.length || (best && best.have >= mine.length)) continue;
+    for (const f of FUSES) {
+      const left = [...f.pieces] as string[];
+      if (!mine.every((m) => { const i = left.indexOf(m); if (i < 0) return false; left.splice(i, 1); return true; })) continue;
+      // Pieces still needed that are not in hand; draw one if it is in the deck.
+      const piece = left.find((x) => !ps.hand.some((c) => c.defId === x) && ps.deck.some((c) => c.defId === x));
+      if (!piece) continue;
+      best = { fuseId: f.id, piece, line, open, have: mine.length };
+      break;
+    }
+  }
+  return best;
+}
+
+function chainLink(s: MatchState, p: PlayerId, emit: (e: GameEvent) => void) {
+  const ps = s.players[p];
+  if (ps.hand.length >= handLimit(s, p)) return;
+  const l = findChainLink(s, p);
+  if (!l) return;
+  const i = ps.deck.findIndex((c) => c.defId === l.piece);
+  ps.deck.unshift(ps.deck.splice(i, 1)[0]);
+  const tel = s.telemetry!;
+  (tel.links ??= { p1: 0, p2: 0 })[p]++;
+  emit({ kind: 'info', text: `Chain-Link: ${p === 'p1' ? 'you draw' : 'Rival draws'} ${p === 'p1' ? moduleDef(l.piece).name : 'the last piece'}`, tiles: [...l.line], owner: p,
+    detail: `${p === 'p1' ? 'You have' : 'Rival has'} ${l.have === 2 ? 'two pieces' : 'a piece'} of ${fuseDef(l.fuseId).name} on tiles ${l.line.join('-')} with room for the rest, so this turn's draw is a missing piece${p === 'p1' ? `, ${moduleDef(l.piece).name}` : ''}. Fill the line with all three pieces to Chain-Fuse.` });
 }
 
 function finalScan(s: MatchState): MatchResult {

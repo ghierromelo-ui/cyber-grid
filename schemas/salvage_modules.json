@@ -139,7 +139,7 @@
       "recycle-core",
       "ghost-swap"
     ],
-    "power": 9,
+    "power": 11,
     "onFuse": "zerowaste",
     "maxPerMatch": 1,
     "damage": "4 + 2 x Scrap Charges, at most 10",

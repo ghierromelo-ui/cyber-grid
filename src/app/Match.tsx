@@ -993,7 +993,7 @@ export function MatchScreen(props: MatchProps) {
                 <li><b>Bandwidth</b> pays for cards. You get 1 more each turn.</li>
                 <li>Both players play <b>at the same time</b>, then everything flips at once.</li>
                 <li>Cards change their <b>neighbours</b>. A card at 0 Power is destroyed.</li>
-                <li>Three matching pieces in a line make a <b>Chain-Fuse</b>. <b>Overclock</b> doubles the stakes.</li>
+                <li>Three matching pieces in a line or L-shape make a <b>Chain-Fuse</b>. <b>Overclock</b> doubles the stakes.</li>
                 <li><b>FLUSH</b> swaps a card in your hand for a new one. <b>UNINSTALL</b> clears your own card off a tile so you can play a better one there.</li>
               </ol>
             )}

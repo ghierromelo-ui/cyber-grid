@@ -9,7 +9,7 @@ import { power, scores } from './power';
 import { resolveTurn } from './resolve';
 import { rollInt } from './rng';
 import type { MatchState, Play, PlayerId, TileId } from './types';
-import { LINES, TILES, lastTurn } from './types';
+import { FUSE_SHAPES, TILES, lastTurn } from './types';
 
 /** samples: plans tried (search breadth). noise: random value added per plan (0 = sharpest), for weaker bots. */
 export interface AiOptions { samples?: number; seed?: number; noise?: number; /** Consider an UNINSTALL (chooseTurn only). */ uninstall?: boolean }
@@ -25,25 +25,8 @@ export function evaluate(s: MatchState, p: PlayerId): number {
   const sc = scores(s);
   let v = sc[p] - sc[opponent(p)];
   if (s.phase === 'ended' && s.result) return s.result.winner === p ? 1000 + v : s.result.winner === 'draw' ? v : -1000 + v;
-  // Fuse potential: 2 of 3 pieces in a line, third tile open, third piece in hand
-  const hand = new Set(s.players[p].hand.map((c) => c.defId));
-  for (const line of LINES) {
-    for (const f of FUSES) {
-      let have = 0, open: TileId | null = null, missing: string | null = null, broken = false;
-      const pieces = new Set<string>(f.pieces);
-      for (const t of line) {
-        const u = unitAt(s, t);
-        if (u && u.owner === p && u.kind === 'module' && pieces.has(u.defId)) { have++; pieces.delete(u.defId); }
-        else if (!u) open = t;
-        else broken = true;
-      }
-      if (!broken && have === 2 && open) {
-        missing = [...pieces][0];
-        if (hand.has(missing)) v += 4;
-        else v += 1;
-      }
-    }
-  }
+  v += fusePotential(s, p) - 0.7 * fusePotential(s, opponent(p), false);
+  if (s.phase !== 'ended') for (const u of Object.values(s.units)) if (u.kind === 'fuse') v += u.owner === p ? FUSE_LANDED : -FUSE_LANDED;
   // Pending timers: value armed mines/afterimages by what they would hit
   for (const q of s.queue ?? []) {
     const sign = q.owner === p ? 1 : -1;
@@ -57,6 +40,45 @@ export function evaluate(s: MatchState, p: PlayerId): number {
   // Remaining turns favour tempo: lightly value cards left and tiles held
   const turnsLeft = lastTurn(s) - s.turn + 1;
   v += 0.15 * turnsLeft * s.players[p].hand.length;
+  return v;
+}
+
+/** Pieces of a Chain-Fuse this player can still put down (in hand), or will draw (in deck). */
+const FUSE_W = { hand: 1, deck: 0.55 };
+const FUSE_SETUP = { two: 3, one: 1 };
+/** A Chain-Fuse on the board: its two freed tiles and its threat are worth more than its printed Power. */
+const FUSE_LANDED = 6;
+/**
+ * Value of half-built Chain-Fuses: lines that hold only this player's fuse pieces and open tiles.
+ * Two down with the third in hand (or in the deck: Chain-Link draws it) is worth a good share of the
+ * fuse; one down with both others in hand and the line open is worth a little.
+ */
+function fusePotential(s: MatchState, p: PlayerId, known = true): number {
+  if (s.phase === 'ended' || s.turn > lastTurn(s)) return 0;
+  const ps = s.players[p];
+  // The opponent's hand is hidden: for them, every card not yet seen counts as "in the deck".
+  const hand = known ? ps.hand.map((c) => c.defId) : [], deck = [...ps.deck, ...(known ? [] : ps.hand)].map((c) => c.defId);
+  let v = 0;
+  for (const line of FUSE_SHAPES) {
+    const mine: string[] = [];
+    let open = 0, broken = false;
+    for (const t of line) {
+      const u = unitAt(s, t);
+      if (!u) { if (isLocked(s, t)) broken = true; else open++; }
+      else if (u.owner === p && u.kind === 'module') mine.push(u.defId);
+      else broken = true;
+    }
+    if (broken || !open || !mine.length) continue;
+    let best = 0;
+    for (const f of FUSES) {
+      const left = [...f.pieces] as string[];
+      if (!mine.every((m) => { const i = left.indexOf(m); if (i < 0) return false; left.splice(i, 1); return true; })) continue;
+      const w = (x: string) => (hand.includes(x) ? FUSE_W.hand : deck.includes(x) ? FUSE_W.deck : 0);
+      // Less than a landed fuse is worth (FUSE_LANDED), so the AI finishes fuses rather than hoarding the last piece.
+      best = Math.max(best, (left.length === 1 ? FUSE_SETUP.two : FUSE_SETUP.one) * Math.min(...left.map(w)));
+    }
+    v += best;
+  }
   return v;
 }
 
@@ -168,11 +190,14 @@ export function aiFlush(s: MatchState, p: PlayerId): string | null {
     const cheapest = Math.min(...hand.map((c) => moduleDef(c.defId).cost));
     const spare = ps.bandwidth - flushCost(s, p) >= Math.max(1, cheapest);
     // Cycle the weakest card (never a finisher): lowest Power, then cheapest.
-    const pick = dud ?? hand.filter((c) => moduleDef(c.defId).power <= 2).sort((a, b) => moduleDef(a.defId).power - moduleDef(b.defId).power || moduleDef(a.defId).cost - moduleDef(b.defId).cost)[0];
+    const pick = dud ?? hand.filter((c) => moduleDef(c.defId).power <= 2 && !isOwnFusePiece(ps.rig, c.defId)).sort((a, b) => moduleDef(a.defId).power - moduleDef(b.defId).power || moduleDef(a.defId).cost - moduleDef(b.defId).cost)[0];
     if (pick && (flushCost(s, p) === 0 || spare) && !canFlush(s, p, pick.uid)) return pick.uid;
   }
   return null;
 }
+
+/** A piece of this Rig's own Chain-Fuse: worth keeping, never cycled away. */
+const isOwnFusePiece = (rig: string, defId: string) => FUSES.some((f) => f.rig === rig && (f.pieces as readonly string[]).includes(defId));
 
 /** Should the AI raise the stakes at the start of this planning phase? */
 export function aiWantsOverclock(s: MatchState, p: PlayerId, seed = 1): boolean {
