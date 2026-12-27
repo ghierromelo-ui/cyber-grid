@@ -92,13 +92,13 @@ export const WEEKLY: MissionDef[] = [
   W('striker', 'Win 5 matches with STRIKER-01', 'strikerWins', 5, 200),
   W('aegis', 'Win 5 matches with AEGIS-09', 'aegisWins', 5, 200),
   W('mxp', 'Earn 1500 STRIKER-01 Mastery XP', 'masteryXp', 1500, 250, { rig: 'striker' }),
-  W('omni3', 'Land OMNI-BLADE 3 times', 'fuseHits', 3, 220, { fuse: 'omni-blade' }),
+  W('omni2', 'Land OMNI-BLADE twice', 'fuseHits', 2, 220, { fuse: 'omni-blade' }),
   W('rewind', 'Trigger CHRONO-07\'s Temporal Buffer rewind', 'rewinds', 1, 150, { needsRig: 'chrono' }),
   W('stasis', 'Put 8 enemy Modules in Stasis', 'stasis', 8, 180, { needsRig: 'chrono' }),
   W('salvage', 'Win 5 matches with SALVAGE-04', 'salvageWins', 5, 240, { needsRig: 'salvage' }),
-  W('zerowaste', 'Land ZERO-WASTE twice', 'fuseHits', 2, 240, { fuse: 'zero-waste', needsRig: 'salvage' }),
+  W('zerowaste', 'Land ZERO-WASTE', 'fuseHits', 1, 240, { fuse: 'zero-waste', needsRig: 'salvage' }),
   W('zenith', 'Win 5 matches with ZENITH-05', 'zenithWins', 5, 240, { needsRig: 'zenith' }),
-  W('zray', 'Land ZENITH-RAY twice', 'fuseHits', 2, 240, { fuse: 'zenith-ray', needsRig: 'zenith' }),
+  W('zray', 'Land ZENITH-RAY', 'fuseHits', 1, 240, { fuse: 'zenith-ray', needsRig: 'zenith' }),
   W('charge12', 'Spend 12 Charges with ZENITH-05', 'chargeSpent', 12, 220, { needsRig: 'zenith' }),
 ];
 export const DAILY_COUNT = 10;
@@ -112,6 +112,8 @@ export interface EventDef {
   rig?: RigId;
   /** Mastery XP multiplier for the spotlit Rig while the event runs. */
   masteryBoost?: number;
+  /** Featured events: how many days it runs. */
+  days?: number;
 }
 /** Weekly events rotate each Monday. Tier ids start with 'e-' and reset with the week. */
 export const WEEKLY_EVENTS: EventDef[] = [
@@ -150,34 +152,38 @@ export const WEEKLY_EVENTS: EventDef[] = [
  * Featured events: the big Rig spotlights, one a week, running beside the weekly event.
  * Early tiers anyone can finish (and they pay Cred toward the Rig); the last tiers need the Rig
  * itself and grant cosmetics you can only earn here. Tier ids start with 'f-'.
+ * They run back to back from FEATURED_START: STRIKER-01 for 7 days (free frame), then ZENITH-05
+ * and SALVAGE-04 for 14 days each, so there is time to earn the frame and then finish its tiers.
+ * The 35-day cycle lines up with the 5-week Pulse Ladder season.
  */
+export const FEATURED_START = new Date(2026, 11, 27); // Sunday 27 December 2026, local midnight
 export const FEATURED_EVENTS: EventDef[] = [
-  { id: 'fe-zenith', kind: 'featured', rig: 'zenith', name: 'A New Challenger: ZENITH-05',
+  { id: 'fe-striker', kind: 'featured', days: 7, rig: 'striker', masteryBoost: 1.5, name: 'Blade Mastery: STRIKER-01',
+    blurb: 'STRIKER-01 earns 1.5x Mastery XP for 7 days. Climb its Mastery track and claim the Blademaster set.', tiers: [
+      { id: 'f-str-1', text: 'Finish 3 matches with STRIKER-01', metric: 'rigFinished', rig: 'striker', goal: 3, reward: 80 },
+      { id: 'f-str-2', text: 'Earn 600 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 600, reward: 150 },
+      { id: 'f-str-3', text: 'Play 20 STRIKER-01 Modules', metric: 'rigPlays', rig: 'striker', goal: 20, reward: 150, item: 'banner-striker-surge' },
+      { id: 'f-str-4', text: 'Land OMNI-BLADE', metric: 'fuseHits', fuse: 'omni-blade', goal: 1, reward: 200, item: 'emblem-blademaster' },
+      { id: 'f-str-5', text: 'Win 6 matches with STRIKER-01', metric: 'strikerWins', goal: 6, reward: 220, item: 'back-blademaster' },
+      { id: 'f-str-6', text: 'Earn 2500 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 2500, reward: 300, item: 'skin-striker-blademaster' },
+    ] },
+  { id: 'fe-zenith', kind: 'featured', days: 14, rig: 'zenith', name: 'A New Challenger: ZENITH-05',
     blurb: 'The visor-frame artillery has jacked in. Face it, earn Cred toward it, then master its beams.', tiers: [
       { id: 'f-zen-1', text: 'Beat a ZENITH-05 rival', metric: 'beatRig', vs: 'zenith', goal: 1, reward: 80 },
       { id: 'f-zen-2', text: 'Finish 8 matches', metric: 'finished', goal: 8, reward: 150 },
       { id: 'f-zen-3', text: 'Win 6 matches', metric: 'wins', goal: 6, reward: 220 },
       { id: 'f-zen-4', text: 'Win 3 matches with ZENITH-05', metric: 'zenithWins', goal: 3, reward: 150, needsRig: 'zenith', item: 'skin-zenith-overcharge' },
       { id: 'f-zen-5', text: 'Spend 8 Charges with ZENITH-05', metric: 'chargeSpent', goal: 8, reward: 200, needsRig: 'zenith', item: 'emblem-visor' },
-      { id: 'f-zen-6', text: 'Land ZENITH-RAY twice', metric: 'fuseHits', fuse: 'zenith-ray', goal: 2, reward: 250, needsRig: 'zenith', item: 'banner-zenith-burst' },
+      { id: 'f-zen-6', text: 'Land ZENITH-RAY', metric: 'fuseHits', fuse: 'zenith-ray', goal: 1, reward: 250, needsRig: 'zenith', item: 'banner-zenith-burst' },
     ] },
-  { id: 'fe-salvage', kind: 'featured', rig: 'salvage', name: 'Scrapyard Uprising: SALVAGE-04',
+  { id: 'fe-salvage', kind: 'featured', days: 14, rig: 'salvage', name: 'Scrapyard Uprising: SALVAGE-04',
     blurb: 'The recycler rises from the junk heap. Learn to cycle, earn Cred toward it, then make nothing go to waste.', tiers: [
       { id: 'f-sal-1', text: 'Beat a SALVAGE-04 rival', metric: 'beatRig', vs: 'salvage', goal: 1, reward: 80 },
       { id: 'f-sal-2', text: 'FLUSH 6 cards', metric: 'flushes', goal: 6, reward: 150 },
       { id: 'f-sal-3', text: 'UNINSTALL 5 of your Modules', metric: 'uninstalls', goal: 5, reward: 220 },
       { id: 'f-sal-4', text: 'Win 3 matches with SALVAGE-04', metric: 'salvageWins', goal: 3, reward: 150, needsRig: 'salvage', item: 'skin-salvage-railgun' },
-      { id: 'f-sal-5', text: 'Spend 6 Scrap Charges', metric: 'scrapUsed', goal: 6, reward: 200, needsRig: 'salvage', item: 'emblem-scrap' },
-      { id: 'f-sal-6', text: 'Land ZERO-WASTE twice', metric: 'fuseHits', fuse: 'zero-waste', goal: 2, reward: 250, needsRig: 'salvage', item: 'banner-salvage-rail' },
-    ] },
-  { id: 'fe-striker', kind: 'featured', rig: 'striker', masteryBoost: 1.5, name: 'Blade Mastery: STRIKER-01',
-    blurb: 'STRIKER-01 earns 1.5x Mastery XP all week. Climb its Mastery track and claim the Blademaster set.', tiers: [
-      { id: 'f-str-1', text: 'Finish 3 matches with STRIKER-01', metric: 'rigFinished', rig: 'striker', goal: 3, reward: 80 },
-      { id: 'f-str-2', text: 'Earn 600 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 600, reward: 150 },
-      { id: 'f-str-3', text: 'Play 20 STRIKER-01 Modules', metric: 'rigPlays', rig: 'striker', goal: 20, reward: 150, item: 'banner-striker-surge' },
-      { id: 'f-str-4', text: 'Land OMNI-BLADE 3 times', metric: 'fuseHits', fuse: 'omni-blade', goal: 3, reward: 200, item: 'emblem-blademaster' },
-      { id: 'f-str-5', text: 'Win 6 matches with STRIKER-01', metric: 'strikerWins', goal: 6, reward: 220, item: 'back-blademaster' },
-      { id: 'f-str-6', text: 'Earn 2500 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 2500, reward: 300, item: 'skin-striker-blademaster' },
+      { id: 'f-sal-5', text: 'Spend a full set of 3 Scrap Charges', metric: 'scrapUsed', goal: 3, reward: 200, needsRig: 'salvage', item: 'emblem-scrap' },
+      { id: 'f-sal-6', text: 'Land ZERO-WASTE', metric: 'fuseHits', fuse: 'zero-waste', goal: 1, reward: 250, needsRig: 'salvage', item: 'banner-salvage-rail' },
     ] },
 ];
 export const EVENTS: EventDef[] = [...WEEKLY_EVENTS, ...FEATURED_EVENTS];
@@ -187,7 +193,22 @@ const at = <T,>(list: T[], n: number) => list[((n % list.length) + list.length) 
 /** This week's event: rotates in a fixed order, one per week. */
 export function activeEvent(now: Date): EventDef { return at(WEEKLY_EVENTS, weekNo(now)); }
 /** This week's featured Rig spotlight (ZENITH-05, SALVAGE-04, STRIKER-01 mastery, in turn). */
-export function featuredEvent(now: Date): EventDef { return at(FEATURED_EVENTS, weekNo(now)); }
+export function featuredEvent(now: Date): EventDef { return featuredWindow(now).ev; }
+export interface FeaturedWindow { ev: EventDef; start: Date; end: Date; /** Changes when the next featured event starts (resets its tiers). */ key: string }
+/** The featured event running at `now`, and when it started and ends. */
+export function featuredWindow(now: Date): FeaturedWindow {
+  const len = (e: EventDef) => e.days ?? 7;
+  const cycle = FEATURED_EVENTS.reduce((a, e) => a + len(e), 0);
+  const day = (d: Date) => Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - FEATURED_START.getTime()) / 864e5 + 0.5);
+  const n = Math.max(0, day(now)), round = Math.floor(n / cycle);
+  let into = n % cycle, i = 0;
+  while (into >= len(FEATURED_EVENTS[i])) { into -= len(FEATURED_EVENTS[i]); i++; }
+  const startDay = n - into;
+  const at = (k: number) => new Date(FEATURED_START.getFullYear(), FEATURED_START.getMonth(), FEATURED_START.getDate() + k);
+  return { ev: FEATURED_EVENTS[i], start: at(startDay), end: at(startDay + len(FEATURED_EVENTS[i])), key: `${FEATURED_EVENTS[i].id}#${round}` };
+}
+/** Whole days left in a featured event (1 on its last day). */
+export const featuredDaysLeft = (w: FeaturedWindow, now: Date) => Math.max(1, Math.ceil((w.end.getTime() - now.getTime()) / 864e5));
 /** Mastery XP multiplier for a Rig right now (1 when no event boosts it). */
 export function masteryBoost(now: Date, rig: RigId): number {
   const f = featuredEvent(now);
@@ -196,7 +217,7 @@ export function masteryBoost(now: Date, rig: RigId): number {
 /** Event tiers that need a Rig the player has not unlocked yet. */
 export const tierLocked = (m: MissionDef, unlocked: RigId[]) => !!m.needsRig && !unlocked.includes(m.needsRig);
 
-export interface MissionState { day: string; week: string; progress: Record<string, number>; claimed: string[] }
+export interface MissionState { day: string; week: string; progress: Record<string, number>; claimed: string[]; /** Featured event window (featuredWindow().key). */ feat?: string }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -218,11 +239,13 @@ export function activeMissions(now: Date, unlocked: RigId[]) {
 
 /** Roll the state over to the current day/week (progress of expired missions is dropped). */
 export function freshState(s: MissionState | undefined, now: Date): MissionState {
-  const day = dayKey(now), week = weekKey(now);
-  const base: MissionState = s ?? { day, week, progress: {}, claimed: [] };
-  const keep = (id: string) => (id.startsWith('d-') ? base.day === day : base.week === week);
+  const day = dayKey(now), week = weekKey(now), fw = featuredWindow(now), feat = fw.key;
+  const base: MissionState = s ?? { day, week, progress: {}, claimed: [], feat };
+  // Featured tiers live as long as their event window; saves from before windows existed keep the current event's tiers.
+  const featKeep = (id: string) => (base.feat ? base.feat === feat : fw.ev.tiers.some((t) => t.id === id));
+  const keep = (id: string) => (id.startsWith('d-') ? base.day === day : id.startsWith('f-') ? featKeep(id) : base.week === week);
   return {
-    day, week,
+    day, week, feat,
     progress: Object.fromEntries(Object.entries(base.progress).filter(([id]) => keep(id))),
     claimed: base.claimed.filter(keep),
   };

@@ -8,7 +8,7 @@ import queueSchema from '../../schemas/timing-queue.schema.json';
 import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
 import { credFor, dustFor, shardsFor } from './economy';
-import { EVENTS, FEATURED_EVENTS, WEEKLY_EVENTS, activeEvent, activeMissions, applyMatch, claim, featuredEvent, isOffMeta, masteryBoost, weekKey } from './missions';
+import { EVENTS, FEATURED_EVENTS, WEEKLY_EVENTS, activeEvent, activeMissions, applyMatch, claim, featuredDaysLeft, featuredEvent, featuredWindow, isOffMeta, masteryBoost, weekKey } from './missions';
 import { CATALOG, DEAL_OFF, dailyDeals, priceOf, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
@@ -167,14 +167,33 @@ describe('weekly and featured events', () => {
     expect(c.item).toBe(last.item);
     expect(applyMatch(c.state, { ...all, won: false, finished: false, fuses: 0, flushes: 0, uninstalls: 0, power: 0 }, mondays[1], ['striker', 'aegis']).claimed).toHaveLength(0);
   });
-  it('a featured Rig event runs beside it: ZENITH-05, SALVAGE-04 and STRIKER-01 mastery in turn', () => {
-    const f = mondays.slice(0, 3).map((d) => featuredEvent(d).rig);
-    expect(new Set(f)).toEqual(new Set(['zenith', 'salvage', 'striker']));
+  it('featured events run back to back from 27 Dec 2026: STRIKER-01 7 days, then ZENITH-05 and SALVAGE-04 14 days each', () => {
+    const on = (m: number, d: number) => featuredWindow(new Date(2027 - (m === 11 ? 1 : 0), m, d, 15));
+    expect(on(11, 27).ev.rig).toBe('striker');
+    expect(on(11, 27).start.getDate()).toBe(27);
+    expect(on(0, 2).ev.rig).toBe('striker'); // its last day
+    expect(on(0, 3).ev.rig).toBe('zenith');
+    expect(on(0, 16).ev.rig).toBe('zenith');
+    expect(on(0, 17).ev.rig).toBe('salvage');
+    expect(on(0, 30).ev.rig).toBe('salvage');
+    expect(on(0, 31).ev.rig).toBe('striker'); // the 35-day cycle repeats, in step with the 5-week season
+    expect(on(0, 31).key).not.toBe(on(11, 27).key);
+    expect(featuredDaysLeft(on(11, 27), new Date(2026, 11, 27, 15))).toBe(7);
     expect(FEATURED_EVENTS.every((e) => e.tiers.length === 6)).toBe(true);
+  });
+  it('featured tiers keep their progress for the whole event, across Monday resets', () => {
+    const sun = new Date(2026, 11, 27, 12), mon = new Date(2026, 11, 28, 12);
+    const st = applyMatch(undefined, { ...all, rig: 'striker' as const }, sun, ['striker', 'aegis']);
+    expect(st.progress['f-str-1']).toBe(1);
+    expect(applyMatch(st, { ...all, rig: 'striker' as const }, mon, ['striker', 'aegis']).progress['f-str-1']).toBe(2);
+    // An old save without a featured key keeps the current event's progress.
+    const legacy = { ...st, feat: undefined };
+    expect(applyMatch(legacy, { ...all, won: false, finished: false, fuses: 0 }, sun, ['striker', 'aegis']).progress['f-str-1']).toBe(1);
   });
   it('featured tiers that need the Rig do not move until it is unlocked; the early ones pay toward it', () => {
     const zen = FEATURED_EVENTS.find((e) => e.rig === 'zenith')!;
-    const day = mondays.find((d) => featuredEvent(d).id === zen.id)!;
+    const day = new Date(2027, 0, 5, 12);
+    expect(featuredEvent(day).id).toBe(zen.id);
     const asZenith = { ...all, rig: 'zenith' as const, rival: 'zenith' as const, chargeSpent: 4, fused: ['zenith-ray'] };
     const locked = applyMatch(undefined, asZenith, day, ['striker', 'aegis']);
     expect(locked.progress['f-zen-1']).toBe(1); // beat a ZENITH-05 rival: anyone can
@@ -186,8 +205,7 @@ describe('weekly and featured events', () => {
     expect(free).toBeGreaterThanOrEqual(400);
   });
   it('STRIKER-01 Mastery XP is boosted only during Blade Mastery week', () => {
-    const str = mondays.find((d) => featuredEvent(d).rig === 'striker')!;
-    const other = mondays.find((d) => featuredEvent(d).rig !== 'striker')!;
+    const str = new Date(2026, 11, 29, 12), other = new Date(2027, 0, 5, 12);
     expect(masteryBoost(str, 'striker')).toBe(1.5);
     expect(masteryBoost(str, 'aegis')).toBe(1);
     expect(masteryBoost(other, 'striker')).toBe(1);

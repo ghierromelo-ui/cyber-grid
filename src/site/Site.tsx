@@ -11,7 +11,7 @@ import {
 } from '../net/backend';
 import { RIG_PORTRAIT } from '../app/rigArt';
 import { FREE_RIGS, itemById } from '../app/shop';
-import { FEATURED_EVENTS, featuredEvent } from '../app/missions';
+import { featuredWindow, type FeaturedWindow } from '../app/missions';
 import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
@@ -203,21 +203,26 @@ function DemoBoard() {
 
 function LiveEvents() {
   const now = new Date();
-  const live = featuredEvent(now).id;
+  // The live event first, then the next two in schedule order, with their dates.
+  const wins: FeaturedWindow[] = [featuredWindow(now)];
+  while (wins.length < 3) wins.push(featuredWindow(wins[wins.length - 1].end));
+  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const last = (w: FeaturedWindow) => new Date(w.end.getTime() - 864e5);
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
     <div className="s-events">
-      {FEATURED_EVENTS.map((e) => {
+      {wins.map((w, i) => {
+        const e = w.ev, isLive = i === 0;
         const a = e.rig ? EVENT_ART[e.rig] : undefined;
         const prize = e.tiers[e.tiers.length - 1];
         return (
-          <article key={e.id} className={`s-event rv ${e.id === live ? 'live' : ''} r-${e.rig}`}>
+          <article key={w.key} className={`s-event rv ${isLive ? 'live' : ''} r-${e.rig}`}>
             <span className="s-event-art">
               {a?.loop && !reduce
                 ? <video src={a.loop} poster={a.still} autoPlay muted loop playsInline preload="none" aria-hidden="true" />
                 : a && <img src={a.still} alt="" loading="lazy" />}
             </span>
-            <span className="s-chip">{e.id === live ? '● Live this week' : 'Coming up'}</span>
+            <span className="s-chip">{isLive ? `● Live now · until ${fmt(last(w))}` : `${fmt(w.start)} – ${fmt(last(w))}`}</span>
             <h3>{e.name}</h3>
             <p>{e.blurb}</p>
             <small className="s-dim">Six tiers · top prize, earned only here: <b>{prize?.item ? itemById(prize.item)?.name : 'exclusive look'}</b></small>
@@ -454,7 +459,7 @@ export function Site() {
 
         {/* Live events */}
         <Section id="events" kicker="Live events" title={<>Something new <span>every week.</span></>}
-          lead="A featured frame event runs every week beside a weekly event, plus ten daily missions and eight weeklies. Finish the early tiers to earn Cred toward the new frames; the final tiers pay out looks you can only earn there.">
+          lead="A featured frame event is always running beside a weekly event, plus ten daily missions and eight weeklies. Finish the early tiers to earn Cred toward the new frames; the final tiers pay out looks you can only earn there.">
           <LiveEvents />
         </Section>
 

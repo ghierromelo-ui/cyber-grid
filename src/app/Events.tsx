@@ -53,7 +53,7 @@ export function FeaturedHead({ ev, days, owned, cred, onShop }: { ev: EventDef; 
             <button className="primary sm" id="fe-unlock" disabled={cred < price} onClick={onShop}>{cred >= price ? `Unlock ${RIGS[rig].name}` : 'See it in the Shop'}</button>
           </div>
         )}
-        {ev.masteryBoost && <span className="fe-boost">⚡ {ev.masteryBoost}x {rig ? RIGS[rig].name : ''} Mastery XP all week</span>}
+        {ev.masteryBoost && <span className="fe-boost">⚡ {ev.masteryBoost}x {rig ? RIGS[rig].name : ''} Mastery XP while it runs</span>}
       </div>
     </section>
   );

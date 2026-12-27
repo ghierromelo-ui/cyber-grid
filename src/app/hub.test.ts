@@ -72,12 +72,19 @@ describe('Pulse Ladder', () => {
     expect(rootPosition(80)).toBeLessThan(rootPosition(8));
   });
   it('seasons alternate 5 and 4 weeks; rollover pays the peak tier and drops 8 ranks', () => {
-    const s1 = seasonAt(new Date(2026, 10, 10)), s2 = seasonAt(new Date(2026, 11, 10));
+    const s1 = seasonAt(new Date(2026, 11, 27)), s2 = seasonAt(new Date(2027, 1, 10));
     expect([s1.id, s1.weeks, s2.id, s2.weeks]).toEqual([1, 5, 2, 4]);
-    const { ladder, payout } = rollSeason({ ...newLadder(1), rank: 34, peak: 41, played: 12 }, new Date(2026, 11, 10));
+    expect(s1.start.getDate()).toBe(27); // Season 1 starts on launch day, 27 December 2026
+    const { ladder, payout } = rollSeason({ ...newLadder(1), rank: 34, peak: 41, played: 12 }, new Date(2027, 1, 10));
     expect(payout).toBe(TIERS.find((t) => t.id === 'proxy')!.payout);
     expect([ladder.season, ladder.rank, ladder.played]).toEqual([2, 26, 0]);
-    expect(rollSeason(ladder, new Date(2026, 11, 12)).payout).toBe(0);
+    expect(rollSeason(ladder, new Date(2027, 1, 12)).payout).toBe(0);
+  });
+  it('a ladder saved under the old calendar (season 2) becomes season 1, keeping its rank, with no payout', () => {
+    const old = { ...newLadder(2), rank: 19, peak: 22, played: 9, history: [{ season: 1, peak: 30, tier: 'Proxy', cred: 100 }] };
+    const r = rollSeason(old, new Date(2026, 11, 27));
+    expect(r.payout).toBe(0);
+    expect([r.ladder.season, r.ladder.rank, r.ladder.peak, r.ladder.played, r.ladder.history]).toEqual([1, 19, 22, 9, []]);
   });
   it('MMR moves toward results; matchmaking blends MMR with the KL bracket', () => {
     expect(updateMmr(1000, 1000, 1)).toBe(1012);

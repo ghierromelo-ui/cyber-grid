@@ -83,7 +83,7 @@ export const rankLabel = (l: Pick<LadderState, 'rank' | 'root'>) =>
   l.rank >= MAX_RANK ? `Root #${rootPosition(l.root)}` : `${tierOf(l.rank).name} · Rank ${l.rank}`;
 
 // ── Seasons ──
-const EPOCH = new Date(2026, 10, 2); // Monday 2 November 2026, local time
+const EPOCH = new Date(2026, 11, 27); // Season 1 starts Sunday 27 December 2026, local time
 const WEEK = 7 * 864e5;
 const NAMES = ['Static Bloom', 'Null Horizon', 'Ghost Signal', 'Iron Lattice', 'Neon Tide', 'Quiet Fork', 'Solar Cache', 'Deep Packet'];
 export interface Season { id: number; name: string; start: Date; end: Date; weeks: number }
@@ -105,7 +105,9 @@ export const daysLeft = (s: Season, now: Date) => Math.max(0, Math.ceil((s.end.g
 export function rollSeason(l: LadderState | undefined, now: Date): { ladder: LadderState; payout: number; ended?: { season: number; tier: string } } {
   const cur = seasonAt(now).id;
   if (!l) return { ladder: newLadder(cur), payout: 0 };
-  if (l.season >= cur) return { ladder: l, payout: 0 };
+  // Saved under the old calendar (which started in November): that ladder is this season now, with no payout.
+  if (l.season > cur) return { ladder: { ...l, season: cur, history: (l.history ?? []).filter((h) => h.season < cur) }, payout: 0 };
+  if (l.season === cur) return { ladder: l, payout: 0 };
   const t = tierOf(l.peak);
   const payout = l.played > 0 ? t.payout : 0;
   const rank = Math.max(1, l.rank - SEASON_DROP);

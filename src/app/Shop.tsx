@@ -149,7 +149,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
               {RIG_BANNER[r] && <img className="ro-art" src={RIG_BANNER[r]!.still} alt="" aria-hidden="true" />}
               <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
               <div>
-                <span className="p-kicker">{fe.rig === r ? '★ Featured this week · ' : ''}{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
+                <span className="p-kicker">{fe.rig === r ? '★ Featured event now · ' : ''}{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
                 <h3>{RIGS[r].name}</h3>
                 <p>{it.desc}</p>
                 {st === 'available' ? (

@@ -19,7 +19,7 @@ import { Decks } from './Decks';
 import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
-import { activeMissions, claim, freshState, tierLocked, type MissionDef } from './missions';
+import { activeMissions, claim, featuredDaysLeft, featuredWindow, freshState, tierLocked, type MissionDef } from './missions';
 import { FeaturedHead, FeaturedReveal } from './Events';
 import { TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
@@ -185,7 +185,7 @@ function MissionsTab({ profile, save, sub, setSub, onShop }: { profile: Profile;
       ]} />
       {sub === 'event' ? (
         <>
-          <FeaturedHead ev={ms.featured} days={days} owned={!ms.featured.rig || ms.rigs.includes(ms.featured.rig)} cred={profile.cred} onShop={onShop} />
+          <FeaturedHead ev={ms.featured} days={featuredDaysLeft(featuredWindow(now), now)} owned={!ms.featured.rig || ms.rigs.includes(ms.featured.rig)} cred={profile.cred} onShop={onShop} />
           <ul className="mlist">{ms.featured.tiers.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} onShop={onShop} />)}</ul>
           <section className="evhead" id="event">
             <span className="p-kicker">Weekly event · {days === 1 ? 'last day' : `${days} days left`}</span>
@@ -350,7 +350,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
           <button className="iconbtn" aria-label="Dismiss" onClick={() => { setNudgeOff(true); try { localStorage.setItem('cybergrid.bindNudge', '1'); } catch { /* */ } }}>✕</button>
         </div>
       )}
-      {profile.tutorialDone && <FeaturedReveal ev={ms.featured} week={ms.st.week} onOpen={() => go('missions', 'event')} />}
+      {profile.tutorialDone && <FeaturedReveal ev={ms.featured} week={featuredWindow(new Date()).key} onOpen={() => go('missions', 'event')} />}
       <div className="h-strip">
         <button className={`hs-rank ${rankReady ? 'ready' : ''}`} id="rank-chip" onClick={() => setRoad(true)} aria-label={`Pulse Ladder: ${rankLabel(ladder)}.${rankReady ? ` ${rankReady} rank rewards to claim.` : ''} Open the ladder`}>
           <RankBadge l={ladder} size={34} />
