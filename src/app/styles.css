@@ -2776,3 +2776,18 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
   background:linear-gradient(90deg,rgba(6,10,48,.95) 0%,rgba(6,10,48,.82) 45%,rgba(6,10,48,.1) 80%),url('./assets/banners/striker-banner.webp') right 30%/cover no-repeat!important}
 .mpromo.r-striker .mp-bot,.mp-banner.r-striker .mp-bot{display:none}
 .mpromo.r-striker .mp-text,.mp-banner.r-striker>span:last-child{max-width:62%}
+
+/* One-time tutorial reward: result screen + starter mission */
+.tut-reward, .tut-mission { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold, #ffcf4a) 55%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--gold, #ffcf4a) 16%, transparent), rgba(0, 0, 0, .25)); }
+.tut-reward { margin: 10px 0 4px; animation: tr-pop .5s .3s both cubic-bezier(.2, 1.6, .4, 1); }
+.tut-reward div, .tm-body { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.tut-reward b, .tut-mission b { color: var(--gold, #ffcf4a); }
+.tr-badge { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; font-size: 22px; color: #1a1300;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, var(--gold, #ffcf4a) 60%, #b8860b); box-shadow: 0 0 18px color-mix(in srgb, var(--gold, #ffcf4a) 60%, transparent); }
+.tut-mission { width: 100%; margin: 0 0 12px; color: inherit; font: inherit; cursor: pointer; }
+.tut-mission .tm-body { flex: 1; }
+.tut-mission .tm-go { font-weight: 800; color: var(--gold, #ffcf4a); white-space: nowrap; }
+.tut-mission:hover { filter: brightness(1.12); }
+@keyframes tr-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }

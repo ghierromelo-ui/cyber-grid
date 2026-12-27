@@ -93,7 +93,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
     const deal = item.price && cost < item.price.cred;
     return (
       <div className="si-act">
-        {st === 'locked' && !item.price && <span className="lockline">Event reward · {EVENTS.find((e) => e.id === item.event)?.name ?? 'weekly event'}</span>}
+        {st === 'locked' && !item.price && <span className="lockline">{item.event === 'tutorial' ? 'Finish the tutorial to earn it' : `Event reward · ${EVENTS.find((e) => e.id === item.event)?.name ?? 'weekly event'}`}</span>}
         {st === 'locked' && item.price && <span className="lockline">Needs {(item.requires ?? []).map((r) => CATALOG.find((x) => x.id === r)?.name ?? r).join(', ')}</span>}
         {st === 'available' && item.price && (
           <button className="primary buybtn" id={`buy-${item.id}`} disabled={profile.cred < cost} onClick={() => buy(item)}>

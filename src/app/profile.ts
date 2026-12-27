@@ -50,7 +50,7 @@ export interface Profile {
   tagline?: string; about?: string;
   /** Legacy (bots used to be recolourable). Kept so old saves still load. */
   botColor?: string;
-  loadouts: SavedLoadout[]; active: string; history: HistoryEntry[]; tutorialDone: boolean; createdAt: number;
+  loadouts: SavedLoadout[]; active: string; history: HistoryEntry[]; tutorialDone: boolean; /** The one-time tutorial reward was paid. */ tutorialReward?: boolean; createdAt: number;
   /** Shop entitlements. Free Rigs are implicit; everything else is listed here. */
   owned?: Record<string, number>;
   equipped?: Partial<Record<EquipSlot, string>>;
@@ -305,3 +305,6 @@ export function useProfile() {
   const accountName = provider === 'site' ? 'Cyber-Grid account' : 'Claude account';
   return { mode, status, profile, save, saving, goGuest, goCloud, cloudAvailable, provider, account, accountName, moved, logOut };
 }
+
+/** Paid once, the first time a player finishes the tutorial (also on a replay if it was never paid). */
+export const TUTORIAL_REWARD = { cred: 200, item: 'emblem-cadet' } as const;

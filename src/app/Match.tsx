@@ -17,7 +17,8 @@ import { CutIn, Feed, FuseCine, HOLD, type FeedTurn } from './BattleFx';
 import type { Report } from './settle';
 import { RewardReport } from './Rewards';
 import type { ModeId } from './modes';
-import type { Looks } from './shop';
+import { itemById, type Looks } from './shop';
+import { TUTORIAL_REWARD } from './profile';
 import { RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
 import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
@@ -91,6 +92,8 @@ export interface MatchProps {
   emotes?: string[]; rivalLabel?: string; ai?: { samples: number; noise: number };
   bot: { name: string; rig: RigId; tagline?: string };
   tutorial: boolean;
+  /** First tutorial finish: show the one-time reward on the result screen. */
+  tutorialReward?: boolean;
   /** Seed + loadouts for this match; moves are appended here as they happen. Null in the tutorial. */
   replay?: ReplayLog | null;
   /** Settle the match; returns what was earned, for the result screen. */
@@ -996,6 +999,15 @@ export function MatchScreen(props: MatchProps) {
                 <li>Three matching pieces in a line or L-shape make a <b>Chain-Fuse</b>. <b>Overclock</b> doubles the stakes.</li>
                 <li><b>FLUSH</b> swaps a card in your hand for a new one. <b>UNINSTALL</b> clears your own card off a tile so you can play a better one there.</li>
               </ol>
+            )}
+            {tutorial && props.tutorialReward && (
+              <div className="tut-reward" id="tut-reward">
+                <span className="tr-badge" aria-hidden="true">{itemById(TUTORIAL_REWARD.item)?.look}</span>
+                <div>
+                  <b>Training reward</b>
+                  <span>+{TUTORIAL_REWARD.cred} Cred · {itemById(TUTORIAL_REWARD.item)?.name} (equipped)</span>
+                </div>
+              </div>
             )}
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
             {!tutorial && report && <RewardReport report={report} stakes={result.stakes} fuses={fuseCount.current} />}

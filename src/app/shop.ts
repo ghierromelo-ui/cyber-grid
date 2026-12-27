@@ -162,6 +162,8 @@ export const CATALOG: ShopItem[] = [
     desc: 'SALVAGE-04 firing its rail cannon, behind your bot. Scrapyard Uprising event reward.' },
   { id: 'banner-striker-surge', name: 'Blade Surge Banner', category: 'profile', slot: 'banner', look: 'banner-striker-surge', price: null, source: 'event', event: 'fe-striker', rarity: 'legendary',
     desc: 'STRIKER-01 charging in on a blue circuit field, behind your bot. Blade Mastery event reward.' },
+  { id: 'emblem-cadet', name: 'Cadet Emblem', category: 'profile', slot: 'emblem', look: '◈', price: null, source: 'event', event: 'tutorial', rarity: 'rare',
+    desc: 'The Grid Cadet mark next to your handle. Earned by finishing the tutorial.' },
   { id: 'emblem-blademaster', name: 'Blademaster Emblem', category: 'profile', slot: 'emblem', look: '✠', price: null, source: 'event', event: 'fe-striker', rarity: 'epic',
     desc: 'The Blademaster cross next to your handle. Blade Mastery event reward.' },
   { id: 'back-blademaster', name: 'Blademaster Back', category: 'cardback', slot: 'cardback', look: 'back-blademaster', price: null, source: 'event', event: 'fe-striker', rarity: 'epic',

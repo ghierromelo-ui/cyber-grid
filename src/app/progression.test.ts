@@ -1,3 +1,4 @@
+import { TUTORIAL_REWARD } from './profile';
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { FUSES, MODULES, RIGS, createMatch, PRESETS, type MatchResult } from '../engine';
@@ -48,7 +49,7 @@ describe('non-pay-to-win guarantees', () => {
   it('free to play: every item can be earned with Cred or from an event; nothing is money-only', () => {
     for (const i of CATALOG) {
       if (i.price) { expect(i.price.cred).toBeGreaterThan(0); expect(Object.keys(i.price)).toEqual(['cred']); }
-      else { expect(i.source).toBe('event'); expect(EVENTS.some((e) => e.id === i.event && e.tiers.some((t) => t.item === i.id))).toBe(true); }
+      else { expect(i.source).toBe('event'); expect(i.event === 'tutorial' ? i.id === TUTORIAL_REWARD.item : EVENTS.some((e) => e.id === i.event && e.tiers.some((t) => t.item === i.id))).toBe(true); }
     }
     for (const i of CATALOG.filter((x) => x.category === 'rig')) expect(i.price?.cred).toBeGreaterThan(0);
   });

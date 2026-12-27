@@ -9,6 +9,7 @@ import { kernelLevel } from './kernel';
 import { STRENGTHS, botFor, matchRating, newLadder, seasonAt } from './ladder';
 import { breachNodes, modeDef, type ModeId, type PortSetup } from './modes';
 import { looksFor, useProfile, type Profile, type SavedLoadout } from './profile';
+import { finishTutorial } from './tutorialReward';
 import { settleMatch, withSeason } from './settle';
 import type { LadderJump } from './LadderRoad';
 
@@ -66,6 +67,8 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   const [match, setMatch] = useState<MatchState | null>(saved.match ?? null);
   const [matchId, setMatchId] = useState(saved.matchId ?? 0);
   const [tutorial, setTutorial] = useState(saved.tutorial ?? false);
+  /** Whether this tutorial run pays the one-time reward (fixed at the start, since finishing pays it). */
+  const [tutReward, setTutReward] = useState(false);
   const [loadoutId, setLoadoutId] = useState<string | null>(saved.loadoutId ?? null);
   const [replay, setReplay] = useState<ReplayLog | null>(saved.replay ?? null);
   const [setup, setSetup] = useState<MatchSetup | null>(saved.setup ?? null);
@@ -102,10 +105,14 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   };
   // Rematch: same mode; a new Rival and seed (Port Direct replays the same lobby).
   const rematch = () => play(setup?.request ?? { mode: 'ladder' });
-  const startTutorial = () => { setTutorial(true); setReplay(null); setMatch(createTutorialMatch()); setMatchId((n) => n + 1); setScreen('match'); };
+  const startTutorial = () => { setTutReward(!profile.tutorialReward); setTutorial(true); setReplay(null); setMatch(createTutorialMatch()); setMatchId((n) => n + 1); setScreen('match'); };
 
   const onFinish = (r: MatchResult, fuses: number, log?: ReplayLog, tel?: Telemetry, rival?: RigId) => {
-    if (tutorial) { if (!profile.tutorialDone) save({ ...profile, tutorialDone: true }); return undefined; }
+    if (tutorial) {
+      const next = finishTutorial(profile);
+      if (next !== profile) save(next);
+      return undefined;
+    }
     const l = profile.loadouts.find((x) => x.id === loadoutId) ?? active;
     const st = setup ?? { mode: 'ladder' as const, rival: rival ?? 'striker', rating: 1000, request: { mode: 'ladder' as const } };
     const node = st.node ? breachNodes(new Date()).find((n) => n.id === st.node) : undefined;
@@ -120,7 +127,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
 
   if (screen === 'match' && match) {
     return (
-      <MatchScreen key={matchId} match={match} setMatch={setMatch} tutorial={tutorial} replay={tutorial ? null : replay}
+      <MatchScreen key={matchId} match={match} setMatch={setMatch} tutorial={tutorial} tutorialReward={tutorial && tutReward} replay={tutorial ? null : replay}
         mode={setup?.mode ?? 'ladder'} modeLabel={modeDef(setup?.mode ?? 'ladder').name}
         rivalLabel={setup ? `${modeDef(setup.mode).name} · ${botFor(setup.rating).label}` : undefined}
         ai={setup ? botFor(setup.rating) : undefined} rematchLabel={setup?.mode === 'breach' ? 'Retry node' : setup?.mode === 'port' ? 'Run lobby again' : 'Play again'}

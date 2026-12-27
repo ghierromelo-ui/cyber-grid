@@ -21,7 +21,7 @@ import { Library } from './Library';
 import { CardFace } from './CardView';
 import { activeMissions, claim, featuredDaysLeft, featuredWindow, freshState, tierLocked, type MissionDef } from './missions';
 import { FeaturedHead, FeaturedReveal } from './Events';
-import { TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
+import { TAGLINE_MAX, TUTORIAL_REWARD, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop, masteryReady, type ShopCat } from './Shop';
@@ -156,7 +156,7 @@ function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Pro
 }
 
 type MSub = 'daily' | 'weekly' | 'event';
-function MissionsTab({ profile, save, sub, setSub, onShop }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void; onShop: () => void }) {
+function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void; onShop: () => void; onTutorial?: () => void }) {
   const ms = missionState(profile);
   const now = new Date();
   const days = 7 - ((now.getDay() + 6) % 7);
@@ -178,6 +178,17 @@ function MissionsTab({ profile, save, sub, setSub, onShop }: { profile: Profile;
         <h2>Missions</h2>
         <p className="dim">Ten new dailies every day, eight weeklies and two events. Cred buys new Rigs and cosmetics.</p>
       </header>
+      {!profile.tutorialReward && onTutorial && (
+        <button type="button" className="tut-mission" id="tut-mission" onClick={onTutorial}>
+          <span className="tr-badge" aria-hidden="true">{itemById(TUTORIAL_REWARD.item)?.look}</span>
+          <span className="tm-body">
+            <span className="p-kicker">Starter mission</span>
+            <b>Finish the tutorial</b>
+            <span className="dim">+{TUTORIAL_REWARD.cred} Cred and the {itemById(TUTORIAL_REWARD.item)?.name}, once. About 3 minutes.</span>
+          </span>
+          <span className="tm-go">Play ›</span>
+        </button>
+      )}
       <Seg id="ms" value={sub} set={setSub} items={[
         { id: 'daily', label: 'Daily', badge: ms.count(ms.daily) },
         { id: 'weekly', label: 'Weekly', badge: ms.count(ms.weekly) },
@@ -326,7 +337,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
   // The bot on Play is the frame of the selected deck.
   const rig = active.rig;
   const info = RIG_INFO[rig];
-  const greet = profile.tutorialDone ? botLine(mood, st.matches) : `Hi ${profile.handle}! I'm ${profile.botName}. Want a quick tutorial first?`;
+  const greet = profile.tutorialDone ? botLine(mood, st.matches) : `Hi ${profile.handle}! I'm ${profile.botName}. Want a quick tutorial first? Finish it for ${TUTORIAL_REWARD.cred} Cred and a Cadet Emblem.`;
   const looks = looksFor(profile, rig);
   // Rig Mastery Lv 1 (Boot-Log): Mastery Frame and Live Damage Counter in the lobby.
   const bootLog = !!trackFor(rig) && hasUnlock(profile, bootLogId(rig));
@@ -723,7 +734,7 @@ export function Hub(props: {
         </nav>
         <div className="screen" key={tab}>
           {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
-          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} />}
+          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} onTutorial={props.onTutorial} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} link={props.link} />}
