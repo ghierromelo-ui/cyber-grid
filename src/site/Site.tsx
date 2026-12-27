@@ -19,13 +19,16 @@ const PLAY = './play/';
 const TRAILER = './media/trailer.mp4';
 const TRAILER_SM = './media/trailer-sm.mp4';
 const TRAILER_POSTER = './media/trailer-poster.jpg';
+const REVEAL = './media/zenith-reveal.mp4';
+const REVEAL_SM = './media/zenith-reveal-sm.mp4';
+const REVEAL_POSTER = './media/zenith-reveal-poster.jpg';
 const still = (n: string) => `./media/still-${n}.webp`;
 /** CSS background from inline style: give the browser a full address, since a relative one would be read against the stylesheet's folder. */
 const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge') };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge') };
 const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
 /** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */
 const RIG_ORDER = Object.keys(RIGS) as RigId[];
@@ -271,6 +274,31 @@ function HeroVideo() {
   );
 }
 
+/** The newest frame's reveal trailer: still + play button until clicked, then plays with sound and controls. */
+function Reveal() {
+  const v = useRef<HTMLVideoElement>(null);
+  const [on, setOn] = useState(false);
+  const [src] = useState(() => (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? REVEAL_SM : REVEAL));
+  const play = () => { const el = v.current; if (!el) return; setOn(true); el.muted = false; void el.play(); };
+  const meet = () => {
+    document.getElementById('frame-zenith')?.click();
+    document.getElementById('frames')?.scrollIntoView({ behavior: 'smooth' });
+  };
+  return (
+    <div className="s-reveal rv">
+      <div className={`s-reveal-media ${on ? 'on' : ''}`}>
+        <video ref={v} id="reveal-video" src={src} poster={REVEAL_POSTER} preload="none" playsInline controls={on}
+          aria-label="ZENITH-05 reveal trailer" onEnded={() => setOn(false)} />
+        {!on && <button className="s-play s-reveal-play" id="reveal-play" onClick={play} aria-label="Play the ZENITH-05 reveal trailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></button>}
+      </div>
+      <div className="s-reveal-cta">
+        <button className="s-btn primary" id="reveal-meet" onClick={meet}>Meet ZENITH-05</button>
+        <a className="s-btn ghost" href={PLAY}>Play free now</a>
+      </div>
+    </div>
+  );
+}
+
 function Leaderboard() {
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   useEffect(() => { void topPlayers(10).then(setRows); }, []);
@@ -384,6 +412,11 @@ export function Site() {
           </div>
           <a className="s-scroll" href="#how" aria-label="Scroll to how to play"><i /></a>
         </section>
+
+        {/* Newest frame */}
+        <Section id="reveal" kicker="New frame" title={<>A new challenger <span>has jacked in.</span></>} lead="ZENITH-05 holds its fire to charge up, then burns whole rows and columns off the grid. Watch the reveal.">
+          <Reveal />
+        </Section>
 
         {/* How to play */}
         <Section id="how" kicker="How a match plays" title={<>Six turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
