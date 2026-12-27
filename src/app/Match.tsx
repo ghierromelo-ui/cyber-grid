@@ -32,10 +32,12 @@ const TURN_SECONDS = 60;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How fast a turn plays out. Normal is deliberately slow enough to read every step. */
-const SPEED_X: Record<Speed, number> = { slow: 4.2, normal: 3, fast: 1.6, step: 3 };
-const SPEED_NEXT: Record<Speed, Speed> = { step: 'slow', slow: 'normal', normal: 'fast', fast: 'step' };
+/** Animation length (the strike, the hit, the count). The step itself then stays up for DWELL. */
+const SPEED_X: Record<Speed, number> = { normal: 2.4, slow: 3, step: 2.4 };
+/** Every action stays on screen at least this long; tap (or Next) moves on sooner. */
+const DWELL: Record<Speed, number> = { normal: 10000, slow: 15000, step: Infinity };
 /** Reading time: every step stays up long enough to read its line twice over (about 180 words a minute). */
-const READ_X: Record<Speed, number> = { slow: 1.6, normal: 1.2, fast: 0.75, step: 1.2 };
+const READ_X: Record<Speed, number> = { slow: 1.4, normal: 1.2, step: 1.2 };
 const readMs = (text: string) => 1800 + text.split(/\s+/).length * 330;
 /** Steps that start a new link in a combo chain. */
 const ANCHOR = new Set<GameEvent['kind']>(['step', 'place', 'collide', 'bounce', 'fuse']);
@@ -121,7 +123,7 @@ export function MatchScreen(props: MatchProps) {
   const [playback, setPlayback] = useState<Playback | null>(null);
   const { speed: prefSpeed, recaps } = useBattlePrefs();
   // The tutorial moves on by itself: its coach bubbles wait for the playback.
-  const speed: Speed = tutorial && prefSpeed === 'step' ? 'slow' : prefSpeed;
+  const speed: Speed = tutorial && prefSpeed === 'step' ? 'normal' : prefSpeed;
   const setSpeed = (v: Speed) => setBattlePrefs({ speed: v });
   const [paused, setPaused] = useState(false);
   const [recap, setRecap] = useState<Recap | null>(null);
@@ -167,7 +169,9 @@ export function MatchScreen(props: MatchProps) {
   /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
   const holdMs = (k: GameEvent['kind']) => (HOLD[k] ?? 1100) * SPEED_X[speed];
   /** Long enough for the animation and to read the line; a combo payoff gets its own full beat. */
-  const holdOf = (e: PEvent) => Math.max(e.payoff ? 2900 * SPEED_X[speed] : holdMs(e.kind), e.kind === 'step' ? 0 : readMs(e.detail ?? e.text) * READ_X[speed]);
+  const holdOf = (e: PEvent) => Math.min(7000, Math.max(e.payoff ? 2900 * SPEED_X[speed] : holdMs(e.kind), e.kind === 'step' ? 0 : readMs(e.detail ?? e.text) * READ_X[speed]));
+  /** How long a step stays before moving on by itself: phase headers briefly, every action at least 10 s. */
+  const dwellOf = (e: PEvent) => (e.kind === 'step' ? 2200 : Math.max(DWELL[speed], holdOf(e)));
   const [revealFx, setRevealFx] = useState(0);
   const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
   const [acting, setActing] = useState<{ who: PlayerId; n: number } | null>(null);
@@ -359,9 +363,10 @@ export function MatchScreen(props: MatchProps) {
     }
   }, [setMatch, tutorial, recaps]);
   useEffect(() => {
-    if (!playback || paused || (speed === 'step' && !reduced && playback.events[playback.idx].kind !== 'step')) return;
+    if (!playback || paused) return;
     const e = playback.events[playback.idx];
-    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + holdOf(e));
+    const ms = (playback.idx === 0 ? 600 : 0) + dwellOf(e);
+    if (!Number.isFinite(ms)) return;
     const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -715,7 +720,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
           </section>
 
-          <section className="boardwrap">
+          <section className="boardwrap" onClickCapture={playback ? (e) => { e.stopPropagation(); e.preventDefault(); advance(); } : undefined}>
             <div className={`board ${props.looks?.board ?? ''} oc${match.stakes} ${spotTiles.length && !reduced ? 'spot' : ''} ${duel ? 'duel' : ''}`} ref={boardRef} role="grid" aria-label="Cyber-Grid"
               style={duel ? { ['--lx' as string]: `${lunge.x}%`, ['--ly' as string]: `${lunge.y}%` } : undefined}>
               {TILES.map((t) => {
@@ -784,9 +789,10 @@ export function MatchScreen(props: MatchProps) {
               )}
             </div>
             {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && (
-              <div key={`bn${playback?.idx}`} className={`banner plate ${ev.kind} ${plateOwner ?? ''} ${bannerTop ? 'at-top' : ''}`} aria-live="polite">
+              <div key={`bn${playback?.idx}`} onClick={playback ? advance : undefined} className={`banner plate ${ev.kind} ${plateOwner ?? ''} ${bannerTop ? 'at-top' : ''}`} aria-live="polite">
                 {ev.kind !== 'step' && ev.kind !== 'collide' && plateOwner && <span className={`pl-who ${plateOwner}`}>{plateOwner === 'p1' ? '● You' : '◆ Rival'}</span>}
                 {actor && ev.kind !== 'collide' && <span className="pl-pic"><CardPic id={actor.defId} size={30} /></span>}
+                {ev.kind !== 'step' && <span className="pl-next">{speed === 'step' || paused ? 'Tap ▸' : 'Tap to skip ▸'}{speed !== 'step' && !paused && <i className="pl-timer" style={{ ['--dwell' as string]: `${dwellOf(ev)}ms` }} />}</span>}
                 <span className="pl-text">{ev.payoff && <small className={`pl-combo ${ev.payoff[0].owner}`}>⛓ {ev.payoff[0].owner === 'p1' ? 'Your combo' : 'Rival combo'}</small>}{ev.text}{ev.payoff && <em>{ev.payoff[0].from} → {ev.payoff[0].to} · {ev.payoff[0].why}</em>}</span>
               </div>
             )}
@@ -892,11 +898,9 @@ export function MatchScreen(props: MatchProps) {
             {playback ? (
               <>
                 <button className="ghostbtn" id="back" onClick={back} disabled={playback.idx === 0} aria-label="Back one step">◀</button>
-                {speed === 'step'
-                  ? <button className="primary nextbtn" id="next" onClick={advance}>Next ▶</button>
-                  : <button className="ghostbtn" id="pause" aria-pressed={paused} onClick={() => setPaused((v) => !v)}>{paused ? '▶ Play' : '❚❚ Pause'}</button>}
-                <button className="ghostbtn" id="speed" onClick={() => setSpeed(SPEED_NEXT[speed])} aria-label={`Speed ${SPEED_NAME[speed]}. Tap to change.`}>{speed === 'step' ? 'Tap' : SPEED_NAME[speed]}</button>
-                <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
+                {speed !== 'step' && <button className="ghostbtn" id="pause" aria-pressed={paused} onClick={() => setPaused((v) => !v)} aria-label={paused ? 'Play' : 'Pause'}>{paused ? '▶' : '❚❚'}</button>}
+                <button className="primary nextbtn" id="next" onClick={advance}>Next ▶</button>
+                <button className="ghostbtn" id="skip" onClick={() => finishPlayback(playback)}>Skip turn</button>
               </>
             ) : (
               <>

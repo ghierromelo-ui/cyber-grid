@@ -2,15 +2,15 @@
 // Saved in this browser, shared by the in-match menu and Profile › Settings.
 import { useSyncExternalStore } from 'react';
 
-/** 'step' plays one step and waits for a tap: nothing moves on until you are ready. */
-export type Speed = 'slow' | 'normal' | 'fast' | 'step';
+/** How long each action stays on screen: at least 10 s ('normal'), 15 s ('slow'), or until you tap ('step'). Tapping always moves on early. */
+export type Speed = 'normal' | 'slow' | 'step';
 export interface BattlePrefs { speed: Speed; recaps: boolean }
-export const SPEED_NAME: Record<Speed, string> = { slow: 'Slow', normal: 'Normal', fast: 'Fast', step: 'Tap to advance' };
-export const SPEEDS: Speed[] = ['step', 'slow', 'normal', 'fast'];
+export const SPEED_NAME: Record<Speed, string> = { normal: '10 s per action', slow: '15 s per action', step: 'Wait for my tap' };
+export const SPEEDS: Speed[] = ['normal', 'slow', 'step'];
 
 const KEY = 'cybergrid.battle';
 const OLD_SPEED_KEY = 'cybergrid.speed';
-const isSpeed = (v: unknown): v is Speed => v === 'slow' || v === 'normal' || v === 'fast' || v === 'step';
+const isSpeed = (v: unknown): v is Speed => v === 'slow' || v === 'normal' || v === 'step';
 
 function load(): BattlePrefs {
   try {
