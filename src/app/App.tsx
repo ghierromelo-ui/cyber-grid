@@ -124,6 +124,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   return (
     <Hub profile={profile} save={save} mode={link.mode} saving={link.saving} status={link.status}
       tab={tab} setTab={setTab} onPlay={play} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }}
+      link={{ provider: link.provider, cloudAvailable: link.cloudAvailable, accountName: link.accountName, goCloud: link.goCloud, account: link.account }}
       note={seasonNote} clearNote={() => setSeasonNote(null)} jump={jump} clearJump={() => setJump(null)} />
   );
 }

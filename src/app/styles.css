@@ -2623,3 +2623,12 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 /* Stamp: pop, hold, then gone before the Power starts counting (36% of the step). */
 .payoffx{top:42%}
 @keyframes po-in{0%{opacity:0;scale:.3;rotate:-6deg}6%{opacity:1;scale:1.18;rotate:2deg}11%{scale:1;rotate:0deg}28%{opacity:1;scale:1}35%{opacity:0;scale:1.08}100%{opacity:0;scale:1.08}}
+
+/* Guest → account */
+.bindnudge{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,225,77,.16),rgba(95,240,255,.1));border:1px solid rgba(255,225,77,.45);font-size:13px;flex:none}
+.bindnudge>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bindnudge .primary.sm{min-height:34px;padding:4px 12px;font-size:13px;margin:0;width:auto}
+.bindnudge .iconbtn{width:30px;height:30px;min-height:0}
+.bindsheet .bind-list{margin:6px 0 12px;padding-left:18px;display:grid;gap:6px}
+#set-signin{width:100%;margin:6px 0}
+.s-fromgame{margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(61,255,197,.12);border:1px solid rgba(61,255,197,.35)}

@@ -6,7 +6,7 @@ import { RIG_INFO, RIG_COLOR } from '../app/rigInfo';
 import { MODES } from '../app/modes';
 import { TIERS, seasonAt, daysLeft } from '../app/ladder';
 import {
-  accountsEnabled, onAuth, resetPassword, socialProviders, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
+  NEXT_KEY, accountsEnabled, onAuth, resetPassword, socialProviders, session as getSession, signIn, signInWith, signOut, signUp, topPlayers, updatePassword,
   type LeaderRow,
 } from '../net/backend';
 import { RIG_PORTRAIT } from '../app/rigArt';
@@ -81,6 +81,7 @@ function AuthModal({ view: v0, onClose }: { view: AuthView; onClose: () => void 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'err' | 'ok'; text: string } | null>(null);
   const first = useRef<HTMLInputElement>(null);
+  const [fromGame] = useState(() => { try { return !!localStorage.getItem(NEXT_KEY); } catch { return false; } });
   const [social, setSocial] = useState({ google: false, discord: false });
   useEffect(() => { void socialProviders().then(setSocial); }, []);
   useEffect(() => { first.current?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose, view]);
@@ -107,6 +108,7 @@ function AuthModal({ view: v0, onClose }: { view: AuthView; onClose: () => void 
         <button className="s-x" id="auth-close" aria-label="Close" onClick={onClose}>✕</button>
         <Logo small />
         <h2 id="auth-title">{title}</h2>
+        {fromGame && (view === 'signin' || view === 'signup') && <p className="s-dim s-fromgame">Your guest progress on this device moves to this account, then you go straight back to the game.</p>}
         {!accountsEnabled ? (
           <>
             <p className="s-dim">Accounts are switching on soon. You can play right now as a guest: your progress saves on this device and moves to your account the first time you sign in.</p>
@@ -315,6 +317,8 @@ export function Site() {
   useReveal();
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    // Came from the game (guest → account): remember to send them back once signed in.
+    if (q.get('next') === 'play') { try { localStorage.setItem(NEXT_KEY, String(Date.now())); } catch { /* no storage */ } }
     if (q.get('signin')) setAuth('signin');
     if (q.get('signup')) setAuth('signup');
     if (q.get('reset')) setAuth('reset');
@@ -324,6 +328,12 @@ export function Site() {
     addEventListener('beforeinstallprompt', bi);
     return () => { removeEventListener('scroll', s); removeEventListener('beforeinstallprompt', bi); };
   }, []);
+  // Signed in after arriving from the game: back to the game, where the guest profile moves onto the account.
+  useEffect(() => {
+    if (!acct.session) return;
+    let t = 0; try { t = Number(localStorage.getItem(NEXT_KEY) ?? 0); } catch { /* no storage */ }
+    if (t && Date.now() - t < 2 * 60 * 60 * 1000) { try { localStorage.removeItem(NEXT_KEY); } catch { /* */ } location.href = PLAY; }
+  }, [acct.session]);
   const season = seasonAt(new Date());
   const counts = { modules: MODULES.length, fuses: FUSES.length };
   const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];

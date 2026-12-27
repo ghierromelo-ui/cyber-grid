@@ -34,7 +34,9 @@ export function onAuth(cb: (s: Session | null) => void): () => void {
 }
 
 /** Where the site lives relative to the game, for "sign in" links from /play/. */
-export const SITE_SIGNIN = '../?signin=1';
+export const SITE_SIGNIN = '../?signin=1&next=play';
+/** Set on the site when a player came from the game to sign in, so they go back to it after. */
+export const NEXT_KEY = 'cybergrid.next';
 const here = () => `${location.origin}${location.pathname.replace(/play\/?(index\.html)?$/, '')}`;
 
 export type AuthResult = { ok: true; confirm?: boolean } | { ok: false; error: string };

@@ -231,6 +231,31 @@ export function Onboard({ mode, onCreate, onBack }: { mode: LinkMode; onCreate: 
   );
 }
 
+// ── Guest → account ──
+export interface GuestLink { provider: 'claude' | 'site' | null; cloudAvailable: boolean; accountName: string; goCloud: () => void; account: string | null }
+/** Whether this copy of the game can bind a guest profile to an account at all. */
+export const canBind = (mode: LinkMode, l?: GuestLink) => mode === 'guest' && !!l && (l.provider === 'site' || l.cloudAvailable);
+export function BindSheet({ link, onClose }: { link: GuestLink; onClose: () => void }) {
+  const site = link.provider === 'site';
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="bind-title" onClick={onClose}>
+      <div className="sheet bindsheet" onClick={(e) => e.stopPropagation()}>
+        <h2 id="bind-title">Save your progress to an account</h2>
+        <p>Right now you are a <b>guest</b>: your bot, decks, Cred and rank live only in this browser. Clearing it or switching devices loses them.</p>
+        <ul className="bind-list">
+          <li><b>New account:</b> everything you have now moves onto it the first time you sign in.</li>
+          <li><b>Account that already has a profile:</b> that profile loads instead, and this guest profile stays on this device.</li>
+          <li>Free, and your profile stays private.</li>
+        </ul>
+        <div className="row">
+          <button className="ghostbtn" onClick={onClose}>Not now</button>
+          <button className="primary" id="bind-go" onClick={() => { onClose(); link.goCloud(); }}>{site ? 'Sign in or create an account' : `Use my ${link.accountName}`}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Play (home) ──
 function DeckSheet({ profile, save, onClose, manage }: { profile: Profile; save: (p: Profile) => void; onClose: () => void; manage: () => void }) {
   return (
@@ -253,7 +278,10 @@ function DeckSheet({ profile, save, onClose, manage }: { profile: Profile; save:
   );
 }
 
-function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void; jump?: LadderJump | null; clearJump?: () => void }) {
+function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, link }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; go: (t: Tab, sub?: string) => void; jump?: LadderJump | null; clearJump?: () => void; mode: LinkMode; link?: GuestLink }) {
+  // Guests who have played at least once get a small, dismissible nudge to bind an account.
+  const [nudgeOff, setNudgeOff] = useState(() => { try { return !!localStorage.getItem('cybergrid.bindNudge'); } catch { return true; } });
+  const [bind, setBind] = useState(false);
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
   const st = profile.stats;
   const mood = st.streak >= 2 ? 'hype' : st.streak <= -2 ? 'worried' : 'idle';
@@ -280,6 +308,14 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump }: { prof
   const rankReady = claimableRanks(ladder).length;
   return (
     <div className="home fit">
+      {bind && link && <BindSheet link={link} onClose={() => setBind(false)} />}
+      {canBind(mode, link) && !nudgeOff && profile.stats.matches >= 1 && (
+        <div className="bindnudge" role="note">
+          <span><b>Guest profile</b> · saved on this device only</span>
+          <button className="primary sm" id="nudge-signin" onClick={() => setBind(true)}>Save to an account</button>
+          <button className="iconbtn" aria-label="Dismiss" onClick={() => { setNudgeOff(true); try { localStorage.setItem('cybergrid.bindNudge', '1'); } catch { /* */ } }}>✕</button>
+        </div>
+      )}
       <div className="h-strip">
         <button className={`hs-rank ${rankReady ? 'ready' : ''}`} id="rank-chip" onClick={() => setRoad(true)} aria-label={`Pulse Ladder: ${rankLabel(ladder)}.${rankReady ? ` ${rankReady} rank rewards to claim.` : ''} Open the ladder`}>
           <RankBadge l={ladder} size={34} />
@@ -528,8 +564,9 @@ function RecordView({ profile }: { profile: Profile }) {
   );
 }
 
-function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; onEdit: () => void }) {
+function SettingsView({ save, mode, saving, status, onLogout, onEdit, link }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; onEdit: () => void; link?: GuestLink }) {
   const [confirm, setConfirm] = useState(false);
+  const [bind, setBind] = useState(false);
   const snd = useAudioSettings();
   const bp = useBattlePrefs();
   return (
@@ -557,11 +594,13 @@ function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profil
         <p className="dim">{mode === 'cloud'
           ? 'Signed in to your account. Your profile is private: other players have their own and cannot see yours.'
           : 'Guest mode: this profile lives in this browser only. Sign in to save it to your account.'}</p>
+        {canBind(mode, link) && <button className="primary" id="set-signin" onClick={() => setBind(true)}>Save my progress to an account</button>}
         <div className="row">
-          <button className="ghostbtn" id="logout" onClick={onLogout}>Log out</button>
+          <button className="ghostbtn" id="logout" onClick={onLogout}>{mode === 'guest' ? 'Back to start' : 'Log out'}</button>
           <button className="ghostbtn danger" onClick={() => setConfirm(true)}>Reset profile</button>
         </div>
       </section>
+      {bind && link && <BindSheet link={link} onClose={() => setBind(false)} />}
       {confirm && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="rs-title">
           <div className="sheet">
@@ -578,7 +617,7 @@ function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profil
   );
 }
 
-function ProfileTab(props: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; sub: PSub; setSub: (s: PSub) => void; onShop: (cat: ShopCat) => void }) {
+function ProfileTab(props: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; sub: PSub; setSub: (s: PSub) => void; onShop: (cat: ShopCat) => void; link?: GuestLink }) {
   const { profile, sub, setSub } = props;
   const [edit, setEdit] = useState(false);
   const onEdit = () => setEdit(true);
@@ -599,6 +638,7 @@ export function Hub(props: {
   tab: Tab; setTab: (t: Tab) => void; onPlay: (r: PlayRequest) => void; onTutorial: () => void; onLogout: () => void;
   note?: string | null; clearNote?: () => void;
   jump?: LadderJump | null; clearJump?: () => void;
+  link?: GuestLink;
 }) {
   const { profile, tab, setTab } = props;
   const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub; shop: ShopCat }>({ missions: 'daily', collection: 'decks', profile: 'bot', shop: 'featured' });
@@ -647,11 +687,11 @@ export function Hub(props: {
           ))}
         </nav>
         <div className="screen" key={tab}>
-          {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} />}
+          {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
           {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
-          {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} />}
+          {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} link={props.link} />}
         </div>
       </div>
       {notice && (
