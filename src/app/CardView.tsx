@@ -1,5 +1,6 @@
 import { fuseDef, inStasis, isFuseId, isIndestructible, isQuick, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
 import { CardPic, Glyph, hasCardArt } from './Art';
+import { TickNum } from './TickNum';
 
 export function CardFace({ defId, className = '' }: { defId: string; className?: string }) {
   const d = moduleDef(defId);
@@ -26,7 +27,7 @@ export function UnitFace({ s, u }: { s: MatchState; u: Unit }) {
     <>
       <span className={`uglyph ${hasCardArt(u.defId) ? 'pic' : ''}`}><CardPic id={u.defId} size={26} /></span>
       <span className="uname">{unitName(u)}</span>
-      <span className={`upow ${p > base ? 'up' : p < base ? 'down' : ''}`}>{Math.max(0, p)}</span>
+      <span className={`upow ${p > base ? 'up' : p < base ? 'down' : ''}`}><TickNum v={Math.max(0, p)} /></span>
       <span className="badges">
         {shielded && <span title="Protected"><Glyph id="i-shield" size={14} /></span>}
         {disabled && <span title="Ongoing effect disabled"><Glyph id="i-off" size={14} /></span>}

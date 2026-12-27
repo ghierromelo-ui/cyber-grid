@@ -22,6 +22,7 @@ import { ReplayViewer } from './Replay';
 import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
 import { Matchmaking } from './Matchmaking';
 import { BattleCardView } from './BattleCard';
+import { TickCtx, TickNum, type TickTiming } from './TickNum';
 import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs, type Speed } from './battlePrefs';
 
 const TURN_SECONDS = 30;
@@ -432,16 +433,31 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Power changes on the lit tiles, for floating numbers ──
   const deltas = useMemo(() => {
-    const m = new Map<TileId, number>();
+    const m = new Map<TileId, { d: number; from: number; to: number }>();
     if (!playback || !ev?.frame) return m;
     let prev: MatchState = playback.before;
     for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
     for (const t of ev.tiles) {
       const a = unitAt(prev, t), b = unitAt(view, t);
-      if (a && b && a.uid === b.uid) { const d = power(view, b) - power(prev, a); if (d) m.set(t, d); }
+      if (a && b && a.uid === b.uid) { const from = Math.max(0, power(prev, a)), to = Math.max(0, power(view, b)); if (to !== from) m.set(t, { d: to - from, from, to }); }
     }
     return m;
   }, [playback, ev, view]);
+  // Score change caused by this step (shown as a chip next to each score).
+  const scoreDelta = useMemo(() => {
+    const z = { p1: 0, p2: 0 };
+    if (!playback || !ev?.frame) return z;
+    let prev: MatchState = playback.before;
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
+    const a = scores(prev), b = scores(view);
+    return { p1: b.p1 - a.p1, p2: b.p2 - a.p2 };
+  }, [playback, ev, view]);
+  // The event banner sits at the bottom of the board unless that would cover a counting Power.
+  const hitTiles = deltas.size ? [...deltas.keys()] : ev?.tiles ?? [];
+  const bannerTop = hitTiles.some((t) => t >= 7) && !hitTiles.some((t) => t <= 3);
+  // Counting: the hit lands, a beat later the card's Power counts, then the score.
+  const hold = ev ? holdMs(ev.kind) : 0;
+  const tick: TickTiming = playback && !reduced ? { delay: hold * 0.22, span: hold * 0.3, paused } : { delay: 0, span: 0 };
   const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
   const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
 
@@ -484,7 +500,8 @@ export function MatchScreen(props: MatchProps) {
     : `Tap a card, then a tile. A card costs Bandwidth ◆ and adds its Power ⚡ to your score. Most Power after turn 5 wins.`;
 
   return (
-    <main ref={mainRef} className={`match lv-${section} ${playback ? 'resolving' : ''} ${paused ? 'is-paused' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
+    <TickCtx.Provider value={tick}>
+    <main ref={mainRef} style={{ ['--hold' as string]: `${hold || 1500}ms` }} className={`match lv-${section} ${playback ? 'resolving' : ''} ${paused ? 'is-paused' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
       <Backdrop level={section} />
       <div className="col">
         <div className="col-a">
@@ -504,7 +521,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1" key={`s1${sc.p1}`}>{sc.p1}</b></span>
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b></span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -512,7 +529,7 @@ export function MatchScreen(props: MatchProps) {
               <span className={`sb-lead ${sc.p1 > sc.p2 ? 'p1' : sc.p2 > sc.p1 ? 'p2' : ''}`}>{lead}</span>
             </div>
             <div className="sb-side p2">
-              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2" key={`s2${sc.p2}`}>{sc.p2}</b>
+              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
                 <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span></span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
@@ -554,7 +571,9 @@ export function MatchScreen(props: MatchProps) {
                         {hitFx(u?.defId) && <SparkBurst cfg={hitFxDef!.emitter} seed={(playback?.idx ?? 0) * 10 + t} />}
                         {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
                           Array.from({ length: 8 }, (_, k) => <i key={k} className="shard" style={{ ['--a' as string]: `${k * 45 + 20}deg` }} />)}
-                        {deltas.has(t) && <b className={`float ${deltas.get(t)! > 0 ? 'up' : 'down'}`}>{deltas.get(t)! > 0 ? '+' : ''}{deltas.get(t)}</b>}
+                        {deltas.has(t) && (() => { const dl = deltas.get(t)!; return (
+                          <span className={`float ${dl.d > 0 ? 'up' : 'down'}`}><b>{dl.d > 0 ? '+' : '−'}{Math.abs(dl.d)}</b><small>{dl.from} → {dl.to}</small></span>
+                        ); })()}
                       </span>
                     )}
                   </button>
@@ -568,7 +587,7 @@ export function MatchScreen(props: MatchProps) {
                 </svg>
               )}
             </div>
-            {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''}`} aria-live="polite">{ev.text}</div>}
+            {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''} ${bannerTop ? 'at-top' : ''}`} aria-live="polite">{ev.text}</div>}
             {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
             {recap && (
               <div className="recap" role="dialog" aria-labelledby="rc-title">
@@ -859,6 +878,7 @@ export function MatchScreen(props: MatchProps) {
           startAtEnd onClose={() => setReview(false)} />
       )}
     </main>
+    </TickCtx.Provider>
   );
 }
 

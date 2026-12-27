@@ -2576,3 +2576,27 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .onboard{align-items:flex-start}
 .onboard .ob-card{margin-block:auto}
 .cutin.rewind,.cutin.rewind.p2{animation-delay:0s,calc(var(--hold,4000ms) - 350ms)}
+
+/* ── Readable damage: the hit number stays up for the whole step, with the sum underneath;
+      the card's Power then counts, then the score (all scaled by the battle speed). ── */
+.float{display:flex;flex-direction:column;align-items:center;line-height:1;animation:floatup2 var(--hold,1500ms) ease-out forwards;-webkit-text-stroke:0;pointer-events:none}
+.float b{font-size:clamp(22px,32cqh,46px);font-weight:800;-webkit-text-stroke:3px #070a3a;paint-order:stroke fill}
+.float small{margin-top:2px;padding:1px 6px;border-radius:7px;background:rgba(4,7,44,.85);color:#fff;font-size:clamp(10px,12cqh,15px);font-weight:800;-webkit-text-stroke:0;white-space:nowrap;text-shadow:none}
+@keyframes floatup2{0%{transform:translateY(14px) scale(.5);opacity:0}8%{transform:translateY(0) scale(1.35);opacity:1}16%{transform:scale(1)}85%{opacity:1;transform:translateY(-6px)}100%{transform:translateY(-26px);opacity:0}}
+.ticknum{display:inline-block}
+.upow .ticknum.ticking,.score .ticknum.ticking{animation:tickpulse .22s ease-out infinite alternate}
+.upow:has(.ticking){box-shadow:0 0 0 2px #fff,0 0 14px #fff}
+@keyframes tickpulse{to{transform:scale(1.25)}}
+.sb-num{position:relative}
+.sb-delta{position:absolute;top:-4px;font-style:normal;font-weight:800;font-size:13px;padding:1px 6px;border-radius:8px;animation:sbdelta var(--hold,1500ms) ease-out forwards;pointer-events:none;z-index:2}
+.sb-side.p1 .sb-delta{right:-6px}.sb-side.p2 .sb-delta{left:-6px}
+.sb-delta.up{background:#0f5a46;color:#b6ffe9;box-shadow:0 0 10px #3dffc5}.sb-delta.down{background:#5a1030;color:#ffc2d6;box-shadow:0 0 10px #ff3f86}
+@keyframes sbdelta{0%,40%{opacity:0;transform:translateY(6px)}50%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}
+.is-paused .float,.is-paused .sb-delta,.is-paused .tfx *,.is-paused .tile.lit,.is-paused .tile.lit *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.float,.sb-delta{animation:none}.ticknum.ticking{animation:none}}
+/* Banner moves to the top of the board when the bottom row is being hit, so it never covers the counting Power. */
+.banner.at-top{bottom:auto;top:-6px}
+.score{position:relative}
+.sb-delta{top:50%;translate:0 -50%;font-size:14px}
+.sb-side.p1 .sb-delta{right:auto;left:calc(100% + 4px)}
+.sb-side.p2 .sb-delta{left:auto;right:calc(100% + 4px)}
