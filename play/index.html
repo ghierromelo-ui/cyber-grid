@@ -13,13 +13,30 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
   <link rel="manifest" href="../manifest.webmanifest" />
   <title>Play Cyber-Grid</title>
-  <meta name="claude:search" content="Cyber-Grid is a fast browser card battler on a shared 3x3 grid. Register a handheld Rig-Link profile with your own animated bot, build decks, browse the card library, learn in a guided tutorial, then play five simultaneous turns against an AI rival, chaining fuses and doubling stakes with Overclock. Ultramarine board with mint and pink pieces, a tactical grid card game." />
+  <meta name="claude:search" content="Cyber-Grid is a fast browser card battler on a shared 3x3 grid. Register a handheld Rig-Link profile with your own animated bot, build decks, browse the card library, learn in a guided tutorial, then play six simultaneous turns against an AI rival, chaining fuses and doubling stakes with Overclock. Ultramarine board with mint and pink pieces, a tactical grid card game." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Loading screen: shown while the game downloads, then faded out by main.tsx. */
+    #boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:18px;
+      background:radial-gradient(60% 50% at 50% 45%,#1b2392 0%,#0a0f5c 55%,#050833 100%);color:#dfe6ff;
+      font:600 15px/1.2 'Chakra Petch',system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;transition:opacity .45s ease}
+    #boot.done{opacity:0;pointer-events:none}
+    #boot .bt-spin{position:relative;width:min(38vw,160px);aspect-ratio:1;display:grid;place-items:center}
+    #boot .bt-spin::before{content:"";position:absolute;inset:-14%;border-radius:50%;
+      background:radial-gradient(closest-side,rgba(95,240,255,.28),rgba(255,63,134,.12) 60%,transparent);animation:bt-pulse 1.6s ease-in-out infinite}
+    #boot img{width:100%;height:auto;filter:drop-shadow(0 0 10px rgba(95,240,255,.55)) drop-shadow(0 0 4px rgba(255,63,134,.5));animation:bt-spin 1.8s cubic-bezier(.55,.1,.45,.9) infinite}
+    #boot p{margin:0;opacity:.85;animation:bt-blink 1.2s steps(2) infinite}
+    @keyframes bt-spin{to{transform:rotate(360deg)}}
+    @keyframes bt-pulse{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
+    @keyframes bt-blink{50%{opacity:.45}}
+    @media (prefers-reduced-motion:reduce){#boot img{animation-duration:6s;animation-timing-function:linear}#boot .bt-spin::before,#boot p{animation:none}}
+  </style>
 </head>
 <body>
-  <div id="root"><p style="padding:24px;font:600 18px system-ui;color:#fff">Booting Cyber-Grid…</p></div>
+  <div id="boot" role="status" aria-label="Loading Cyber-Grid"><span class="bt-spin"><img src="../src/app/assets/brand/logo-spin.webp" alt="" width="160" height="148" /></span><p>Booting Cyber-Grid…</p></div>
+  <div id="root"></div>
   <script type="module" src="../src/main.tsx"></script>
 </body>
 </html>
