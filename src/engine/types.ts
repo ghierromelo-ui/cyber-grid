@@ -6,24 +6,27 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage';
+export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith';
 /** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
 export type Tag =
   | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
   | 'time' | 'control' | 'combo' | 'buff' | 'reset' | 'link' | 'overclock' | 'risk' | 'tempo'
   // SALVAGE-04: Purge (uninstall), Cycle (hand churn), Glitch (the only random effects), plus roles
-  | 'purge' | 'cycle' | 'glitch' | 'utility' | 'scaling' | 'random' | 'token';
+  | 'purge' | 'cycle' | 'glitch' | 'utility' | 'scaling' | 'random' | 'token'
+  // ZENITH-05: Beam (line damage; Laser counts too) and Charge (stored Bandwidth)
+  | 'beam' | 'charge';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
 
 export type RevealEffect =
   | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind'
-  | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost';
+  | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost'
+  | 'visor' | 'crimson' | 'capacitor' | 'overload';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
-  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle';
-export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste';
+  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith';
 
 export interface ModuleDef {
   id: string;
@@ -134,6 +137,7 @@ export interface Telemetry {
   flush?: Record<PlayerId, number>;
   uninstall?: Record<PlayerId, number>;
   scrapConsumed?: Record<PlayerId, number>;
+  chargeSpent?: Record<PlayerId, number>;
 }
 
 export interface Tile {
@@ -187,6 +191,9 @@ export interface PlayerState {
   zeroWasteUsed?: boolean;
   /** Turn on which an effect last granted bonus Bandwidth (cap: +1 per turn from SALVAGE effects). */
   effectBonusTurn?: number;
+  // ── ZENITH-05 (Visor Overcharge) ──
+  /** Charges stored from unspent Bandwidth and Capacitor-Belt (up to MAX_CHARGE). */
+  charge?: number;
 }
 
 export interface MatchResult {
@@ -275,6 +282,8 @@ export const isFinalTurn = (s: { maxTurns?: number; turn: number }) => s.turn >=
 export const FLUSH_COST = 1;
 export const UNINSTALL_COST = 1;
 export const MAX_SCRAP_CHARGES = 3;
+/** ZENITH-05 stores at most this many Charges. */
+export const MAX_CHARGE = 3;
 /** REROUTE-CACHE draws from this curated, non-legendary pool (the only random card generation). */
 export const HOT_SWAP_POOL = ['pulse-1', 'packet-scout', 'tick-lock', 'barrier-bit'] as const;
 /** Highest stakes: two Overclocks plus the final-turn double (1 → 2 → 4 → 8). */

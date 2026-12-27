@@ -76,6 +76,13 @@ export function syncPartner(s: MatchState, relay: Unit): Unit | null {
 }
 
 const BUS_TAGS: Tag[] = ['blade', 'pulse'];
+/** ZENITH-05's Beam Modules: the Beam tag, and Laser-Turret's Laser tag. */
+export const isBeam = (u: Unit) => tagsOf(u).some((t) => t === 'beam' || t === 'laser');
+/** Visor Overcharge's final-turn target: this player's Beam Module with the highest printed Power (ties: lowest tile). */
+export function focusTarget(s: MatchState, owner: Unit['owner']): Unit | null {
+  return unitsOf(s, owner).filter((x) => x.kind === 'module' && isBeam(x) && !inStasis(s, x))
+    .sort((a, b) => printedPower(b) - printedPower(a) || a.tile - b.tile)[0] ?? null;
+}
 /** AEGIS-09's home ground: the centre and the four middle-edge tiles. */
 export const KERNEL_TILES: TileId[] = [2, 4, 5, 6, 8];
 
@@ -109,6 +116,9 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   // RECYCLE-CORE: +1 per friendly FLUSH/UNINSTALL this match, at most +4 (so at most 6 Power).
   if (og === 'recycle') { const ps = s.players[u.owner]; const n = Math.min(4, (ps.flushCount ?? 0) + (ps.uninstallCount ?? 0)); if (n) lines.push({ label: 'Recycled', amount: n }); }
 
+  // ARM-CANNON: +1 per turn it has stayed on the grid, at most +3.
+  if (og === 'cannon') { const n = Math.min(3, s.turn - u.placedTurn); if (n > 0) lines.push({ label: 'Charging', amount: n }); }
+
   const fr = friendlyNeighbours(s, u);
   const volts = fr.filter((n) => ongoingOf(n, s) === 'volt').length;
   if (volts) lines.push({ label: `Volt-Node aura${volts > 1 ? ` ×${volts}` : ''}`, amount: 2 * volts });
@@ -128,6 +138,11 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   }
   if (hasPassive(s, u.owner, 'striker.finalBoost') && isFinalTurn(s) && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
     lines.push({ label: 'Adrenaline Bus', amount: 1 });
+  }
+
+  // Visor Overcharge: on the final turn, ZENITH-05's biggest Beam Module gets +1 per Charge held.
+  if (hasPassive(s, u.owner, 'zenith.focus') && isFinalTurn(s) && (s.players[u.owner].charge ?? 0) > 0 && focusTarget(s, u.owner)?.uid === u.uid) {
+    lines.push({ label: 'Visor Overcharge', amount: s.players[u.owner].charge! });
   }
 
   if (!opts.ignoreOngoingNegatives) {

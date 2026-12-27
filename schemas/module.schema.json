@@ -44,7 +44,8 @@
             "striker",
             "aegis",
             "chrono",
-            "salvage"
+            "salvage",
+            "zenith"
           ]
         },
         {
@@ -82,7 +83,9 @@
           "utility",
           "scaling",
           "random",
-          "token"
+          "token",
+          "beam",
+          "charge"
         ]
       },
       "uniqueItems": true
@@ -107,7 +110,11 @@
         "hotpatch",
         "corrupt",
         "reroute",
-        "ghost"
+        "ghost",
+        "visor",
+        "crimson",
+        "capacitor",
+        "overload"
       ]
     },
     "ongoing": {
@@ -126,7 +133,8 @@
         "sync",
         "flux",
         "cadence",
-        "recycle"
+        "recycle",
+        "cannon"
       ]
     },
     "timing": {

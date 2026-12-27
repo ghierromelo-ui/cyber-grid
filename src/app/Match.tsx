@@ -39,6 +39,9 @@ interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1:
 function ScrapMeter({ n }: { n: number }) {
   return <span className={`scrapm ${n >= 3 ? 'full' : ''}`} role="img" aria-label={`Scrap Charges ${n} of 3`} title={`Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one`}>♻{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>;
 }
+function ChargeMeter({ n }: { n: number }) {
+  return <span className={`scrapm zchg ${n >= 3 ? 'full' : ''}`} role="img" aria-label={`Charges ${n} of 3`} title={`Charges ${n}/3: end a turn with Bandwidth unspent to add one`}>⚡{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>;
+}
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Plain words for who is ahead. */
 function leadText(p1: number, p2: number, opening = false, last = MAX_TURNS) {
@@ -589,7 +592,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={view.players.p1.scrapCharges ?? 0} />}</span>
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={view.players.p1.scrapCharges ?? 0} />}{me.rig === 'zenith' && <ChargeMeter n={view.players.p1.charge ?? 0} />}</span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -598,7 +601,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
-                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={view.players.p2.scrapCharges ?? 0} />}</span>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={view.players.p2.scrapCharges ?? 0} />}{rival.rig === 'zenith' && <ChargeMeter n={view.players.p2.charge ?? 0} />}</span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
           </section>

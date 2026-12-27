@@ -13,6 +13,8 @@ import chronoStand from './assets/chrono-stand.webp';
 import chronoWin from './assets/chrono-win.webp';
 import salvageStand from './assets/salvage-stand.webp';
 import salvageWin from './assets/salvage-win.webp';
+import zenithStand from './assets/zenith-stand.webp';
+import zenithWin from './assets/zenith-win.webp';
 
 export interface RigPortrait {
   /** At-rest pose: tabs, icons, leaderboard rows. */
@@ -26,4 +28,5 @@ export const RIG_PORTRAIT = {
   aegis: { stand: aegisStand, win: aegisWin },
   chrono: { stand: chronoStand, win: chronoWin },
   salvage: { stand: salvageStand, win: salvageWin },
+  zenith: { stand: zenithStand, win: zenithWin },
 } satisfies Record<RigId, RigPortrait>;

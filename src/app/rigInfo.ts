@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -80,6 +80,21 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'Garbage-Collect, Recycle-Core and Ghost-Swap chain into ZERO-WASTE, which spends your Charges as a row-wide hit.',
     ],
     rivalLines: ['Nothing goes to waste.', 'Your best card is my spare part.'],
+  },
+  zenith: {
+    title: 'Visor-frame Artillery',
+    bio: 'Visor-eyed navi with a heavy arm-cannon and gold armour. It holds its fire to charge up, then burns whole rows and columns off the grid.',
+    move: 'Visor Burst',
+    moveText: 'Levels its arm-cannon, the visor flares, and a red beam tears across the grid. Your bot fires whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    ratings: [['Power', 4], ['Defense', 3], ['Control', 5], ['Combo', 4]],
+    passiveTiles: [2, 5, 8],
+    tips: [
+      'End a turn with Bandwidth left over and you bank 1 Charge (up to 3). Skipping a weak play can be worth it.',
+      'Overload-Burst spends every Charge: -(2 + 2 per Charge) to the strongest enemy in its row or column.',
+      'Charges you still hold on the final turn are +1 Power each on your biggest Beam Module. Laser-Turret counts as a Beam.',
+      'Visor-Shot, Arm-Cannon and Crimson-Beam chain into ZENITH-RAY, which fires down its row and column.',
+    ],
+    rivalLines: ['Charging. Hold still.', 'One shot. That is all I need.'],
   },
 };
 

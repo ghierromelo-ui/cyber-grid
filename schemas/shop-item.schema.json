@@ -61,6 +61,7 @@
         "skin:aegis",
         "skin:chrono",
         "skin:salvage",
+        "skin:zenith",
         "foil",
         "cardback",
         "board",
@@ -77,7 +78,8 @@
         "striker",
         "aegis",
         "chrono",
-        "salvage"
+        "salvage",
+        "zenith"
       ]
     },
     "requires": {

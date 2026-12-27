@@ -7,7 +7,7 @@ import { PRESETS, type RigId } from '../engine';
 import type { MatchSummary } from './economy';
 
 export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds'
-  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins';
+  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins';
 export interface MissionDef { id: string; text: string; metric: Metric; goal: number; reward: number; needsRig?: RigId; /** Event tiers: exclusive item granted on claim. */ item?: string }
 
 export const DAILY: MissionDef[] = [
@@ -25,6 +25,7 @@ export const DAILY: MissionDef[] = [
   { id: 'd-aegis', text: 'Win a match with AEGIS-09', metric: 'aegisWins', goal: 1, reward: 50 },
   { id: 'd-chrono', text: 'Win a match with CHRONO-07', metric: 'chronoWins', goal: 1, reward: 50, needsRig: 'chrono' },
   { id: 'd-salvage', text: 'Win a match with SALVAGE-04', metric: 'salvageWins', goal: 1, reward: 50, needsRig: 'salvage' },
+  { id: 'd-zenith', text: 'Win a match with ZENITH-05', metric: 'zenithWins', goal: 1, reward: 50, needsRig: 'zenith' },
   { id: 'd-fuse2', text: 'Land 2 Chain-Fuses', metric: 'fuses', goal: 2, reward: 70 },
 ];
 export const WEEKLY: MissionDef[] = [
@@ -122,6 +123,7 @@ const gain = (m: Metric, x: MatchSummary): number => {
     case 'aegisWins': return x.won && x.rig === 'aegis' ? 1 : 0;
     case 'chronoWins': return x.won && x.rig === 'chrono' ? 1 : 0;
     case 'salvageWins': return x.won && x.rig === 'salvage' ? 1 : 0;
+    case 'zenithWins': return x.won && x.rig === 'zenith' ? 1 : 0;
   }
 };
 

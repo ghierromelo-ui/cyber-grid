@@ -93,6 +93,22 @@ export const MODULES: ModuleDef[] = [
   M({ id: 'ghost-swap', name: 'Ghost-Swap', cost: 2, power: 2, rig: 'salvage', tags: ['purge', 'tempo'], fusePiece: true, onReveal: 'ghost',
     counterTag: 'Tick-Lock',
     text: 'On-Reveal: swap your weakest other Module (not in Stasis) with the strongest card in your hand that costs at most 1 more. The new one does not fire its On-Reveal.' }),
+  // ZENITH-05 signatures (Beam and Charge). Laser-Turret also counts as a Beam.
+  M({ id: 'visor-shot', name: 'Visor-Shot', cost: 1, power: 2, rig: 'zenith', tags: ['beam'], fusePiece: true, onReveal: 'visor', timing: 'quick',
+    counterTag: 'Barrier-Bit',
+    text: 'Quick. On-Reveal: -1 Power to the strongest enemy in its row.' }),
+  M({ id: 'arm-cannon', name: 'Arm-Cannon', cost: 2, power: 2, rig: 'zenith', tags: ['beam', 'charge'], fusePiece: true, ongoing: 'cannon',
+    counterTag: 'Tick-Lock',
+    text: '+1 Power for each turn it has stayed on the grid (at most +3).' }),
+  M({ id: 'crimson-beam', name: 'Crimson-Beam', cost: 3, power: 5, rig: 'zenith', tags: ['beam'], fusePiece: true, onReveal: 'crimson',
+    counterTag: 'Barrier-Bit',
+    text: 'On-Reveal: -2 Power to every enemy in its column.' }),
+  M({ id: 'capacitor-belt', name: 'Capacitor-Belt', cost: 1, power: 2, rig: 'zenith', tags: ['charge', 'utility'], onReveal: 'capacitor',
+    counterTag: 'Virus-Bug',
+    text: 'On-Reveal: gain 1 Charge (up to 3).' }),
+  M({ id: 'overload-burst', name: 'Overload-Burst', cost: 4, power: 5, rig: 'zenith', tags: ['beam', 'risk'], onReveal: 'overload',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: spend all your Charges. The strongest enemy in its row or column gets -(2 + 2 per Charge) Power, at most -8. Burns through shields.' }),
   // Token: made by Corrupt-Cache, never in a deck.
   M({ id: 'dead-sector', name: 'DEAD-SECTOR', cost: 1, power: 0, rig: null, tags: ['token'], token: true, copyCap: 1,
     text: 'Corrupted data. 0 Power. FLUSH it (always 1 Bandwidth) to delete it.' }),
@@ -109,6 +125,8 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'paradox', text: 'On-Fuse: -5 Power to the strongest enemy in its row or column. A 5-Power afterimage strikes again at the end of next turn.' },
   { id: 'zero-waste', name: 'ZERO-WASTE', pieces: ['garbage-collect', 'recycle-core', 'ghost-swap'], power: 9, rig: 'salvage',
     keywords: [], onFuse: 'zerowaste', text: 'On-Fuse (once per match): spends all your Scrap Charges. Every enemy in its row gets -(4 + 2 per Charge) Power, at most -10.' },
+  { id: 'zenith-ray', name: 'ZENITH-RAY', pieces: ['visor-shot', 'arm-cannon', 'crimson-beam'], power: 10, rig: 'zenith',
+    keywords: [], onFuse: 'zenith', text: 'On-Fuse: spends all your Charges. Every enemy in its row and column gets -(3 + 1 per Charge) Power.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
@@ -135,6 +153,12 @@ export const RIGS: Record<RigId, RigDef> = {
     passiveText: 'Your first UNINSTALL each match is free. Every FLUSH or UNINSTALL you make gives 1 Scrap Charge (up to 3). On Turn 4 or 5, with 3 Charges, the first Purge or Cycle Module you play that turn gets +2 Power and spends all 3.',
     signature: ['garbage-collect', 'hot-patch', 'corrupt-cache', 'recycle-core', 'reroute-cache', 'ghost-swap'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
     counterPlay: 'It starts with 3 Bandwidth but holds only 6 cards and its Modules are small. Tick-Lock its Purge targets (Stasis blocks UNINSTALL), Barrier-Bit stops Corrupt-Cache, and keep your row thin to blunt ZERO-WASTE.',
+  },
+  zenith: {
+    id: 'zenith', name: 'ZENITH-05', style: 'Charge / Beam Burst', passiveName: 'Visor Overcharge',
+    passiveText: 'Each turn before the final one that you end with Bandwidth left unspent, gain 1 Charge (up to 3). On the final turn, your biggest Beam Module (highest printed Power) gets +1 Power for each Charge you still hold. Overload-Burst and ZENITH-RAY spend Charges for bigger hits.',
+    signature: ['visor-shot', 'arm-cannon', 'crimson-beam', 'capacitor-belt', 'overload-burst'], openingHand: 4, baseBandwidth: 1,
+    counterPlay: 'It skips plays to charge up, so take the board early while it banks. Spread out: its Beams hit along rows and columns. Tick-Lock or EMP-Pulse the Arm-Cannon before it grows. Barrier-Bit stops most beams, but not Overload-Burst.',
   },
 };
 
@@ -165,6 +189,7 @@ export const PRESETS: Record<RigId, string[]> = {
   aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'pulse-3', 'hydro-node', 'firewall-wall', 'emp-pulse', 'giga-core'],
   chrono: ['pulse-2', 'pulse-3', 'cadence-blade', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
   salvage: ['pulse-2', 'pulse-3', 'pulse-3', 'firewall-wall', 'laser-turret', 'giga-core'],
+  zenith: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
 };
 
 /** Neutral slots a rig's deck has (12 cards in all). */

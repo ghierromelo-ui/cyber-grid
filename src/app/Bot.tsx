@@ -17,6 +17,10 @@ import salvageStand from './assets/salvage-stand.webp';
 import salvageFight from './assets/salvage-fight.webp';
 import salvageWin from './assets/salvage-win.webp';
 import salvageLose from './assets/salvage-lose.webp';
+import zenithStand from './assets/zenith-stand.webp';
+import zenithFight from './assets/zenith-fight.webp';
+import zenithWin from './assets/zenith-win.webp';
+import zenithLose from './assets/zenith-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 import { useRemapped } from './remap';
 import { SOLAR_PRIME, VISORS } from './cosmetics';
@@ -224,7 +228,35 @@ function Salvage({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   );
 }
 
-export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | null;
+// ── ZENITH-05: the player's own character art ──
+// Visor-eyed gunner with a red-lit arm-cannon. Not mirrored, so the "Z" emblem
+// reads the right way: the battle pose aims left. Muzzle (34, 38), visor (89, 18).
+const ZEN_BOX = { x: 14, y: -12, width: 132, height: 176 };
+function Zenith({ k, pose }: { k: Kit; pose: Pose }) {
+  return (
+    <>
+      <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <image className="art defeat" href={zenithLose} {...ZEN_BOX} />}
+      {pose === 'win' && <image className="art victory" href={zenithWin} {...ZEN_BOX} />}
+      {pose === 'stand' && <image className="art stand" href={zenithStand} {...ZEN_BOX} />}
+      <g className="battlepose">
+        <image className="art" href={zenithFight} {...ZEN_BOX} />
+        <circle className="muzzleglow" cx={34} cy={38} r={7} fill="#fff" opacity={0.85} filter={k.glow} />
+      </g>
+      {pose === 'stand' && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Visor Burst, the visor flares and the cannon fires a red beam */}
+      <g className="zenfx" aria-hidden="true">
+        <ellipse className="zvisor" cx={89} cy={18} rx={13} ry={4} fill="#ff6b7a" filter={k.glow} />
+        <path className="zbeam" d="M34 38 H-40" stroke="#ff2e4d" strokeWidth={16} strokeLinecap="round" opacity={0.75} filter={k.glow} />
+        <path className="zbeam core" d="M34 38 H-40" stroke="#fff" strokeWidth={5} strokeLinecap="round" />
+        <circle className="zring" cx={34} cy={38} r={10} fill="none" stroke="#ff2e4d" strokeWidth={3} filter={k.glow} />
+        <circle className="zring z2" cx={34} cy={38} r={10} fill="none" stroke="#fff" strokeWidth={1.4} />
+      </g>
+    </>
+  );
+}
+
+export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
@@ -242,7 +274,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

@@ -9,8 +9,8 @@ import { countPassive, hasPassive } from './passives';
 import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
 import { rollInt } from './rng';
 import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
-import { LINES, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
-import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, uninstallCost } from './match';
+import { LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
+import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
 
@@ -54,6 +54,13 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   };
   const t = s.turn;
   const gone: Unit[] = []; // units removed this turn
+  // Bandwidth each player leaves unspent this turn (Visor Overcharge banks it as a Charge).
+  const unspent = {} as Record<PlayerId, number>;
+  for (const p of PLAYERS) {
+    const legal = plays[p].filter((pl) => s.players[p].hand.some((c) => c.uid === pl.cardUid));
+    const purgeCost = opts.purge?.[p] != null && !canUninstall(s, p, opts.purge[p]!) ? uninstallCost(s, p) : 0;
+    unspent[p] = s.players[p].bandwidth - playCost(s, p, legal) - purgeCost;
+  }
 
   // ── 1. Placement & collisions ──
   emit({ kind: 'step', text: 'Reveal', tiles: [] });
@@ -133,8 +140,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       detail: `AEGIS-09's passive cancels the first enemy debuff or Stasis each match: ${at(target)} is untouched.` });
     return true;
   };
-  const applyDelta = (target: Unit, amount: number, source: string): boolean => {
-    if (amount < 0) {
+  /** pierce: ignores shields and Hardened Kernel (Overload-Burst). */
+  const applyDelta = (target: Unit, amount: number, source: string, pierce = false): boolean => {
+    if (amount < 0 && !pierce) {
       if (isUndebuffable(s, target)) {
         emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner,
           detail: `${cap(at(target))} is protected (shield icon), so ${source} does nothing to it.` });
@@ -183,6 +191,13 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     .filter((x) => x.uid !== u.uid && x.kind === 'module' && !inStasis(s, x) && ongoingOf(x, s) !== 'wall' && !FUSES.some((f) => f.rig === s.players[u.owner].rig && (f.pieces as readonly string[]).includes(x.defId)))
     .sort((a, b) => power(s, a) - power(s, b) || a.tile - b.tile)[0];
   const mine = (p: PlayerId, a: string, b: string) => (p === 'p1' ? a : b);
+  /** ZENITH-05: spend every stored Charge, returning how many. */
+  const spendCharge = (p: PlayerId) => {
+    const c = s.players[p].charge ?? 0;
+    s.players[p].charge = 0;
+    tel.chargeSpent ??= { p1: 0, p2: 0 }; tel.chargeSpent[p] += c;
+    return c;
+  };
 
   // ── 2. On-Reveal ──
   const fire = (effect: RevealEffect, u: Unit, depth = 0) => {
@@ -330,6 +345,35 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
           detail: `${cap(whose(u))} swaps ${moduleDef(v.defId).name} on tile ${tile} back to hand for ${moduleDef(into.defId).name} (no On-Reveal).` });
         break;
       }
+      case 'visor': {
+        const v = crosshair(s, u.tile, u.owner, 'row')[0];
+        if (v) applyDelta(v, -1, name);
+        else emit({ kind: 'info', text: `${name}: no enemy in its row`, tiles: [u.tile], owner: u.owner });
+        break;
+      }
+      case 'crimson': {
+        const hits = crosshair(s, u.tile, u.owner, 'column');
+        if (!hits.length) { emit({ kind: 'info', text: `${name}: no enemy in its column`, tiles: [u.tile], owner: u.owner }); break; }
+        for (const v of hits) applyDelta(v, -2, name);
+        break;
+      }
+      case 'capacitor': {
+        const before = p.charge ?? 0;
+        p.charge = Math.min(MAX_CHARGE, before + 1);
+        emit({ kind: 'info', text: before < MAX_CHARGE ? `${name}: +1 Charge (${p.charge}/${MAX_CHARGE})` : `${name}: Charges already full`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} stores power: ${mine(u.owner, 'you hold', 'Rival holds')} ${p.charge} of ${MAX_CHARGE} Charges.` });
+        break;
+      }
+      case 'overload': {
+        const v = crosshair(s, u.tile, u.owner)[0];
+        if (!v) { emit({ kind: 'info', text: `${name}: no enemy in its row or column`, tiles: [u.tile], owner: u.owner }); break; }
+        const c = spendCharge(u.owner);
+        const dmg = Math.min(8, 2 + 2 * c);
+        emit({ kind: 'info', text: `${name} spends ${c} Charge${c === 1 ? '' : 's'}: -${dmg}`, tiles: [u.tile, v.tile], owner: u.owner,
+          detail: `${cap(whose(u))} dumps ${c} Charge${c === 1 ? '' : 's'} into one shot (2 + 2 per Charge, at most 8) at the strongest enemy in its row or column.` });
+        applyDelta(v, -dmg, name, true);
+        break;
+      }
     }
   };
   const quick = new Set(placed.filter((u) => isQuick(s, u)).map((u) => u.uid));
@@ -418,6 +462,15 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
           detail: `ZERO-WASTE turns ${c} Scrap Charge${c === 1 ? '' : 's'} into a -${dmg} Power wave (4 + 2 per Charge, at most 10) through every enemy in row ${row(fu.tile) + 1}.` });
         for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'ZERO-WASTE');
       });
+    } else if (fd.onFuse === 'zenith') {
+      fuseActions.push(() => {
+        const c = spendCharge(fu.owner);
+        const dmg = 3 + c;
+        const victims = crosshair(s, fu.tile, fu.owner);
+        emit({ kind: 'info', text: `ZENITH-RAY spends ${c} Charge${c === 1 ? '' : 's'}: -${dmg} along row and column`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
+          detail: `ZENITH-RAY fires along row ${row(fu.tile) + 1} and column ${column(fu.tile) + 1}: every enemy there gets -${dmg} Power (3 + 1 per Charge).` });
+        for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'ZENITH-RAY');
+      });
     } else if (fd.onFuse === 'paradox') {
       fuseActions.push(() => {
         const v = crosshair(s, fu.tile, fu.owner)[0];
@@ -495,13 +548,16 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ['Adrenaline Bus', 'striker.finalBoost', 'Blades and Pulses surge'],
       ['Hardened Kernel', 'aegis.intact', 'untouched centre cross'],
       ['Temporal Buffer', 'chrono.timeLink', 'linked Time Modules'],
+      ['Visor Overcharge', 'zenith.focus', 'stored Charge'],
     ];
     for (const p of PLAYERS) for (const [label, clause, what] of DERIVED) {
-      const got = unitsOf(s, p).filter((u) => powerBreakdown(s, u).lines.some((l) => l.label === label)).sort((a, b) => a.tile - b.tile);
+      const amt = (u: Unit) => powerBreakdown(s, u).lines.filter((l) => l.label === label).reduce((a, l) => a + l.amount, 0);
+      const got = unitsOf(s, p).filter((u) => amt(u) > 0).sort((a, b) => a.tile - b.tile);
       if (!got.length) continue;
       got.forEach(() => fired(p, clause));
-      emit({ kind: 'passive', text: `${label}: ${what}, +${got.length} Power`, tiles: got.map((u) => u.tile), owner: p,
-        detail: `${RIGS[s.players[p].rig].name}'s passive ${label} gives +1 Power to ${got.map((u) => `${unitName(u)} (tile ${u.tile})`).join(', ')} for the final scan.` });
+      const total = got.reduce((a, u) => a + amt(u), 0);
+      emit({ kind: 'passive', text: `${label}: ${what}, +${total} Power`, tiles: got.map((u) => u.tile), owner: p,
+        detail: `${RIGS[s.players[p].rig].name}'s passive ${label} gives ${got.map((u) => `+${amt(u)} Power to ${unitName(u)} (tile ${u.tile})`).join(', ')} for the final scan.` });
     }
     let r = finalScan(s);
     // Temporal Buffer: once per match, a CHRONO-07 losing a close final scan on Power rewinds it to a tie.
@@ -525,6 +581,15 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     s.result = r;
     emit({ kind: 'step', text: 'Final scan', tiles: [] });
   } else {
+    // Visor Overcharge: unspent Bandwidth at the end of a turn becomes 1 Charge.
+    for (const p of PLAYERS) {
+      const ps = s.players[p];
+      if (!hasPassive(s, p, 'zenith.bank') || unspent[p] <= 0 || (ps.charge ?? 0) >= MAX_CHARGE) continue;
+      ps.charge = (ps.charge ?? 0) + 1;
+      fired(p, 'zenith.bank');
+      emit({ kind: 'passive', text: `Visor Overcharge: +1 Charge (${ps.charge}/${MAX_CHARGE})`, tiles: [], owner: p,
+        detail: `ZENITH-05's passive: ${p === 'p1' ? 'you' : 'Rival'} left ${unspent[p]} Bandwidth unspent, so it becomes a Charge (${ps.charge} of ${MAX_CHARGE}). On the final turn each Charge held is +1 Power on the biggest Beam Module.` });
+    }
     s.turn = t + 1;
     const fluxDraw = s.turn === lastTurn(s) && !isOverclocked(s);
     // Final turn: the stakes double once more (not an Overclock; Flux-Capacitor ignores it).
