@@ -43,7 +43,8 @@
           "enum": [
             "striker",
             "aegis",
-            "chrono"
+            "chrono",
+            "salvage"
           ]
         },
         {
@@ -65,7 +66,8 @@
         "omni",
         "zero",
         "rail",
-        "paradox"
+        "paradox",
+        "zerowaste"
       ]
     },
     "text": {

@@ -9,8 +9,8 @@ import { countPassive, hasPassive } from './passives';
 import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
 import { rollInt } from './rng';
 import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
-import { LINES, MAX_STAKES, MAX_TURNS, REWIND_MARGIN, TILES } from './types';
-import { bandwidthBonus, drawCards } from './match';
+import { LINES, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
+import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, uninstallCost } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
 
@@ -37,7 +37,13 @@ function crosshair(s: MatchState, tile: TileId, owner: PlayerId, axis: 'row' | '
     .sort((a, b) => power(s, b) - power(s, a) || a.tile - b.tile);
 }
 
-export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, opts: { frames?: boolean } = {}): Resolution {
+export interface ResolveOptions {
+  /** false: skip per-event board snapshots (AI search, simulations). */
+  frames?: boolean;
+  /** UNINSTALL chosen while planning: the tile each player purges first (it is then free for their plays). */
+  purge?: Partial<Record<PlayerId, TileId | null>>;
+}
+export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, opts: ResolveOptions = {}): Resolution {
   const s = clone(input);
   upgrade(s);
   const tel = s.telemetry!;
@@ -51,6 +57,17 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
 
   // ── 1. Placement & collisions ──
   emit({ kind: 'step', text: 'Reveal', tiles: [] });
+  // UNINSTALL first: hidden while planning, it resolves before anything lands, freeing the tile.
+  for (const p of PLAYERS) {
+    const tile = opts.purge?.[p];
+    if (tile == null || canUninstall(s, p, tile)) continue;
+    const u = unitAt(s, tile)!;
+    if (uninstallCost(s, p) === 0) { s.players[p].freeUninstallUsed = true; countPassive(s, p, 'salvage.freeUninstall'); }
+    scrap(s, u);
+    noteCycle(s, p, 'uninstall');
+    emit({ kind: 'purge', text: `${does(p, 'uninstall')} ${unitName(u)}`, tiles: [tile], owner: p,
+      detail: `${does(p, 'uninstall')} ${unitName(u)} from tile ${tile}: it goes to the scrap heap for good and the tile is free.${hasPassive(s, p, 'salvage.charges') ? ` Scrap Charges: ${s.players[p].scrapCharges ?? 0}/${MAX_SCRAP_CHARGES}.` : ''}` });
+  }
   const byTile = new Map<TileId, { p: PlayerId; play: Play; card: Card }[]>();
   for (const p of PLAYERS) {
     for (const play of plays[p]) {
@@ -147,6 +164,26 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     return true;
   };
 
+  // ── SALVAGE-04 Buffer Recycle: on Turn 4 or 5 with 3 Charges, the first Purge/Cycle Module landed gets +2 ──
+  for (const p of PLAYERS) {
+    const ps = s.players[p];
+    if (!hasPassive(s, p, 'salvage.surge') || (t !== 4 && t !== 5) || (ps.scrapCharges ?? 0) < MAX_SCRAP_CHARGES || ps.surgeTurn === t) continue;
+    const u = placed.find((x) => x.owner === p && s.units[x.uid] && moduleDef(x.defId).tags.some((g) => g === 'purge' || g === 'cycle'));
+    if (!u) continue;
+    ps.surgeTurn = t;
+    ps.scrapCharges = 0;
+    tel.scrapConsumed ??= { p1: 0, p2: 0 }; tel.scrapConsumed[p] += MAX_SCRAP_CHARGES;
+    fired(p, 'salvage.surge');
+    u.permMods.push({ amount: 2, source: 'Buffer Recycle', turn: t });
+    emit({ kind: 'passive', text: `Buffer Recycle: ${unitName(u)} +2`, tiles: [u.tile], owner: p,
+      detail: `SALVAGE-04's passive spends all 3 Scrap Charges: ${at(u)} gets +2 Power.` });
+  }
+  /** Weakest other Module of this owner that may leave the grid (not a fuse, not in Stasis, not a Firewall-Wall). */
+  const weakestOther = (u: Unit) => unitsOf(s, u.owner)
+    .filter((x) => x.uid !== u.uid && x.kind === 'module' && !inStasis(s, x) && ongoingOf(x, s) !== 'wall' && !FUSES.some((f) => f.rig === s.players[u.owner].rig && (f.pieces as readonly string[]).includes(x.defId)))
+    .sort((a, b) => power(s, a) - power(s, b) || a.tile - b.tile)[0];
+  const mine = (p: PlayerId, a: string, b: string) => (p === 'p1' ? a : b);
+
   // ── 2. On-Reveal ──
   const fire = (effect: RevealEffect, u: Unit, depth = 0) => {
     const name = unitName(u);
@@ -230,6 +267,69 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         emit({ kind: 'echo', text: `${name} rewinds ${back.map((x) => moduleDef(x.defId).name).join(' and ')} to hand (Echoed)`, tiles: [u.tile, ...back.map((x) => x.tile)], owner: u.owner });
         break;
       }
+      case 'gc': {
+        // Only clears dead weight: a Module at 2 Power or less.
+        const v = weakestOther(u);
+        if (v && power(s, v) <= 2) {
+          scrap(s, v);
+          noteCycle(s, u.owner, 'uninstall');
+          emit({ kind: 'purge', text: `${name} uninstalls ${unitName(v)}`, tiles: [v.tile], owner: u.owner,
+            detail: `${cap(whose(u))} clears ${at(v)} to the scrap heap; the tile is free again.` });
+        }
+        // Cap: SALVAGE effects give at most +1 bonus Bandwidth per turn.
+        if (p.effectBonusTurn !== t) {
+          p.effectBonusTurn = t; p.bonusBandwidthNext++;
+          emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} frees up memory: ${mine(u.owner, 'you have', 'Rival has')} 1 extra Bandwidth next turn.` });
+        } else emit({ kind: 'info', text: `${name}: Bandwidth bonus already used this turn`, tiles: [u.tile], owner: u.owner, detail: 'At most +1 bonus Bandwidth per turn comes from these effects.' });
+        break;
+      }
+      case 'hotpatch': {
+        const out = p.hand.slice().sort((a, b) => moduleDef(b.defId).cost - moduleDef(a.defId).cost)[0];
+        if (!out || !p.deck.length) { emit({ kind: 'info', text: `${name}: nothing to patch`, tiles: [u.tile], owner: u.owner }); break; }
+        p.hand.splice(p.hand.indexOf(out), 1);
+        const tags = new Set(moduleDef(out.defId).tags);
+        const i = p.deck.findIndex((c) => !moduleDef(c.defId).tags.some((g) => tags.has(g)));
+        const [got] = p.deck.splice(i < 0 ? 0 : i, 1);
+        if (!moduleDef(out.defId).token) p.deck.push(out);
+        p.hand.push(got);
+        noteCycle(s, u.owner, 'flush');
+        emit({ kind: 'info', text: `${name} cycles a card`, tiles: [u.tile], owner: u.owner,
+          detail: u.owner === 'p1' ? `Hot-Patch sends your ${moduleDef(out.defId).name} to the bottom of your deck and draws ${moduleDef(got.defId).name}.` : 'Rival Hot-Patches a card in hand for a new one.' });
+        break;
+      }
+      case 'corrupt': {
+        const foe = s.players[opponent(u.owner)];
+        const card = foe.hand.filter((c) => !moduleDef(c.defId).token).sort((a, b) => moduleDef(a.defId).cost - moduleDef(b.defId).cost)[0];
+        if (!card) { emit({ kind: 'info', text: `${name}: nothing to corrupt`, tiles: [u.tile], owner: u.owner }); break; }
+        foe.hand.splice(foe.hand.indexOf(card), 1, { uid: `ds${++s.uidCounter}`, defId: 'dead-sector' });
+        foe.deck.push(card);
+        emit({ kind: 'info', text: `${name} corrupts a card in ${mine(opponent(u.owner), 'your', "Rival's")} hand`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} sends ${mine(opponent(u.owner), `your ${moduleDef(card.defId).name}`, "Rival's cheapest card")} to the bottom of the deck and leaves a DEAD-SECTOR (0 Power) in its place. FLUSH it for 1 Bandwidth.` });
+        break;
+      }
+      case 'reroute': {
+        if (p.hand.length >= handLimit(s, u.owner)) { emit({ kind: 'info', text: `${name}: hand is full`, tiles: [u.tile], owner: u.owner }); break; }
+        const id = HOT_SWAP_POOL[rollInt(s, HOT_SWAP_POOL.length)];
+        p.hand.push({ uid: `rr${++s.uidCounter}`, defId: id });
+        emit({ kind: 'info', text: `${name} reroutes a Module to hand`, tiles: [u.tile], owner: u.owner,
+          detail: u.owner === 'p1' ? `Reroute-Cache adds ${moduleDef(id).name} to your hand (random from the Hot-Swap pool).` : 'Rival adds a random Hot-Swap Module to their hand.' });
+        break;
+      }
+      case 'ghost': {
+        const v = weakestOther(u);
+        const into = v && p.hand.filter((c) => !moduleDef(c.defId).token && moduleDef(c.defId).cost <= unitCost(v) + 1)
+          .sort((a, b) => moduleDef(b.defId).power - moduleDef(a.defId).power || moduleDef(a.defId).cost - moduleDef(b.defId).cost)[0];
+        if (!v || !into || moduleDef(into.defId).power <= printedPower(v)) { emit({ kind: 'info', text: `${name}: nothing worth swapping`, tiles: [u.tile], owner: u.owner }); break; }
+        const tile = v.tile;
+        removeUnit(s, v, null);
+        s.players[v.owner].discard.pop(); // it goes back to hand, not the discard
+        p.hand.splice(p.hand.indexOf(into), 1, { uid: `g${v.uid}`, defId: v.defId });
+        const nu: Unit = { uid: `u${++s.uidCounter}`, defId: into.defId, kind: 'module', owner: u.owner, tile, placedTurn: t, permMods: [], ongoingDisabled: false };
+        s.units[nu.uid] = nu; s.tiles[tile].unit = nu.uid;
+        emit({ kind: 'purge', text: `${name}: ${moduleDef(v.defId).name} ⇄ ${moduleDef(into.defId).name}`, tiles: [tile], owner: u.owner,
+          detail: `${cap(whose(u))} swaps ${moduleDef(v.defId).name} on tile ${tile} back to hand for ${moduleDef(into.defId).name} (no On-Reveal).` });
+        break;
+      }
     }
   };
   const quick = new Set(placed.filter((u) => isQuick(s, u)).map((u) => u.uid));
@@ -305,6 +405,19 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     } else if (fd.onFuse === 'zero') {
       const victims = unitsOf(s, opponent(fu.owner));
       fuseActions.push(() => victims.forEach((v) => s.units[v.uid] && applyDelta(v, -2, 'ZERO-KELVIN')));
+    } else if (fd.onFuse === 'zerowaste') {
+      fuseActions.push(() => {
+        const ps = s.players[fu.owner];
+        if (ps.zeroWasteUsed) { emit({ kind: 'info', text: 'ZERO-WASTE already fired this match', tiles: [fu.tile], owner: fu.owner }); return; }
+        const c = ps.scrapCharges ?? 0;
+        const dmg = Math.min(10, 4 + 2 * c);
+        ps.zeroWasteUsed = true; ps.scrapCharges = 0;
+        tel.scrapConsumed ??= { p1: 0, p2: 0 }; tel.scrapConsumed[fu.owner] += c;
+        const victims = crosshair(s, fu.tile, fu.owner, 'row');
+        emit({ kind: 'info', text: `ZERO-WASTE spends ${c} Scrap Charge${c === 1 ? '' : 's'}: -${dmg} to the row`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
+          detail: `ZERO-WASTE turns ${c} Scrap Charge${c === 1 ? '' : 's'} into a -${dmg} Power wave (4 + 2 per Charge, at most 10) through every enemy in row ${row(fu.tile) + 1}.` });
+        for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'ZERO-WASTE');
+      });
     } else if (fd.onFuse === 'paradox') {
       fuseActions.push(() => {
         const v = crosshair(s, fu.tile, fu.owner)[0];
@@ -358,7 +471,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   }
 
   // ── Adrenaline Bus: first full line of three (or Chain-Fuse) refunds 1 Bandwidth ──
-  if (t < MAX_TURNS) {
+  if (t < lastTurn(s)) {
     for (const p of PLAYERS) {
       const ps = s.players[p];
       if (ps.busUsed || !hasPassive(s, p, 'striker.refund')) continue;
@@ -376,7 +489,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   // ── 5. Cleanup ──
   for (const p of PLAYERS) s.players[p].lastPlaced = placed.filter((u) => u.owner === p).sort((a, b) => a.tile - b.tile).map((u) => u.defId);
   for (const tile of Object.values(s.tiles)) if (tile.lockedOnTurn !== null && tile.lockedOnTurn <= t) tile.lockedOnTurn = null;
-  if (t >= MAX_TURNS) {
+  if (t >= lastTurn(s)) {
     // Announce the Power-based passives that count at the final scan.
     const DERIVED: [string, string, string][] = [
       ['Adrenaline Bus', 'striker.finalBoost', 'Blades and Pulses surge'],
@@ -413,9 +526,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     emit({ kind: 'step', text: 'Final scan', tiles: [] });
   } else {
     s.turn = t + 1;
-    const fluxDraw = s.turn === MAX_TURNS && !isOverclocked(s);
+    const fluxDraw = s.turn === lastTurn(s) && !isOverclocked(s);
     // Final turn: the stakes double once more (not an Overclock; Flux-Capacitor ignores it).
-    if (s.turn === MAX_TURNS && s.rules?.finalDouble !== false && !s.finalDoubled) {
+    if (s.turn === lastTurn(s) && s.rules?.finalDouble !== false && !s.finalDoubled) {
       s.stakes = Math.min(MAX_STAKES, s.stakes * 2) as Stakes;
       s.finalDoubled = true;
       emit({ kind: 'info', text: `Final turn: stakes double to ${s.stakes}x`, tiles: [],
@@ -447,6 +560,14 @@ function removeUnit(s: MatchState, u: Unit, gone: Unit[] | null) {
   if (s.queue) s.queue = s.queue.filter((q) => q.unit !== u.uid);
   if (u.kind === 'module') s.players[u.owner].discard.push({ uid: `d${u.uid}`, defId: u.defId });
   gone?.push(u);
+}
+
+/** UNINSTALL: off the grid for good, into the owner's scrap heap. */
+function scrap(s: MatchState, u: Unit) {
+  s.tiles[u.tile].unit = null;
+  delete s.units[u.uid];
+  if (s.queue) s.queue = s.queue.filter((q) => q.unit !== u.uid);
+  (s.players[u.owner].scrapHeap ??= []).push({ uid: `s${u.uid}`, defId: u.defId });
 }
 
 /** Units at ≤0 power (ignoring ongoing debuffs) are destroyed unless protected. Armed Hourglass-Mines are Traps and stay. */

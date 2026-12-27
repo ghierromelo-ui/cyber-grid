@@ -3,7 +3,7 @@
 // it: every turn's lock-ins, each reveal event on the grid, Overclocks and the
 // result. Tap any Module to see exactly why it has the Power it has.
 import { useEffect, useMemo, useState } from 'react';
-import { RIGS, TILES, buildReplay, powerBreakdown, scores, unitAt, type ReplayLog, type ReplayStep, type RigId, type TileId } from '../engine';
+import { RIGS, TILES, buildReplay, lastTurn, powerBreakdown, scores, unitAt, type ReplayLog, type ReplayStep, type RigId, type TileId } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { Bot, type Pose } from './Bot';
 import { UnitFace, describeDef } from './CardView';
@@ -91,7 +91,7 @@ export function ReplayViewer({ log, myName, myRig, startAtEnd = false, canExport
             <span><b>{myName}</b><small>{RIGS[log.p1.rig].name}</small></span>
             <em className="score p1">{sc.p1}</em>
           </div>
-          <div className="rp-mid"><span>Turn {Math.min(step.turn, 5)}/5</span><span className={`stakes s${view.stakes}`}>{view.stakes}x</span></div>
+          <div className="rp-mid"><span>Turn {Math.min(step.turn, lastTurn(step.state))}/{lastTurn(step.state)}</span><span className={`stakes s${view.stakes}`}>{view.stakes}x</span></div>
           <div className="rp-side p2">
             <em className="score p2">{sc.p2}</em>
             <span><b>Rival</b><small>{RIGS[log.p2.rig].name}</small></span>

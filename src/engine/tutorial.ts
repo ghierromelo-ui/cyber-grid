@@ -27,7 +27,7 @@ export const TUTORIAL_RIVAL: Record<number, { defId: string; tile: TileId }[]> =
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
   { turn: 1, phase: 'info', title: 'Welcome, Operator',
-    text: 'You and the Rival share these 9 tiles. The match lasts 5 turns. At the end, whoever has more total Power on the grid wins.' },
+    text: 'You and the Rival share these 9 tiles. This lesson lasts 5 turns (real matches last 6). At the end, whoever has more total Power on the grid wins.' },
   { turn: 1, phase: 'info', title: 'Cost and Power',
     text: 'Cyan ◆ number (top-left): what the card costs. Gold number: its Power, which adds to your score. The orb at the bottom shows your Bandwidth to spend: 1 on Turn 1, 2 on Turn 2, and so on.' },
   { turn: 1, phase: 'plan', title: 'Play your first Module',
@@ -50,11 +50,13 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     expect: [{ defId: 'edge-blade', tile: 5 }, { defId: 'volt-node', tile: 3 }], overclock: true },
   { turn: 4, phase: 'info', title: 'OMNI-BLADE!',
     text: 'Your Blades fused into OMNI-BLADE: 14 Power on tile 5, and it destroyed every Rival card in its row. The Rival accepted your Overclock, so this match is worth double.' },
+  { turn: 5, phase: 'info', title: 'Two more tools',
+    text: 'In real matches you can also FLUSH a card you do not want (bottom of your deck, draw the top one; the first is free) and UNINSTALL one of your Modules for 1 Bandwidth to free its tile. Tap a card to find both buttons.' },
   { turn: 5, phase: 'plan', title: 'The finisher',
     text: 'Last turn! Giga-Core has 10 Power but loses Power next to empty tiles. Play it on tile 2, between your Volt-Node and OMNI-BLADE, then Lock in.',
     expect: [{ defId: 'giga-core', tile: 2 }] },
 ];
 
 export function createTutorialMatch(): MatchState {
-  return createMatch(2026, { rig: 'striker', neutrals: TUTORIAL_P1.slice(4) }, { rig: 'striker', neutrals: [] }, { p1: TUTORIAL_P1, p2: TUTORIAL_P2 });
+  return createMatch(2026, { rig: 'striker', neutrals: TUTORIAL_P1.slice(4) }, { rig: 'striker', neutrals: [] }, { p1: TUTORIAL_P1, p2: TUTORIAL_P2 }, undefined, false, { turns: 5 });
 }

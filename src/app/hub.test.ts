@@ -39,7 +39,7 @@ describe('stakes: final-turn double, Overclock up to 8x, Abort at reduced stakes
     expect(s.players.p1.bandwidth).toBe(2);
     while (s.turn < MAX_TURNS) s = pass(s);
     expect(s.stakes).toBe(1);
-    expect(s.players.p2.bandwidth).toBe(6);
+    expect(s.players.p2.bandwidth).toBe(MAX_TURNS + 1);
   });
   it('replays rebuild matches played under custom rules', () => {
     const rules = { handBonus: 1, bandwidthBonus: 2 };

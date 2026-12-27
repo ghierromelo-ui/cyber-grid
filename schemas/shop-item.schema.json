@@ -60,6 +60,7 @@
         "skin:striker",
         "skin:aegis",
         "skin:chrono",
+        "skin:salvage",
         "foil",
         "cardback",
         "board",
@@ -75,7 +76,8 @@
       "enum": [
         "striker",
         "aegis",
-        "chrono"
+        "chrono",
+        "salvage"
       ]
     },
     "requires": {

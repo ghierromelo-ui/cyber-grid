@@ -1,11 +1,13 @@
 // ─── Match setup, validation and the Overclock stakes flow ────────────────────
-import { countPassive } from './passives';
+import { countPassive, hasPassive } from './passives';
 import { isLocked } from './board';
 import { RIGS, moduleDef, NEUTRAL_IDS, neutralSlots } from './content';
 import { shuffle } from './rng';
 import { overclockStakes, scores, tileCounts } from './power';
 import type { Card, MatchRules, MatchState, Play, PlayerId, RigId, Stakes, Tile, TileId } from './types';
-import { HAND_LIMIT, MAX_STAKES, TILES } from './types';
+import { FLUSH_COST, HAND_LIMIT, LEGACY_TURNS, MAX_SCRAP_CHARGES, MAX_STAKES, MAX_TURNS, TILES, UNINSTALL_COST } from './types';
+import { inStasis, ongoingOf } from './power';
+import { unitAt } from './board';
 
 export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, copies allowed up to each card's copyCap
 
@@ -31,10 +33,14 @@ export function deckList(l: Loadout): string[] {
  * playableOpener: make sure each opening hand holds a card that player can afford on turn 1
  * (the cheapest card in the deck swaps in, no extra randomness). Replays from v5 on use it.
  */
-export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules, playableOpener = false): MatchState {
+export interface MatchOptions {
+  /** Turns in the match (default MAX_TURNS). Replays before v6 and the tutorial use 5. */
+  turns?: number;
+}
+export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules, playableOpener = false, opts: MatchOptions = {}): MatchState {
   const tiles = Object.fromEntries(TILES.map((id) => [id, { id, unit: null, lockedOnTurn: null } as Tile])) as Record<TileId, Tile>;
   const s: MatchState = {
-    rng: seed >>> 0, uidCounter: 0, turn: 1, phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
+    rng: seed >>> 0, uidCounter: 0, turn: 1, ...((opts.turns ?? MAX_TURNS) !== LEGACY_TURNS ? { maxTurns: opts.turns ?? MAX_TURNS } : {}), phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
     tiles, units: {}, result: null, queue: [], ...(rules && Object.keys(rules).length ? { rules: { ...rules } } : {}),
     telemetry: { fuses: { p1: 0, p2: 0 }, rewinds: { p1: 0, p2: 0 }, stasis: { p1: 0, p2: 0 }, detonations: { p1: 0, p2: 0 } },
     players: {
@@ -72,23 +78,93 @@ export const bandwidthBonus = (s: MatchState) => clampBonus(s.rules?.bandwidthBo
 
 export function drawCards(s: MatchState, p: PlayerId, n: number) {
   const ps = s.players[p];
-  const limit = HAND_LIMIT;
+  const limit = handLimit(s, p);
   for (let i = 0; i < n && ps.deck.length; i++) {
     if (ps.hand.length >= limit) { countPassive(s, p, 'stat.handLimit'); break; }
     ps.hand.push(ps.deck.shift()!);
   }
 }
 
-/** Returns an error string, or null if the set of plays is legal this turn. */
-export function validatePlays(s: MatchState, p: PlayerId, plays: Play[]): string | null {
+export const handLimit = (s: MatchState, p: PlayerId) => RIGS[s.players[p].rig].handLimit ?? HAND_LIMIT;
+
+// ── FLUSH and UNINSTALL: planning actions for every Rig (fully deterministic) ──
+/** Bandwidth the next FLUSH costs this player (the first of the match is free; DEAD-SECTOR always costs 1). */
+export function flushCost(s: MatchState, p: PlayerId, cardUid?: string): number {
+  const c = cardUid ? s.players[p].hand.find((h) => h.uid === cardUid) : undefined;
+  if (c && moduleDef(c.defId).token) return FLUSH_COST;
+  return s.players[p].freeFlushUsed ? FLUSH_COST : 0;
+}
+/** Why this FLUSH is not allowed now, or null. `spent`: Bandwidth already committed this turn. */
+export function canFlush(s: MatchState, p: PlayerId, cardUid: string, spent = 0): string | null {
+  const ps = s.players[p];
+  if (s.phase !== 'planning') return 'Only while planning.';
+  if (ps.flushTurn === s.turn) return 'One FLUSH per turn.';
+  const c = ps.hand.find((h) => h.uid === cardUid);
+  if (!c) return 'That card is not in your hand.';
+  if (!ps.deck.length && !moduleDef(c.defId).token) return 'Your deck is empty.';
+  if (flushCost(s, p, cardUid) + spent > ps.bandwidth) return 'Not enough Bandwidth.';
+  return null;
+}
+/**
+ * FLUSH: the card goes to the bottom of your deck (a DEAD-SECTOR is deleted instead), then you draw the top card.
+ * Happens at once during planning: it only touches your own hidden hand and deck. Returns a new state.
+ */
+export function flushCard(input: MatchState, p: PlayerId, cardUid: string, spent = 0): MatchState {
+  if (canFlush(input, p, cardUid, spent)) return input;
+  const s: MatchState = JSON.parse(JSON.stringify(input));
+  const ps = s.players[p];
+  const cost = flushCost(s, p, cardUid);
+  const i = ps.hand.findIndex((h) => h.uid === cardUid);
+  const [card] = ps.hand.splice(i, 1);
+  if (!moduleDef(card.defId).token) ps.deck.push(card);
+  if (ps.deck.length) ps.hand.push(ps.deck.shift()!);
+  if (cost === 0) ps.freeFlushUsed = true;
+  ps.bandwidth -= cost;
+  ps.flushTurn = s.turn;
+  noteCycle(s, p, 'flush');
+  return s;
+}
+/** Shared by FLUSH, UNINSTALL and the Modules that do the same: counters and SALVAGE-04's Scrap Charges. */
+export function noteCycle(s: MatchState, p: PlayerId, kind: 'flush' | 'uninstall') {
+  const ps = s.players[p];
+  if (kind === 'flush') ps.flushCount = (ps.flushCount ?? 0) + 1; else ps.uninstallCount = (ps.uninstallCount ?? 0) + 1;
+  const tel = s.telemetry;
+  if (tel) { tel[kind] ??= { p1: 0, p2: 0 }; tel[kind]![p]++; }
+  if (hasPassive(s, p, 'salvage.charges') && (ps.scrapCharges ?? 0) < MAX_SCRAP_CHARGES) {
+    ps.scrapCharges = (ps.scrapCharges ?? 0) + 1;
+    countPassive(s, p, 'salvage.charges');
+  }
+}
+/** Bandwidth an UNINSTALL costs now (SALVAGE-04's first one each match is free). */
+export function uninstallCost(s: MatchState, p: PlayerId): number {
+  return hasPassive(s, p, 'salvage.freeUninstall') && !s.players[p].freeUninstallUsed ? 0 : UNINSTALL_COST;
+}
+/** Why player p cannot UNINSTALL the Module on this tile, or null. */
+export function canUninstall(s: MatchState, p: PlayerId, tile: TileId): string | null {
+  if (s.phase !== 'planning') return 'Only while planning.';
+  const u = unitAt(s, tile);
+  if (!u || u.owner !== p) return 'Pick one of your own Modules.';
+  if (u.kind !== 'module') return 'A Chain-Fuse cannot be uninstalled.';
+  if (inStasis(s, u)) return 'It is in Stasis: it cannot be uninstalled.';
+  if (ongoingOf(u, s) === 'wall') return 'Firewall-Wall cannot be moved.';
+  return null;
+}
+
+/** Returns an error string, or null if the set of plays is legal this turn. `purge`: the tile you UNINSTALL first, if any. */
+export function validatePlays(s: MatchState, p: PlayerId, plays: Play[], purge?: TileId | null): string | null {
   if (s.phase !== 'planning') return 'Not in planning phase.';
   const ps = s.players[p];
   let cost = 0;
+  if (purge != null) {
+    const why = canUninstall(s, p, purge);
+    if (why) return why;
+    cost += uninstallCost(s, p);
+  }
   const tiles = new Set<TileId>();
   for (const pl of plays) {
     const c = ps.hand.find((h) => h.uid === pl.cardUid);
     if (!c) return 'Card not in hand.';
-    if (s.tiles[pl.tile].unit) return `Tile ${pl.tile} is occupied.`;
+    if (s.tiles[pl.tile].unit && pl.tile !== purge) return `Tile ${pl.tile} is occupied.`;
     if (isLocked(s, pl.tile)) return `Tile ${pl.tile} is frozen.`;
     if (tiles.has(pl.tile)) return `You already queued a Module on tile ${pl.tile}.`;
     tiles.add(pl.tile);

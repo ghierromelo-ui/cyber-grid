@@ -18,6 +18,15 @@ const pulse = (n: number) => (
 );
 
 const G: Record<string, ReactElement> = {
+  // SALVAGE-04
+  'garbage-collect': <>{P('M8 9 H24 M13 9 V6 H19 V9 M10 9 L11.5 27 H20.5 L22 9')}{P('M14 14 V22 M18 14 V22')}</>,
+  'hot-patch': <>{P('M6 13 L13 6 L26 19 L19 26 Z')}{P('M14 14 L18 18 M18 14 L14 18')}</>,
+  'corrupt-cache': <>{P('M5 7 H27 V25 H5 Z')}{P('M5 14 H13 L15 11 L18 18 L20 14 H27')}{P('M9 21 H12 M20 21 H23')}</>,
+  'recycle-core': <>{P('M16 5 L22 15 M22 15 L24 10 M22 15 L17 14')}{P('M26 22 H14 M14 22 L17 26 M14 22 L17 18')}{P('M7 21 L12 11 M12 11 L7 12 M12 11 L13 16')}</>,
+  'reroute-cache': <>{P('M4 10 H10 Q16 10 18 16 Q20 22 26 22 H28 M24 18 L28 22 L24 26')}{P('M4 22 H10 Q13 22 14.5 19 M18 13 Q20 10 26 10 H28 M24 6 L28 10 L24 14')}</>,
+  'ghost-swap': <>{P('M9 26 V13 A7 7 0 0 1 23 13 V26 L20 23.5 L16 26 L12 23.5 Z')}{P('M12.5 14 H13 M19 14 H19.5')}{P('M5 7 L9 3 M5 7 L9 11 M5 7 H12')}</>,
+  'dead-sector': <>{P('M6 6 H26 V26 H6 Z')}{P('M10 10 L22 22 M22 10 L10 22')}</>,
+  'zero-waste': <><circle cx="16" cy="16" r="11" />{P('M16 8 L20 14 M20 14 L21 10 M20 14 L16 13.5 M22 21 H13 M13 21 L15 24 M13 21 L15 18 M10 18 L13 12 M13 12 L9.5 13 M13 12 L13.5 15.5')}</>,
   'edge-blade': <>{P('M7 25 L23 6 L26 9 L10 26 Z')}{P('M5 23 L11 29')}</>,
   'arc-blade': <>{P('M6 26 Q7 8 27 5 Q15 13 12 26 Z')}{P('M4 24 L10 30')}</>,
   'lance-blade': <>{P('M16 2 L21 12 H17.5 V30 H14.5 V12 H11 Z')}</>,

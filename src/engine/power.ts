@@ -11,6 +11,7 @@ export const overclockStakes = (s: MatchState) => (s.finalDoubled ? s.stakes / 2
 /** At least one Overclock was accepted this match. */
 export const isOverclocked = (s: MatchState) => overclockStakes(s) > 1;
 import type { MatchState, ModuleDef, Tag, TileId, Unit } from './types';
+import { isFinalTurn } from './types';
 
 export function unitName(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).name;
@@ -105,6 +106,8 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   if (og === 'flux' && isOverclocked(s)) lines.push({ label: 'Overclocked', amount: 3 });
   if (og === 'cadence' && s.players[opponent(u.owner)].delayed) lines.push({ label: 'Enemy delayed', amount: 2 });
   if (og === 'sync' && syncPartner(s, u)) lines.push({ label: 'Sync link', amount: 2 });
+  // RECYCLE-CORE: +1 per friendly FLUSH/UNINSTALL this match, at most +4 (so at most 6 Power).
+  if (og === 'recycle') { const ps = s.players[u.owner]; const n = Math.min(4, (ps.flushCount ?? 0) + (ps.uninstallCount ?? 0)); if (n) lines.push({ label: 'Recycled', amount: n }); }
 
   const fr = friendlyNeighbours(s, u);
   const volts = fr.filter((n) => ongoingOf(n, s) === 'volt').length;
@@ -120,10 +123,10 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
     lines.push({ label: 'Temporal Buffer', amount: 1 });
   }
   // Hardened Kernel: on the final turn, AEGIS-09's Modules on the centre cross that no enemy has debuffed get +1.
-  if (hasPassive(s, u.owner, 'aegis.intact') && s.turn >= 5 && u.kind === 'module' && KERNEL_TILES.includes(u.tile) && !u.permMods.some((m) => m.amount < 0) && !inStasis(s, u)) {
+  if (hasPassive(s, u.owner, 'aegis.intact') && isFinalTurn(s) && u.kind === 'module' && KERNEL_TILES.includes(u.tile) && !u.permMods.some((m) => m.amount < 0) && !inStasis(s, u)) {
     lines.push({ label: 'Hardened Kernel', amount: 1 });
   }
-  if (hasPassive(s, u.owner, 'striker.finalBoost') && s.turn >= 5 && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
+  if (hasPassive(s, u.owner, 'striker.finalBoost') && isFinalTurn(s) && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
     lines.push({ label: 'Adrenaline Bus', amount: 1 });
   }
 

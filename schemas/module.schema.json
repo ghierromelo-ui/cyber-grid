@@ -43,7 +43,8 @@
           "enum": [
             "striker",
             "aegis",
-            "chrono"
+            "chrono",
+            "salvage"
           ]
         },
         {
@@ -74,7 +75,14 @@
           "link",
           "overclock",
           "risk",
-          "tempo"
+          "tempo",
+          "purge",
+          "cycle",
+          "glitch",
+          "utility",
+          "scaling",
+          "random",
+          "token"
         ]
       },
       "uniqueItems": true
@@ -94,7 +102,12 @@
         "laser",
         "ticklock",
         "echo",
-        "rewind"
+        "rewind",
+        "gc",
+        "hotpatch",
+        "corrupt",
+        "reroute",
+        "ghost"
       ]
     },
     "ongoing": {
@@ -112,7 +125,8 @@
         "haste",
         "sync",
         "flux",
-        "cadence"
+        "cadence",
+        "recycle"
       ]
     },
     "timing": {
@@ -141,6 +155,10 @@
         "special"
       ],
       "description": "Legendary and special-edition cards get the holographic shine."
+    },
+    "token": {
+      "type": "boolean",
+      "description": "Made during a match (DEAD-SECTOR); never in decks or the Library."
     }
   }
 }

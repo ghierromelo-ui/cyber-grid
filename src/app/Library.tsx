@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { FUSES, MODULES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Loadout, type RigId } from '../engine';
+import { COLLECTIBLE, FUSES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Loadout, type RigId } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { audio } from './audio';
 import { Portal } from './Fx';
@@ -20,7 +20,7 @@ export interface Kit { profile: Profile; save: (p: Profile) => void }
 export interface CardFilter { q: string; owner: 'all' | 'neutral' | RigId; cost: number; kind: 'all' | 'reveal' | 'ongoing' | 'vanilla' | 'piece'; sort: 'cost' | 'power' | 'name' }
 export const NO_FILTER: CardFilter = { q: '', owner: 'all', cost: 0, kind: 'all', sort: 'cost' };
 
-export function filterModules(f: CardFilter, pool = MODULES) {
+export function filterModules(f: CardFilter, pool = COLLECTIBLE) {
   const q = f.q.trim().toLowerCase();
   return pool.filter((m) =>
     (f.owner === 'all' || (f.owner === 'neutral' ? m.rig === null : m.rig === f.owner)) &&
@@ -303,7 +303,7 @@ export function Library({ active, kit }: { active: Loadout; kit?: Kit }) {
   return (
     <div className="library">
       {kit && <LookPresets kit={kit} />}
-      <FilterBar f={f} set={setF} count={`${mods.length} of ${MODULES.length} Modules · tap a card to inspect it`} />
+      <FilterBar f={f} set={setF} count={`${mods.length} of ${COLLECTIBLE.length} Modules · tap a card to inspect it`} />
       <div className="lib-grid big">
         {mods.map((m, k) => (
           <button key={m.id} className={`libcard ${inDeck.has(m.id) ? 'indeck' : ''}`} onClick={() => setOpen(k)} aria-label={`${m.name} details`}>

@@ -188,7 +188,91 @@ function Chrono({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   );
 }
 
-export type BotAction = 'fire' | 'draw' | 'warp' | null;
+// ── SALVAGE-04: a vector scavenger frame (no illustration) ──
+// Squat recycler on tracks, a scrap hopper on its back and a magnet-crane arm.
+// Faces right. Magnet face in the battle pose: (146, 92).
+function Salvage({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
+  const lose = pose === 'lose', win = pose === 'win', rest = pose === 'stand';
+  const m = `url(#${k.u}m)`, d = `url(#${k.u}d)`;
+  // Crane arm angle around the shoulder (104, 84): forward in battle, raised to cheer, down when beaten or at rest.
+  const arm = win ? -62 : lose ? 52 : rest ? 28 : 0;
+  return (
+    <>
+      <defs>
+        <linearGradient id={k.u + 'm'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c9d3e6" /><stop offset=".45" stopColor="#6f7c96" /><stop offset="1" stopColor="#2b3247" /></linearGradient>
+        <linearGradient id={k.u + 'd'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3a4360" /><stop offset="1" stopColor="#141a2c" /></linearGradient>
+      </defs>
+      <ellipse className="aura" cx={80} cy={96} rx={70} ry={62} fill={`url(#${k.u}r)`} />
+      <g className={`art salv ${lose ? 'defeat' : win ? 'victory' : rest ? 'stand' : ''}`} transform={lose ? 'rotate(6 80 150)' : undefined}>
+        {/* scrap hopper on its back, overflowing with salvage */}
+        <g className="hopper">
+          <path d="M30 58 L62 54 L64 96 L34 100 Z" fill={d} stroke="#0b0f1d" strokeWidth={1.5} />
+          <path d="M30 58 L62 54 L62 60 L31 64 Z" fill={m} />
+          <path className="scrap" d="M36 56 l4 -9 6 5 4 -8 5 9 5 -6 1 7" fill="none" stroke="#8d98b2" strokeWidth={2.4} strokeLinejoin="round" />
+          <rect x={44} y={44} width={7} height={5} rx={1} fill={k.E} opacity={0.75} transform="rotate(-18 47 46)" filter={k.glow} />
+          {[66, 76, 86].map((y) => <rect key={y} x={36} y={y} width={22} height={3} rx={1} fill="#0b0f1d" opacity={0.55} />)}
+        </g>
+        {/* tracks */}
+        <g className="tracks">
+          <rect x={36} y={130} width={90} height={26} rx={13} fill="#151b2d" stroke="#0b0f1d" strokeWidth={2} />
+          <rect x={40} y={134} width={82} height={18} rx={9} fill="none" stroke="#56617c" strokeWidth={2} strokeDasharray="4 3" className="treads" />
+          {[50, 68, 86, 104, 116].map((x) => <circle key={x} cx={x} cy={143} r={x === 50 || x === 116 ? 7 : 5} fill={m} stroke="#0b0f1d" strokeWidth={1.2} />)}
+        </g>
+        {/* chassis */}
+        <path d="M48 82 L112 78 L118 132 L42 134 Z" fill={m} stroke="#0b0f1d" strokeWidth={2} />
+        <path d="M54 92 L106 89 L110 124 L50 126 Z" fill={d} />
+        <path d="M50 128 L114 126" stroke="#f2c84b" strokeWidth={4} strokeDasharray="6 5" opacity={0.85} />
+        {/* recycle emblem: three chasing arrows */}
+        <g className="emblem" transform="translate(80 107)" fill="none" stroke={k.E} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" filter={k.glow}>
+          {[0, 120, 240].map((a) => <g key={a} transform={`rotate(${a})`}><path d="M-6 -9 A11 11 0 0 1 7 -8" /><path d="M4 -11.5 L7.6 -7.8 L3 -6" /></g>)}
+        </g>
+        {/* small claw arm, back side */}
+        <g className="clawarm" transform={`rotate(${lose ? 30 : win ? -20 : 10} 52 90)`}>
+          <rect x={30} y={88} width={24} height={8} rx={4} fill={m} stroke="#0b0f1d" strokeWidth={1.2} />
+          <path d="M30 88 l-7 -5 M30 96 l-7 5" stroke="#8d98b2" strokeWidth={3} strokeLinecap="round" />
+        </g>
+        {/* head */}
+        <g className="bhead" transform={lose ? 'rotate(16 80 66) translate(0 6)' : undefined}>
+          <path d="M84 46 L86 30" stroke="#56617c" strokeWidth={2} />
+          <circle cx={86} cy={29} r={3} fill={k.E} filter={k.glow} className="beacon" />
+          <rect x={58} y={44} width={48} height={34} rx={9} fill={m} stroke="#0b0f1d" strokeWidth={2} />
+          <rect x={64} y={53} width={40} height={13} rx={6} fill="#060a18" />
+          <rect className="visor" x={67} y={56} width={34} height={7} rx={3.5} fill={k.E} opacity={lose ? 0.35 : 1} filter={k.glow} />
+          {win && <path d="M70 70 Q84 77 98 70" fill="none" stroke={k.E} strokeWidth={2} filter={k.glow} />}
+          <rect x={54} y={58} width={6} height={12} rx={2} fill={d} />
+        </g>
+        {/* magnet-crane arm (signature: Magnet Purge) */}
+        <g className="magnetarm" transform={`rotate(${arm} 104 84)`}>
+          <circle cx={104} cy={84} r={9} fill={m} stroke="#0b0f1d" strokeWidth={2} />
+          <rect x={104} y={79} width={30} height={10} rx={4} fill={m} stroke="#0b0f1d" strokeWidth={1.5} />
+          <path d="M108 84 H130" stroke="#0b0f1d" strokeWidth={1} strokeDasharray="3 3" />
+          {/* U magnet */}
+          <path d="M134 74 H146 A10 10 0 0 1 146 110 H134 V101 H146 A1 1 0 0 0 146 83 H134 Z" fill="#c84b5a" stroke="#0b0f1d" strokeWidth={1.5} />
+          <rect x={130} y={74} width={6} height={9} fill="#d9e2f2" stroke="#0b0f1d" strokeWidth={1} />
+          <rect x={130} y={101} width={6} height={9} fill="#d9e2f2" stroke="#0b0f1d" strokeWidth={1} />
+          <g className="magfield" fill="none" stroke={k.E} strokeWidth={1.8} filter={k.glow}>
+            <path d="M126 78 q-8 14 0 28" /><path d="M120 74 q-12 18 0 36" opacity={0.6} />
+          </g>
+          <g className="pulled" fill="#8d98b2" stroke="#0b0f1d" strokeWidth={0.8}>
+            <rect x={110} y={66} width={6} height={4} transform="rotate(20 113 68)" />
+            <rect x={112} y={110} width={5} height={5} transform="rotate(-25 114 112)" />
+            <path d="M106 94 l5 -3 2 5 -5 2z" />
+          </g>
+        </g>
+      </g>
+      {(pose === 'stand' || pose === 'hero') && <ellipse className="swapflash" cx={80} cy={90} rx={78} ry={84} fill={`url(#${k.u}w)`} />}
+      {win && <g fill={k.E} filter={k.glow} opacity={0.9}><circle cx={128} cy={22} r={2.4} /><circle cx={140} cy={34} r={1.8} /><circle cx={118} cy={12} r={1.6} /></g>}
+      {/* signature move: Magnet Purge, a tractor pulse that rips scrap off the grid */}
+      <g className="magfx" aria-hidden="true">
+        <circle className="mring" cx={148} cy={92} r={10} fill="none" stroke={k.E} strokeWidth={3} filter={k.glow} />
+        <circle className="mring m2" cx={148} cy={92} r={10} fill="none" stroke="#fff" strokeWidth={1.4} />
+        <path className="mbeam" d="M150 92 H160" stroke={tint(color, 0.5)} strokeWidth={6} strokeLinecap="round" filter={k.glow} />
+      </g>
+    </>
+  );
+}
+
+export type BotAction = 'fire' | 'draw' | 'warp' | 'magnet' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
@@ -206,7 +290,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : <Chrono k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

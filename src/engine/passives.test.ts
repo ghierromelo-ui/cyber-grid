@@ -62,8 +62,8 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
     it('STRIKER final boost: Blade/Pulse next to a Blade +1 on the final turn only', () => {
       const s = seat('striker', me, 'aegis');
       put(s, me, 'edge-blade', 5); put(s, me, 'pulse-1', 4);
-      s.turn = 4; expect(pw(s, 4)).toBe(2);
-      s.turn = 5; expect(pw(s, 4)).toBe(3);
+      s.turn = 5; expect(pw(s, 4)).toBe(2);
+      s.turn = 6; expect(pw(s, 4)).toBe(3);
       expect(pw(s, 5)).toBe(2);
     });
     it('AEGIS first block: the first enemy debuff is blocked, the next one lands', () => {
@@ -86,8 +86,8 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       put(s, me, 'pulse-1', 5); put(s, me, 'pulse-1', 1);
       const hit = put(s, me, 'pulse-2', 2);
       hit.permMods.push({ amount: -1, source: 'Arc-Blade' });
-      s.turn = 4; expect(pw(s, 5)).toBe(2);
-      s.turn = 5;
+      s.turn = 5; expect(pw(s, 5)).toBe(2);
+      s.turn = 6;
       expect(pw(s, 5)).toBe(3); // centre, untouched
       expect(pw(s, 1)).toBe(2); // corner: not on the cross
       expect(pw(s, 2)).toBe(3); // debuffed: no bonus (4 - 1)
@@ -113,7 +113,7 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
     });
     it('CHRONO rewind: a close final-scan loss becomes a tie decided on tiles, once, stakes down', () => {
       const s = seat('chrono', me, 'striker');
-      s.turn = 5; s.stakes = 4;
+      s.turn = 6; s.stakes = 4;
       put(s, me, 'pulse-1', 1); put(s, me, 'pulse-1', 2); put(s, me, 'pulse-1', 7); // 6 Power, 3 tiles
       put(s, them, 'pulse-3', 9); put(s, them, 'pulse-1', 8); // 8 Power, 2 tiles: a 2-point loss
       const { state, events } = run(s, me);
@@ -125,11 +125,11 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
     });
     it('CHRONO rewind cannot save a big loss or a tiebreaker loss', () => {
       const big = seat('chrono', me, 'striker');
-      big.turn = 5;
+      big.turn = 6;
       put(big, me, 'pulse-1', 1); put(big, them, 'pulse-3', 9);
       expect(run(big, me).state.result!.winner).toBe(them); // 4-point loss: too far
       const tie = seat('chrono', me, 'striker');
-      tie.turn = 5;
+      tie.turn = 6;
       put(tie, me, 'pulse-1', 1); put(tie, them, 'pulse-1', 9); put(tie, them, 'hydro-node', 5);
       const r = run(tie, me).state.result!; // 2 vs 3: a 1-point loss, but tiles 1-2
       expect(r.rewound).toBe(me);

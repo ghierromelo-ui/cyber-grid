@@ -7,7 +7,7 @@ import { RIVAL_COLOR, SIG_ACTION } from './rigInfo';
 /** How long each event stays on screen (ms): enough to read it. */
 export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
   step: 750, place: 1000, collide: 2700, buff: 2100, debuff: 2300, blocked: 2000, lock: 1600, disable: 1800,
-  destroy: 2400, info: 1400, stasis: 2000, timer: 1800, detonate: 3000, echo: 2200, passive: 3200, rewind: 4000, fuse: 4600,
+  destroy: 2400, purge: 2000, info: 1400, stasis: 2000, timer: 1800, detonate: 3000, echo: 2200, passive: 3200, rewind: 4000, fuse: 4600,
 };
 
 /** Full-screen Chain-Fuse: the three pieces fly together, flash, and the fuse slams in. */
@@ -62,7 +62,7 @@ export interface FeedTurn { turn: number; events: GameEvent[]; score?: Record<Pl
 const PHASE: Record<string, string> = { Reveal: 'Placement', 'On-Reveal': 'On-Reveal effects', 'Chain-Fuse!': 'Chain-Fuses', Timers: 'Timers', 'Final scan': 'Final scan' };
 const ICON: Partial<Record<GameEvent['kind'], string>> = {
   place: '▣', collide: '⚔', buff: '▲', debuff: '▼', blocked: '⛨', lock: '❄', disable: '⏻', fuse: '✦', destroy: '✖',
-  info: 'ⓘ', stasis: '⧖', timer: '⧗', detonate: '✸', echo: '↺', rewind: '↺', passive: '★',
+  info: 'ⓘ', purge: '♻', stasis: '⧖', timer: '⧗', detonate: '✸', echo: '↺', rewind: '↺', passive: '★',
 };
 
 /** Turn-by-turn log in plain sentences, newest turn first. */

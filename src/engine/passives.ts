@@ -8,6 +8,7 @@ export const PASSIVE_CLAUSES = {
   striker: ['refund', 'finalBoost'],
   aegis: ['firstBlock', 'intact'],
   chrono: ['timeLink', 'rewind'],
+  salvage: ['freeUninstall', 'charges', 'surge'],
 } as const satisfies Record<RigId, readonly string[]>;
 export type PassiveClause = { [R in RigId]: `${R}.${(typeof PASSIVE_CLAUSES)[R][number]}` }[RigId];
 

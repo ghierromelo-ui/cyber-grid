@@ -6,21 +6,24 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis' | 'chrono';
+export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage';
 /** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
 export type Tag =
   | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
-  | 'time' | 'control' | 'combo' | 'buff' | 'reset' | 'link' | 'overclock' | 'risk' | 'tempo';
+  | 'time' | 'control' | 'combo' | 'buff' | 'reset' | 'link' | 'overclock' | 'risk' | 'tempo'
+  // SALVAGE-04: Purge (uninstall), Cycle (hand churn), Glitch (the only random effects), plus roles
+  | 'purge' | 'cycle' | 'glitch' | 'utility' | 'scaling' | 'random' | 'token';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
 
 export type RevealEffect =
-  | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind';
+  | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind'
+  | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
-  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence';
-export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox';
+  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste';
 
 export interface ModuleDef {
   id: string;
@@ -40,6 +43,8 @@ export interface ModuleDef {
   counterTag?: string;
   /** Rarity treatment. Legendary and special-edition cards get the holographic shine (Chain-Fuses always do). */
   edition?: 'legendary' | 'special';
+  /** A token made during a match (DEAD-SECTOR): never in decks or the Library, and Flushing it deletes it. */
+  token?: boolean;
   text: string;
 }
 
@@ -66,6 +71,8 @@ export interface RigDef {
   openingHand: number;
   /** Bandwidth floor per turn (Bandwidth = max(turn, this) + bonuses). */
   baseBandwidth: number;
+  /** Most cards this Rig can hold (default HAND_LIMIT). */
+  handLimit?: number;
   /** Counter-play note for the Library/Guide. */
   counterPlay: string;
 }
@@ -124,6 +131,9 @@ export interface Telemetry {
   rewinds: Record<PlayerId, number>;
   stasis: Record<PlayerId, number>;
   detonations: Record<PlayerId, number>;
+  flush?: Record<PlayerId, number>;
+  uninstall?: Record<PlayerId, number>;
+  scrapConsumed?: Record<PlayerId, number>;
 }
 
 export interface Tile {
@@ -158,6 +168,25 @@ export interface PlayerState {
   kernelUsed?: boolean;
   /** STRIKER-01's Adrenaline Bus refund has been used. */
   busUsed?: boolean;
+  // ── FLUSH / UNINSTALL (every Rig) ──
+  /** The one free FLUSH of the match is spent. */
+  freeFlushUsed?: boolean;
+  /** Turn of this player's last FLUSH (max 1 per turn). */
+  flushTurn?: number;
+  /** FLUSH and UNINSTALL actions this match (both count Module effects that do the same). */
+  flushCount?: number;
+  uninstallCount?: number;
+  /** Uninstalled Modules: out of the match for good. */
+  scrapHeap?: Card[];
+  // ── SALVAGE-04 (Buffer Recycle) ──
+  freeUninstallUsed?: boolean;
+  scrapCharges?: number;
+  /** Turn the +2 surge last fired (max once per turn). */
+  surgeTurn?: number;
+  /** ZERO-WASTE has fired its On-Fuse (once per match). */
+  zeroWasteUsed?: boolean;
+  /** Turn on which an effect last granted bonus Bandwidth (cap: +1 per turn from SALVAGE effects). */
+  effectBonusTurn?: number;
 }
 
 export interface MatchResult {
@@ -188,7 +217,9 @@ export interface MatchRules {
 export interface MatchState {
   rng: number; // RNG state
   uidCounter: number;
-  turn: number; // 1..5
+  turn: number; // 1..maxTurns
+  /** Turns in this match: 6 from replay v6 on; unset means 5 (older matches and replays). */
+  maxTurns?: number;
   phase: 'planning' | 'overclock-response' | 'ended';
   /** 1x base; Overclock doubles (cap MAX_STAKES); the final turn doubles once more. */
   stakes: Stakes;
@@ -212,7 +243,9 @@ export interface GameEvent {
   kind:
     | 'step' | 'place' | 'collide' | 'bounce' | 'reveal' | 'buff' | 'debuff'
     | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info'
-    | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind' | 'passive';
+    | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind' | 'passive'
+    /** UNINSTALL / Purge / swap: a Module leaves the grid by its owner's choice. */
+    | 'purge';
   /** Short headline (on-board banner). */
   text: string;
   /** Full sentence for the live feed: who did what, where, and the result. */
@@ -232,7 +265,18 @@ export const LINES: [TileId, TileId, TileId][] = [
   [1, 4, 7], [2, 5, 8], [3, 6, 9],
   [1, 5, 9], [3, 5, 7],
 ];
-export const MAX_TURNS = 5;
+/** Turns in a new match. Older saved matches and replays keep 5 (see lastTurn). */
+export const MAX_TURNS = 6;
+export const LEGACY_TURNS = 5;
+/** Final turn of this match. */
+export const lastTurn = (s: { maxTurns?: number }) => s.maxTurns ?? LEGACY_TURNS;
+export const isFinalTurn = (s: { maxTurns?: number; turn: number }) => s.turn >= lastTurn(s);
+/** FLUSH after the free one, and UNINSTALL: Bandwidth each. */
+export const FLUSH_COST = 1;
+export const UNINSTALL_COST = 1;
+export const MAX_SCRAP_CHARGES = 3;
+/** REROUTE-CACHE draws from this curated, non-legendary pool (the only random card generation). */
+export const HOT_SWAP_POOL = ['pulse-1', 'packet-scout', 'tick-lock', 'barrier-bit'] as const;
 /** Highest stakes: two Overclocks plus the final-turn double (1 → 2 → 4 → 8). */
 export const MAX_STAKES = 8;
 /** Default opening hand (each Rig sets its own: RigDef.openingHand). */

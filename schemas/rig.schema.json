@@ -21,7 +21,8 @@
       "enum": [
         "striker",
         "aegis",
-        "chrono"
+        "chrono",
+        "salvage"
       ]
     },
     "name": {
@@ -60,6 +61,12 @@
       "minimum": 3,
       "maximum": 6,
       "description": "Cards in the starting hand"
+    },
+    "handLimit": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 10,
+      "description": "Most cards in hand (default 8)."
     }
   }
 }

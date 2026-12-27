@@ -19,7 +19,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       <section className="g-hero">
         <div>
           <h3>The goal</h3>
-          <p>Two players share one 3×3 grid for <b>5 turns</b>. After Turn 5, whoever has the most total <b>Power</b> on the grid wins. A match takes about 3 minutes.</p>
+          <p>Two players share one 3×3 grid for <b>6 turns</b>. After Turn 6, whoever has the most total <b>Power</b> on the grid wins. A match takes about 3 minutes.</p>
           {onTutorial && <button className="primary" id="guide-tutorial" onClick={onTutorial}>Play the tutorial</button>}
         </div>
         <Mini cells={{ 1: 'p2', 2: 'p1', 3: 'p1', 5: 'f', 6: 'p2', 7: 'p1', 9: 'p2' }} labels={{ 1: '4', 2: '3', 3: '8', 5: '14', 6: '5', 7: '5', 9: '6' }} />
@@ -31,7 +31,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
           <li>The bottom bar has Abort on the left, your Bandwidth orb in the middle and Lock in on the right. The ☰ menu has Your cards (hand, what's left in your deck, and your discards), the battle speed, the Live feed and turn recaps on or off.</li>
           <li>Each turn plays out step by step, then a recap shows what changed (turn recaps off in the ☰ menu or Profile › Settings). Use Pause or the speed button if it moves too fast.</li>
           <li>Contest the centre: tile 5 touches the most neighbours.</li>
-          <li>Save Giga-Core for Turn 5, on a tile with few empty neighbours.</li>
+          <li>Save Giga-Core for Turn 6, on a tile with few empty neighbours.</li>
         </ul>
       </section>
     </>
@@ -41,14 +41,15 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       <section>
         <h3>Each turn</h3>
         <ol className="steps">
-          <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1, 2, 3, 4, then 5 (CHRONO-07 always has at least 2). Unspent Bandwidth is lost.</li>
-          <li><b>Hands.</b> You start with 4 cards (STRIKER-01 starts with 5) and draw 1 more each turn.</li>
+          <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1 up to 6 (CHRONO-07 always has at least 2, SALVAGE-04 at least 3). Unspent Bandwidth is lost.</li>
+          <li><b>Hands.</b> You start with 4 cards (STRIKER-01 starts with 5) and draw 1 more each turn. You can hold 8 (SALVAGE-04: 6).</li>
+          <li><b>FLUSH or UNINSTALL (optional).</b> Tap a card in hand and press <b>FLUSH</b> to put it at the bottom of your deck and draw the top card: your first FLUSH each match is free, then it costs 1 Bandwidth, one per turn. Tap one of your Modules on the grid and press <b>UNINSTALL</b> (1 Bandwidth) to scrap it for good: its tile is free for a card that same turn. A Module in enemy Stasis can't be uninstalled.</li>
           <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card, press Place it, then tap a tile. The cyan number on a card is its cost, the gold number its Power.</li>
           <li><b>Lock in.</b> Both players choose in secret. You have 30 seconds.</li>
           <li><b>Reveal.</b> Everything resolves at once, in this order:</li>
         </ol>
         <div className="order">
-          {['Placement & collisions', 'On-Reveal (Quick first)', 'Chain-Fuses', 'Timers', 'Ongoing effects'].map((s, i) => <span key={s}><b>{i + 1}</b>{s}</span>)}
+          {['UNINSTALL, placement & collisions', 'On-Reveal (Quick first)', 'Chain-Fuses', 'Timers', 'Ongoing effects'].map((s, i) => <span key={s}><b>{i + 1}</b>{s}</span>)}
         </div>
       </section>
     </>
@@ -129,8 +130,8 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
     <>
       <section>
         <h3>Stakes, Overclock and Abort</h3>
-        <p>Every match starts at <b>1x</b>. When Turn 5 begins the stakes <b>double automatically</b>. Before that, either player can hit <b>Overclock</b> to double them again (up to 8x). The other player must accept or <b>Abort</b>. After someone raises, only the other player can raise next.</p>
-        <p><b>Abort</b> retreats: you lose the match, but only at the stakes before the final-turn double, so retreating from a lost Turn 5 costs half as much as losing it.</p>
+        <p>Every match starts at <b>1x</b>. When Turn 6 begins the stakes <b>double automatically</b>. Before that, either player can hit <b>Overclock</b> to double them again (up to 8x). The other player must accept or <b>Abort</b>. After someone raises, only the other player can raise next.</p>
+        <p><b>Abort</b> retreats: you lose the match, but only at the stakes before the final-turn double, so retreating from a lost Turn 6 costs half as much as losing it.</p>
       </section>
       <section>
         <h3>Battle Hub modes</h3>

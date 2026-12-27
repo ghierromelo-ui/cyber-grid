@@ -1,6 +1,6 @@
 // ─── Balance simulation ───────────────────────────────────────────────────────
-//   npm run balance                 → 10,800 matches over all cores, writes docs/balance-report.md
-//   npm run balance -- --quick      → 1,080 matches (fast check while tuning)
+//   npm run balance                 → 10,080 meta + 7,200 random matches over all cores, writes docs/balance-report.md
+//   npm run balance -- --quick      → 1,440 matches (fast check while tuning)
 //
 // Two populations, every non-mirror Rig pairing, both seats:
 //  • Archetype: each Rig's recommended deck, AI vs AI (the sampling planner, with
@@ -12,15 +12,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fuseKey, watchStatus } from '../src/app/fuseWatch';
 import { cpus } from 'node:os';
 import {
-  aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves, createMatch, fuseDef, isLocked, moduleDef, MODULES,
+  aiAcceptsOverclock, aiFlush, aiWantsOverclock, answerOverclock, canFlush, canOverclock, canUninstall, chooseTurn, createMatch, flushCard, uninstallCost, unitsOf, fuseDef, isLocked, moduleDef, MODULES,
   neutralSlots, overclock, PRESETS, resolveTurn, RIGS, TILES, validateLoadout,
-  type Loadout, type MatchState, type Play, type PlayerId, type RigId,
+  type Loadout, type MatchState, type Play, type PlayerId, type RigId, type TileId,
 } from '../src/engine';
 
 /** Meta (archetype) is the gate. Random play is a sanity floor: no Rig unplayable on raw card quality. */
-const BAND = { archetype: [45, 55], random: [35, 65] } as const;
+const BAND = { archetype: [47, 53], random: [35, 65] } as const;
 const RIG_IDS = Object.keys(RIGS) as RigId[];
-const PAIRS: [RigId, RigId][] = RIG_IDS.flatMap((a) => RIG_IDS.filter((b) => b !== a).map((b) => [a, b] as [RigId, RigId]));
+const ONLY = process.argv.find((x) => x.startsWith('--only='))?.slice(7) as RigId | undefined;
+/** --only=<rig>: just that Rig's matchups (quick tuning). */
+const PAIRS: [RigId, RigId][] = RIG_IDS.flatMap((a) => RIG_IDS.filter((b) => b !== a).map((b) => [a, b] as [RigId, RigId])).filter((x) => !ONLY || x.includes(ONLY));
 
 // Small deterministic RNG for deck/plan choices (separate from the match RNG).
 function rng(seed: number) {
@@ -29,7 +31,7 @@ function rng(seed: number) {
 }
 
 function randomLoadout(rig: RigId, roll: (n: number) => number): Loadout {
-  const pool = MODULES.filter((m) => m.rig === null);
+  const pool = MODULES.filter((m) => m.rig === null && !m.token);
   for (;;) {
     const picks: string[] = [];
     while (picks.length < neutralSlots(rig)) {
@@ -41,10 +43,10 @@ function randomLoadout(rig: RigId, roll: (n: number) => number): Loadout {
   }
 }
 
-function randomPlan(s: MatchState, p: PlayerId, roll: (n: number) => number): Play[] {
+function randomPlan(s: MatchState, p: PlayerId, roll: (n: number) => number, purge: TileId | null): Play[] {
   const hand = s.players[p].hand.slice();
-  const open = TILES.filter((t) => !s.tiles[t].unit && !isLocked(s, t));
-  let bw = s.players[p].bandwidth;
+  const open = TILES.filter((t) => (t === purge || !s.tiles[t].unit) && !isLocked(s, t));
+  let bw = s.players[p].bandwidth - (purge != null ? uninstallCost(s, p) : 0);
   const plan: Play[] = [];
   for (let i = hand.length - 1; i > 0; i--) { const j = roll(i + 1); [hand[i], hand[j]] = [hand[j], hand[i]]; }
   for (const c of hand) {
@@ -57,7 +59,8 @@ function randomPlan(s: MatchState, p: PlayerId, roll: (n: number) => number): Pl
 }
 
 interface Row { mode: 'archetype' | 'random'; r1: RigId; r2: RigId; winner: 'p1' | 'p2' | 'draw'; margin: number; stakes: number;
-  fuses: [number, number]; rewinds: [number, number]; stasis: [number, number]; detonations: [number, number]; fused: [string[], string[]] }
+  fuses: [number, number]; rewinds: [number, number]; stasis: [number, number]; detonations: [number, number]; fused: [string[], string[]];
+  flush: [number, number]; uninstall: [number, number]; scrap: [number, number] }
 
 function play(mode: Row['mode'], r1: RigId, r2: RigId, seed: number): Row {
   const roll = rng(seed * 7919 + 13);
@@ -73,16 +76,26 @@ function play(mode: Row['mode'], r1: RigId, r2: RigId, seed: number): Row {
         }
       }
       if (s.phase === 'ended') break;
-      const p1 = chooseMoves(s, 'p1', { samples: SAMPLES, seed: seed * 31 + s.turn }), p2 = chooseMoves(s, 'p2', { samples: SAMPLES, seed: seed * 37 + s.turn });
-      s = resolveTurn(s, { p1, p2 }, { frames: false }).state;
+      for (const p of ['p1', 'p2'] as PlayerId[]) { const f = aiFlush(s, p); if (f) s = flushCard(s, p, f); }
+      const a1 = chooseTurn(s, 'p1', { samples: SAMPLES, seed: seed * 31 + s.turn }), a2 = chooseTurn(s, 'p2', { samples: SAMPLES, seed: seed * 37 + s.turn });
+      s = resolveTurn(s, { p1: a1.plays, p2: a2.plays }, { frames: false, purge: { p1: a1.purge, p2: a2.purge } }).state;
     } else {
-      s = resolveTurn(s, { p1: randomPlan(s, 'p1', roll), p2: randomPlan(s, 'p2', roll) }, { frames: false }).state;
+      // Random play: a 1-in-4 FLUSH of a random card and a 1-in-6 UNINSTALL of a random own Module, when legal.
+      const purge: Record<PlayerId, TileId | null> = { p1: null, p2: null };
+      for (const p of ['p1', 'p2'] as PlayerId[]) {
+        const h = s.players[p].hand;
+        if (h.length && roll(4) === 0) { const c = h[roll(h.length)]; if (!canFlush(s, p, c.uid)) s = flushCard(s, p, c.uid); }
+        const mine = unitsOf(s, p).filter((u) => !canUninstall(s, p, u.tile));
+        if (mine.length && roll(6) === 0) { const u = mine[roll(mine.length)]; if (uninstallCost(s, p) <= s.players[p].bandwidth) purge[p] = u.tile; }
+      }
+      s = resolveTurn(s, { p1: randomPlan(s, 'p1', roll, purge.p1), p2: randomPlan(s, 'p2', roll, purge.p2) }, { frames: false, purge }).state;
     }
   }
   const r = s.result!, t = s.telemetry!;
   const pair = (x: Record<PlayerId, number>): [number, number] => [x.p1, x.p2];
   return { mode, r1, r2, winner: r.winner, margin: Math.abs(r.scores.p1 - r.scores.p2), stakes: r.stakes,
-    fuses: pair(t.fuses), rewinds: pair(t.rewinds), stasis: pair(t.stasis), detonations: pair(t.detonations), fused: [[...new Set(t.fused?.p1 ?? [])], [...new Set(t.fused?.p2 ?? [])]] };
+    fuses: pair(t.fuses), rewinds: pair(t.rewinds), stasis: pair(t.stasis), detonations: pair(t.detonations), fused: [[...new Set(t.fused?.p1 ?? [])], [...new Set(t.fused?.p2 ?? [])]],
+    flush: pair(t.flush ?? { p1: 0, p2: 0 }), uninstall: pair(t.uninstall ?? { p1: 0, p2: 0 }), scrap: pair(t.scrapConsumed ?? { p1: 0, p2: 0 }) };
 }
 
 /** The matches of one shard: an even slice of the full schedule. */
@@ -99,7 +112,7 @@ const quick = args.includes('--quick');
 const flag = (name: string, d: number) => Number(args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? d);
 const SAMPLES = flag('samples', 24);
 const SEED = flag('seed', 0);
-const perPair = quick ? { archetype: 60, random: 120 } : { archetype: flag('arch', 600), random: flag('random', 1200) };
+const perPair = quick ? { archetype: 60, random: 60 } : { archetype: flag('arch', 840), random: flag('random', 600) };
 const shardArg = args.find((a) => a.startsWith('--shard='));
 
 if (shardArg) {
@@ -118,7 +131,7 @@ if (shardArg) {
   const rows = parts.flat();
   const report = summarise(rows, (Date.now() - t0) / 1000);
   console.log(report.text);
-  if (!quick && !args.some((a) => /^--(samples|seed|arch|random)=/.test(a))) {
+  if (!quick && !args.some((a) => /^--(samples|seed|arch|random|only)=/.test(a))) {
     mkdirSync('docs', { recursive: true });
     writeFileSync('docs/balance-report.md', report.text + '\n');
   }
@@ -134,21 +147,22 @@ function summarise(rows: Row[], secs: number) {
     const rs = rows.filter((r) => r.mode === mode);
     const [lo, hi] = BAND[mode];
     lines.push(`## ${mode === 'archetype' ? 'Archetype meta (recommended decks, AI vs AI)' : 'Random decks, random legal play'}`, '', `${rs.length.toLocaleString('en')} matches. Target band: ${lo}-${hi}%.`, '');
-    lines.push('| Rig | Win rate | Fuses / match | Fuse matches | Rewinds / match | Stasis / match | Detonations / match | Band |', '|---|---|---|---|---|---|---|---|');
+    lines.push('| Rig | Win rate | Fuses / match | Fuse matches | Rewinds / match | Stasis / match | Detonations / match | FLUSH / match | UNINSTALL / match | Scrap Charges spent / match | Band |', '|---|---|---|---|---|---|---|---|---|---|---|');
     for (const rig of RIG_IDS) {
-      let games = 0, score = 0, fuses = 0, fuseGames = 0, rewinds = 0, stasis = 0, det = 0;
+      let games = 0, score = 0, fuses = 0, fuseGames = 0, rewinds = 0, stasis = 0, det = 0, fl = 0, un = 0, sc = 0;
       for (const r of rs) {
         for (const [side, i] of [['p1', 0], ['p2', 1]] as const) {
           if ((side === 'p1' ? r.r1 : r.r2) !== rig) continue;
           games++;
           score += r.winner === side ? 1 : r.winner === 'draw' ? 0.5 : 0;
           fuses += r.fuses[i]; fuseGames += r.fuses[i] ? 1 : 0; rewinds += r.rewinds[i]; stasis += r.stasis[i]; det += r.detonations[i];
+          fl += r.flush[i]; un += r.uninstall[i]; sc += r.scrap[i];
         }
       }
       const wr = score / games;
       const pass = wr * 100 >= lo && wr * 100 <= hi;
       ok &&= pass;
-      lines.push(`| ${RIGS[rig].name} | ${pct(wr)} | ${(fuses / games).toFixed(2)} | ${pct(fuseGames / games)} | ${(rewinds / games).toFixed(2)} | ${(stasis / games).toFixed(2)} | ${(det / games).toFixed(2)} | ${pass ? 'pass' : 'OUT'} |`);
+      lines.push(`| ${RIGS[rig].name} | ${pct(wr)} | ${(fuses / games).toFixed(2)} | ${pct(fuseGames / games)} | ${(rewinds / games).toFixed(2)} | ${(stasis / games).toFixed(2)} | ${(det / games).toFixed(2)} | ${(fl / games).toFixed(2)} | ${(un / games).toFixed(2)} | ${(sc / games).toFixed(2)} | ${pass ? 'pass' : 'OUT'} |`);
     }
     lines.push('', '| Matchup (row vs column) | ' + RIG_IDS.map((r) => RIGS[r].name).join(' | ') + ' |', '|---|' + RIG_IDS.map(() => '---').join('|') + '|');
     for (const a of RIG_IDS) {

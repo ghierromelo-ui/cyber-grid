@@ -11,7 +11,8 @@
     "sim": "vite-node scripts/sim.ts",
     "balance": "vite-node scripts/balance.ts",
     "passives": "vite-node scripts/passives.ts",
-    "build:artifact": "tsc --noEmit && vite build -c vite.artifact.config.ts"
+    "build:artifact": "tsc --noEmit && vite build -c vite.artifact.config.ts",
+    "salvage-json": "vite-node scripts/salvage-json.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

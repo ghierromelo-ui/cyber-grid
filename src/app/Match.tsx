@@ -2,7 +2,7 @@ import { EMOTES, HIT_FX, TRIM_SRC, emoteById } from './cosmetics';
 import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
-  RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, chooseMoves,
+  RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
   abortStakes, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
@@ -33,17 +33,22 @@ const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 const SPEED_X: Record<Speed, number> = { slow: 3.2, normal: 2.4, fast: 1.2 };
 const SPEED_NEXT: Record<Speed, Speed> = { slow: 'normal', normal: 'fast', fast: 'slow' };
 /** Events worth a line in the end-of-turn recap. */
-const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive']);
+const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive', 'purge']);
 interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1: number; p2: number }; lines: GameEvent[] }
+/** SALVAGE-04's Scrap Charges (0-3). */
+function ScrapMeter({ n }: { n: number }) {
+  return <span className={`scrapm ${n >= 3 ? 'full' : ''}`} role="img" aria-label={`Scrap Charges ${n} of 3`} title={`Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one`}>♻{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>;
+}
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Plain words for who is ahead. */
-function leadText(p1: number, p2: number, opening = false) {
+function leadText(p1: number, p2: number, opening = false, last = MAX_TURNS) {
   if (p1 > p2) return `You lead by ${p1 - p2}`;
   if (p2 > p1) return `Rival leads by ${p2 - p1}`;
-  return opening ? 'Most Power after turn 5 wins' : 'Tied';
+  return opening ? `Most Power after turn ${last} wins` : 'Tied';
 }
 
 const SFX: Partial<Record<GameEvent['kind'], Sfx>> = {
+  purge: 'blocked',
   place: 'place', collide: 'collide', bounce: 'debuff', reveal: 'deal', buff: 'buff', debuff: 'debuff', blocked: 'blocked',
   lock: 'freeze', disable: 'debuff', fuse: 'fuse', destroy: 'destroy', step: 'deal',
   stasis: 'freeze', timer: 'tick', detonate: 'destroy', echo: 'buff', rewind: 'overclock', passive: 'buff',
@@ -95,6 +100,8 @@ export function MatchScreen(props: MatchProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [inspect, setInspect] = useState<Inspect>(null);
   const [cryoFor, setCryoFor] = useState<string | null>(null);
+  /** UNINSTALL chosen this turn: the tile of your Module to scrap first (it is then free for a play). */
+  const [purge, setPurge] = useState<TileId | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const { speed, recaps } = useBattlePrefs();
   const setSpeed = (v: Speed) => setBattlePrefs({ speed: v });
@@ -126,7 +133,7 @@ export function MatchScreen(props: MatchProps) {
   const [drag, setDrag] = useState<{ uid: string; x: number; y: number } | null>(null);
   const [hoverTile, setHoverTile] = useState<TileId | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
-  const aiPlan = useRef<{ turn: number; plays: Play[] }>({ turn: 0, plays: [] });
+  const aiPlan = useRef<{ turn: number; plays: Play[]; purge: TileId | null }>({ turn: 0, plays: [], purge: null });
   const aiRaiseChecked = useRef(0);
   const finished = useRef(false);
   const fuseCount = useRef(0);
@@ -163,7 +170,8 @@ export function MatchScreen(props: MatchProps) {
   // Stickers belong to one turn: drop them when the next turn's planning starts.
   useEffect(() => { if (!planning) { setArming(null); setEmoteOpen(false); } }, [planning]);
   useEffect(() => { setPins([]); }, [match.turn]);
-  const spent = playCost(match, 'p1', plan);
+  const purgeCost = purge !== null ? uninstallCost(match, 'p1') : 0;
+  const spent = playCost(match, 'p1', plan) + purgeCost;
   const bwLeft = me.bandwidth - spent;
   const step = tutorial ? TUTORIAL_STEPS[stepIdx] ?? null : null;
   const coach = step && !playback && match.phase !== 'ended' ? step : null;
@@ -233,7 +241,18 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (match.phase !== 'planning' || playback || recap) return;
     if (aiPlan.current.turn !== match.turn) {
-      let plays: Play[];
+      let plays: Play[], aiPurge: TileId | null = null;
+      // The Rival may FLUSH first (hidden: it only changes its own hand); plan on the new hand.
+      const f = tutorial ? null : aiFlush(match, 'p2');
+      if (f) {
+        const m2 = flushCard(match, 'p2', f);
+        rec({ t: 'flush', p: 'p2', c: f });
+        const t = chooseTurn(m2, 'p2', { samples: props.ai?.samples ?? 160, noise: props.ai?.noise ?? 0 });
+        aiPlan.current = { turn: match.turn, plays: t.plays, purge: t.purge };
+        setTimeLeft(TURN_SECONDS);
+        setMatch(m2);
+        return;
+      }
       if (tutorial) {
         const used = new Set<string>();
         plays = (TUTORIAL_RIVAL[match.turn] ?? []).map(({ defId, tile }) => {
@@ -241,8 +260,8 @@ export function MatchScreen(props: MatchProps) {
           used.add(c.uid);
           return { cardUid: c.uid, tile };
         });
-      } else plays = chooseMoves(match, 'p2', { samples: props.ai?.samples ?? 160, noise: props.ai?.noise ?? 0 });
-      aiPlan.current = { turn: match.turn, plays };
+      } else ({ plays, purge: aiPurge } = chooseTurn(match, 'p2', { samples: props.ai?.samples ?? 160, noise: props.ai?.noise ?? 0 }));
+      aiPlan.current = { turn: match.turn, plays, purge: aiPurge };
       setTimeLeft(TURN_SECONDS);
     }
     if (!tutorial && aiRaiseChecked.current !== match.turn) {
@@ -273,15 +292,18 @@ export function MatchScreen(props: MatchProps) {
   const lockIn = useCallback(() => {
     if (match.phase !== 'planning' || playback) return;
     if (tutorial && !tutorialReady) return;
-    const res = resolveTurn(match, { p1: plan, p2: aiPlan.current.plays });
-    rec({ t: 'turn', p1: plan.map((x) => ({ ...x })), p2: aiPlan.current.plays.map((x) => ({ ...x })) });
+    const u: Partial<Record<PlayerId, TileId>> = {};
+    if (purge !== null) u.p1 = purge;
+    if (aiPlan.current.purge !== null) u.p2 = aiPlan.current.purge;
+    const res = resolveTurn(match, { p1: plan, p2: aiPlan.current.plays }, { purge: u });
+    rec({ t: 'turn', p1: plan.map((x) => ({ ...x })), p2: aiPlan.current.plays.map((x) => ({ ...x })), ...(u.p1 || u.p2 ? { u } : {}) });
     fuseCount.current += res.events.filter((e) => e.kind === 'fuse' && e.owner === 'p1').length;
-    setPlan([]); setSelected(null); setCryoFor(null); setInspect(null);
+    setPlan([]); setSelected(null); setCryoFor(null); setInspect(null); setPurge(null);
     setPlayback({ before: match, after: res.state, events: withPayoffs(match, res.events), idx: 0 });
     audio.sfx('lock'); audio.sfx('reveal');
     setRevealFx((n) => n + 1);
     if (tutorial) setStepIdx((i) => i + 1);
-  }, [match, playback, plan, tutorial, tutorialReady]);
+  }, [match, playback, plan, tutorial, tutorialReady, purge]);
 
   // ── Turn timer (off in the tutorial) ──
   useEffect(() => {
@@ -332,7 +354,7 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Placement ──
   const handCard = (uid: string): Card | undefined => me.hand.find((c) => c.uid === uid);
-  const tileFree = (t: TileId) => !match.tiles[t].unit && !isLocked(match, t);
+  const tileFree = (t: TileId) => (t === purge || !match.tiles[t].unit) && !isLocked(match, t);
   function cryoTargets(tile: TileId, p: Play[] = plan) {
     return emptyAdjacent(match, tile).filter((t) => !isLocked(match, t) && !p.some((x) => x.tile === t));
   }
@@ -349,8 +371,8 @@ export function MatchScreen(props: MatchProps) {
     }
     if (!tileFree(tile)) return flash(isLocked(match, tile) ? 'That tile is frozen this turn.' : 'Tile occupied.');
     const others = plan.filter((p) => p.cardUid !== cardUid && p.tile !== tile);
-    const cost = playCost(match, 'p1', others) + moduleDef(card.defId).cost;
-    if (cost > me.bandwidth) return flash(`Not enough Bandwidth (${moduleDef(card.defId).cost} needed, ${me.bandwidth - playCost(match, 'p1', others)} left).`);
+    const cost = playCost(match, 'p1', others) + purgeCost + moduleDef(card.defId).cost;
+    if (cost > me.bandwidth) return flash(`Not enough Bandwidth (${moduleDef(card.defId).cost} needed, ${me.bandwidth - playCost(match, 'p1', others) - purgeCost} left).`);
     const next = [...others, { cardUid, tile }];
     setPlan(next);
     audio.sfx('place');
@@ -410,6 +432,37 @@ export function MatchScreen(props: MatchProps) {
     }
   };
 
+  // ── FLUSH (hand → bottom of deck, draw the top card) and UNINSTALL (scrap your own Module) ──
+  function doFlush(uid: string) {
+    const c = handCard(uid);
+    const why = canFlush(match, 'p1', uid, spent);
+    if (!c || why) return flash(why ?? 'Pick a card in your hand.');
+    const next = flushCard(match, 'p1', uid, spent);
+    rec({ t: 'flush', p: 'p1', c: uid });
+    const got = next.players.p1.hand.find((h) => !me.hand.some((x) => x.uid === h.uid));
+    setSelected(null); setInspect(null);
+    setMatch(next);
+    audio.sfx('deal');
+    flash(`FLUSHED ${moduleDef(c.defId).name}${got ? `. Drew ${moduleDef(got.defId).name}` : ''}.`);
+  }
+  function togglePurge(tile: TileId) {
+    if (purge === tile) {
+      setPurge(null);
+      setPlan(plan.filter((p) => p.tile !== tile));
+      flash('UNINSTALL cancelled.');
+    } else {
+      const why = canUninstall(match, 'p1', tile);
+      if (why) return flash(why);
+      const before = purge;
+      if (uninstallCost(match, 'p1') > me.bandwidth - (spent - purgeCost)) return flash('Not enough Bandwidth to UNINSTALL.');
+      setPurge(tile);
+      if (before !== null) setPlan(plan.filter((p) => p.tile !== before));
+      audio.sfx('tap');
+      flash(`Tile ${tile} will be cleared first at the reveal. You can place a card there now.`);
+    }
+    setInspect(null);
+  }
+
   const planned = new Map(plan.map((p) => [p.tile, p]));
   const plannedCards = new Set(plan.map((p) => p.cardUid));
   const cryoSource = cryoFor ? plan.find((p) => p.cardUid === cryoFor) : null;
@@ -433,7 +486,7 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Adaptive music: arrangement follows the turn/stakes, harmony follows the score ──
   const section: Section = result ? (result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'menu')
-    : match.turn >= 5 || match.stakes >= 4 ? 'final' : match.turn >= 3 || match.stakes >= 2 ? 'mid' : 'early';
+    : isFinalTurn(match) || match.stakes >= 4 ? 'final' : match.turn >= 3 || match.stakes >= 2 ? 'mid' : 'early';
   useEffect(() => { audio.setSection(section); }, [section]);
   useEffect(() => { audio.setEdge(diff >= 4 ? 'bright' : diff <= -4 ? 'dark' : 'core'); }, [diff]);
   useEffect(() => () => audio.setSection('menu'), []);
@@ -505,14 +558,14 @@ export function MatchScreen(props: MatchProps) {
   const plannedPower = plan.reduce((n, p) => n + moduleDef(handCardDef(p.cardUid) ?? 'pulse-1').power, 0);
   const canAfford = me.hand.some((c) => !plannedCards.has(c.uid) && moduleDef(c.defId).cost <= bwLeft);
   const total = sc.p1 + sc.p2;
-  const lead = leadText(sc.p1, sc.p2, match.turn === 1 && !total);
+  const lead = leadText(sc.p1, sc.p2, match.turn === 1 && !total, lastTurn(match));
   const pickedDef = selected ? handCard(selected)?.defId : undefined;
   const hint = pickedDef ? `${moduleDef(pickedDef).name} picked: tap a glowing tile to play it, or tap the card again to put it back.`
     : match.turn === 1 && !plan.length
     ? `Turn 1: you have ${me.bandwidth} Bandwidth ◆. Tap a card that costs ${me.bandwidth} or less, then tap a tile. Its Power ⚡ adds to your score.`
     : plan.length && !canAfford ? `Planned +${plannedPower} Power. You're out of Bandwidth: press Lock in.`
     : plan.length ? `Planned +${plannedPower} Power. Add more if you have Bandwidth left, then Lock in.`
-    : `Tap a card, then a tile. A card costs Bandwidth ◆ and adds its Power ⚡ to your score. Most Power after turn 5 wins.`;
+    : `Tap a card, then a tile. A card costs Bandwidth ◆ and adds its Power ⚡ to your score. Most Power after turn ${lastTurn(match)} wins.`;
 
   return (
     <TickCtx.Provider value={tick}>
@@ -521,8 +574,8 @@ export function MatchScreen(props: MatchProps) {
       <div className="col">
         <div className="col-a">
           <section className="turnbar mtop">
-            <span className="turn">Turn {Math.min(match.turn, 5)}<small>/5</small></span>
-            <span className="pips" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
+            <span className="turn">Turn {Math.min(match.turn, lastTurn(match))}<small>/{lastTurn(match)}</small></span>
+            <span className="pips" aria-hidden="true">{Array.from({ length: lastTurn(match) }, (_, i) => i + 1).map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
             <div className="timer" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
             <button id="overclock" className={`oc ${coach?.overclock && match.stakes < 2 ? 'glow' : ''}`}
@@ -536,7 +589,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b></span>
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={view.players.p1.scrapCharges ?? 0} />}</span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -545,7 +598,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
-                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span></span>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={view.players.p2.scrapCharges ?? 0} />}</span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
           </section>
@@ -560,7 +613,7 @@ export function MatchScreen(props: MatchProps) {
                 const locked = view.tiles[t].lockedOnTurn !== null;
                 const target = plan.some((p) => p.target === t);
                 const cls = [
-                  'tile', u ? `has ${u.owner}` : '', u?.kind === 'fuse' ? 'fused' : '', q ? 'queued' : '',
+                  'tile', u ? `has ${u.owner}` : '', u?.kind === 'fuse' ? 'fused' : '', q ? 'queued' : '', !playback && purge === t ? 'purging' : '',
                   locked ? 'locked' : '', lit ? `lit ${ev?.kind}` : '', hoverTile === t ? 'hover' : '',
                   legalFor.includes(t) ? 'legal' : '', cryoOpts.includes(t) ? 'cryo-opt' : '', target ? 'cryo-target' : '',
                   inspect?.kind === 'unit' && u?.uid === inspect.uid ? 'inspected' : '',
@@ -569,13 +622,14 @@ export function MatchScreen(props: MatchProps) {
                 ].join(' ');
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
-                    aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
+                    aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
 >
                     <span className="tnum">{t}</span>
                     {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
                     {u && lit && ev?.kind === 'place' && <span className="flipout" key={`fo${playback?.idx}`}><CardBack id={backOf(u.owner)} /></span>}
                     {!u && facedown.has(t) && <span className={`fdown n${facedown.get(t)!.length}`}>{facedown.get(t)!.map((p) => <CardBack key={p} id={backOf(p)} className={p} />)}</span>}
-                    {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
+                    {!playback && purge === t && <span className="purgetag" aria-hidden="true">♻ Uninstall</span>}
+                    {(!u || (!playback && purge === t)) && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
                     {pins.filter((p) => p.tile === t).map((p) => {
                       const e = emoteById(p.id);
@@ -617,8 +671,8 @@ export function MatchScreen(props: MatchProps) {
                   {!recap.lines.length && <li>Nobody played a Module this turn.</li>}
                 </ul>
                 {recap.lines.length > 6 && <button type="button" className="linkbtn" onClick={() => setSheet('feed')}>See all {recap.lines.length} in the feed</button>}
-                <p className="rc-lead"><b>{leadText(recap.after.p1, recap.after.p2)}.</b> {5 - recap.turn === 1 ? 'Final turn next: everything is on the line.' : `${5 - recap.turn} turns left.`}</p>
-                <button type="button" className="primary" id="recap-next" autoFocus onClick={() => setRecap(null)}>{recap.turn + 1 >= 5 ? 'Play the final turn' : `Plan turn ${recap.turn + 1}`}</button>
+                <p className="rc-lead"><b>{leadText(recap.after.p1, recap.after.p2)}.</b> {lastTurn(match) - recap.turn === 1 ? 'Final turn next: everything is on the line.' : `${lastTurn(match) - recap.turn} turns left.`}</p>
+                <button type="button" className="primary" id="recap-next" autoFocus onClick={() => setRecap(null)}>{recap.turn + 1 >= lastTurn(match) ? 'Play the final turn' : `Plan turn ${recap.turn + 1}`}</button>
                 <button type="button" className="linkbtn rc-off" id="recap-off" onClick={() => { setBattlePrefs({ recaps: false }); setRecap(null); flash('Turn recaps off. Turn them back on in the ☰ menu.'); }}>Don't show recaps</button>
               </div>
             )}
@@ -752,15 +806,35 @@ export function MatchScreen(props: MatchProps) {
         const defId = inspect.kind === 'card' ? inspect.defId : view.units[inspect.uid]?.defId;
         if (!defId) return null;
         const u = inspect.kind === 'unit' ? view.units[inspect.uid] : undefined;
+        const fc = hc ? flushCost(match, 'p1', hc.uid) : 0;
+        const fWhy = hc ? canFlush(match, 'p1', hc.uid, spent) : null;
+        const flushAlt = hc && planning && !tutorial && !plannedCards.has(hc.uid) ? {
+          label: fc ? 'FLUSH ◆1' : 'FLUSH · free',
+          disabled: !!fWhy,
+          note: fWhy ?? `FLUSH: to the bottom of your deck, draw the top card${fc ? '' : ' (first one free)'}. One per turn.`,
+          onClick: () => doFlush(hc.uid),
+        } : undefined;
+        const mineOnGrid = u && u.owner === 'p1' && planning && !tutorial && !playback;
+        const uWhy = mineOnGrid ? canUninstall(match, 'p1', u.tile) : null;
+        const uc = mineOnGrid ? uninstallCost(match, 'p1') : 0;
+        const purgeAct = mineOnGrid ? (purge === u.tile ? {
+          label: 'Keep it', note: 'Cancels the UNINSTALL. A card you queued on this tile is taken back.', onClick: () => togglePurge(u.tile),
+        } : {
+          label: uc ? 'UNINSTALL ◆1' : 'UNINSTALL · free',
+          disabled: !!uWhy || uc > bwLeft + (purge !== null ? purgeCost : 0),
+          note: uWhy ?? `UNINSTALL: scrapped for good; the tile is free for a card this turn.${uc ? '' : ' Your first one is free.'}`,
+          onClick: () => togglePurge(u.tile),
+        }) : undefined;
         return (
           <BattleCardView defId={defId} owner={inspectInfo.owner} onClose={close}
             power={u ? Math.max(0, power(view, u)) : undefined} lines={inspectInfo.lines}
-            action={hc && planning && !plannedCards.has(hc.uid) ? {
+            alt={flushAlt}
+            action={purgeAct ?? (hc && planning && !plannedCards.has(hc.uid) ? {
               label: cost > left ? `Needs ◆${cost}` : 'Place it',
               disabled: cost > left,
               note: cost > left ? `You have ${left} Bandwidth left this turn. It costs ${cost}.` : 'Then tap a glowing tile on the grid.',
               onClick: () => { setInspect(null); audio.sfx('tap'); },
-            } : undefined} />
+            } : undefined)} />
         );
       })()}
 
@@ -770,9 +844,9 @@ export function MatchScreen(props: MatchProps) {
       {toast && <div className="toast" role="status">{toast}</div>}
 
       {turnFx !== null && !result && (
-        <div className={`turnfx ${turnFx >= 5 ? 'final' : ''}`} key={`t${turnFx}`} aria-hidden="true">
-          <span>{turnFx >= 5 ? 'Final turn' : `Turn ${turnFx}`}</span>
-          <small>{turnFx >= 5 ? 'Everything on the line' : turnFx === 1 ? 'Deploy your Modules' : 'Plan your moves'}</small>
+        <div className={`turnfx ${turnFx >= lastTurn(match) ? 'final' : ''}`} key={`t${turnFx}`} aria-hidden="true">
+          <span>{turnFx >= lastTurn(match) ? 'Final turn' : `Turn ${turnFx}`}</span>
+          <small>{turnFx >= lastTurn(match) ? 'Everything on the line' : turnFx === 1 ? 'Deploy your Modules' : 'Plan your moves'}</small>
         </div>
       )}
       {ocFx && (

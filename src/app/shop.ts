@@ -38,7 +38,7 @@ export interface ShopItem {
 }
 
 const skin = (rig: RigId, id: string, name: string, desc: string, look: string, cred: number, rarity: ShopRarity = 'rare'): ShopItem => ({
-  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' ? ['rig-chrono'] : undefined,
+  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' || rig === 'salvage' ? [`rig-${rig}`] : undefined,
 });
 const emblem = (id: string, name: string, look: string, cred: number, rarity: ShopRarity = 'common'): ShopItem => ({
   id, name, category: 'profile', slot: 'emblem', look, price: { cred }, rarity, desc: 'Shown next to your handle and in the VS screen.',
@@ -47,6 +47,8 @@ const emblem = (id: string, name: string, look: string, cred: number, rarity: Sh
 export const CATALOG: ShopItem[] = [
   { id: 'rig-chrono', name: 'CHRONO-07', category: 'rig', rig: 'chrono', price: { cred: 600 }, rarity: 'legendary',
     desc: 'Time-control Rig: Stasis, delayed traps, echoes and a once-per-match rewind. Earned with Cred only.' },
+  { id: 'rig-salvage', name: 'SALVAGE-04', category: 'rig', rig: 'salvage', price: { cred: 600 }, rarity: 'legendary',
+    desc: 'Recycle Rig: 3 Bandwidth from Turn 1, free first UNINSTALL, Scrap Charges and the ZERO-WASTE fuse. Earned with Cred only.' },
 
   skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
   skin('striker', 'skin-striker-solar', 'Solar Gold', 'Gold plating and amber visor for STRIKER-01.', 'hue-rotate(205deg) saturate(1.4) brightness(1.08)', 240),
@@ -59,6 +61,8 @@ export const CATALOG: ShopItem[] = [
   skin('chrono', 'skin-chrono-ember', 'Ember Epoch', 'Burning-sand hourglass for CHRONO-07.', 'hue-rotate(140deg) saturate(1.3)', 240),
   skin('chrono', 'skin-chrono-frost', 'Frost Epoch', 'Frozen-time palette for CHRONO-07.', 'hue-rotate(-60deg) saturate(.9) brightness(1.1)', 240),
   skin('chrono', 'skin-chrono-verdant', 'Verdant Hour', 'Moss-green clockwork for CHRONO-07.', 'hue-rotate(-140deg) saturate(1.2)', 280),
+  skin('salvage', 'skin-salvage-rust', 'Rust Bucket', 'Weathered orange plating for SALVAGE-04.', 'hue-rotate(-120deg) saturate(1.3)', 240),
+  skin('salvage', 'skin-salvage-chrome', 'Polished Chrome', 'Mirror-bright chassis for SALVAGE-04.', 'saturate(.3) brightness(1.2) contrast(1.1)', 280),
   skin('chrono', 'skin-chrono-void', 'Void Dial', 'Near-black chassis with a starlit core for CHRONO-07.', 'brightness(.7) contrast(1.4) saturate(1.3)', 320, 'epic'),
 
   { id: 'foil-prism', name: 'Prism Foil', category: 'foil', slot: 'foil', look: 'foil-prism', price: { cred: 300 }, rarity: 'epic',
@@ -106,6 +110,7 @@ export const CATALOG: ShopItem[] = [
   { id: 'back-striker', name: 'Blade Edge', category: 'cardback', slot: 'cardback', look: 'back-striker', price: { cred: 180 }, rarity: 'rare', desc: 'Slash marks in STRIKER-01 crimson and steel.' },
   { id: 'back-aegis', name: 'Shell Plate', category: 'cardback', slot: 'cardback', look: 'back-aegis', price: { cred: 180 }, rarity: 'rare', desc: 'Armour plating in AEGIS-09 blue.' },
   { id: 'back-chrono', name: 'Clockwork', category: 'cardback', slot: 'cardback', look: 'back-chrono', price: { cred: 180 }, rarity: 'rare', desc: 'Turning dials in CHRONO-07 violet.' },
+  { id: 'back-salvage', name: 'Scrap Yard', category: 'cardback', slot: 'cardback', look: 'back-salvage', price: { cred: 180 }, rarity: 'rare', desc: 'Hazard chevrons in SALVAGE-04 green.' },
   { id: 'back-ember', name: 'Ember Core', category: 'cardback', slot: 'cardback', look: 'back-ember', price: { cred: 240 }, rarity: 'epic', desc: 'Molten rays around a burning core.' },
   { id: 'back-signal', name: 'Deep Signal', category: 'cardback', slot: 'cardback', look: 'back-signal', price: { cred: 400 }, rarity: 'legendary', desc: 'A starfield with a slow neon shimmer.' },
 

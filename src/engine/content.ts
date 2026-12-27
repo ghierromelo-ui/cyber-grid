@@ -1,4 +1,4 @@
-// ─── Appendix A content: 2 Rigs, 20 Modules, 3 Chain-Fuses ────────────────────
+// ─── Content: 4 Rigs, their Modules, neutrals and Chain-Fuses ─────────────────
 // Pure data. Effect behaviour lives in power.ts / resolve.ts keyed by effect id.
 import type { FuseDef, ModuleDef, RigDef, RigId } from './types';
 
@@ -24,7 +24,7 @@ export const MODULES: ModuleDef[] = [
     text: 'On-Reveal: freeze 1 adjacent empty tile next turn. Nobody can play there.' }),
   M({ id: 'glitch-mine', name: 'Glitch-Mine', cost: 3, power: 4, rig: 'aegis', tags: ['trap'], fusePiece: true, ongoing: 'glitch', counterTag: 'EMP-Pulse',
     text: 'Ongoing: adjacent enemy Modules have -2 Power.' }),
-  M({ id: 'data-drain', name: 'Data-Drain', cost: 4, power: 5, rig: 'aegis', tags: ['data'], onReveal: 'drain', counterTag: 'Barrier-Bit',
+  M({ id: 'data-drain', name: 'Data-Drain', cost: 4, power: 4, rig: 'aegis', tags: ['data'], onReveal: 'drain', counterTag: 'Barrier-Bit',
     text: 'On-Reveal: steal 2 Power from the strongest adjacent enemy.' }),
   // Neutrals
   M({ id: 'pulse-1', name: 'Pulse-1', cost: 1, power: 2, rig: null, tags: ['pulse'], fusePiece: true, text: 'No effect. Reliable Turn 1 play.' }),
@@ -70,10 +70,32 @@ export const MODULES: ModuleDef[] = [
     text: 'Ongoing: links with the strongest adjacent friendly Module that has a different tag. Both get +2 Power.' }),
   M({ id: 'flux-capacitor', name: 'Flux-Capacitor', cost: 1, power: 1, rig: null, tags: ['overclock', 'risk'], copyCap: 1, ongoing: 'flux',
     counterTag: 'Virus-Bug',
-    text: '+3 Power while the stakes are Overclocked. If they are not when Turn 5 starts, draw 1 extra Module.' }),
+    text: '+3 Power while the stakes are Overclocked. If they are not when the final turn starts, draw 1 extra Module.' }),
   M({ id: 'cadence-blade', name: 'Cadence-Blade', cost: 2, power: 3, rig: null, tags: ['blade', 'tempo'], fusePiece: true, copyCap: 1, ongoing: 'cadence',
     counterTag: 'Barrier-Bit',
     text: '+2 Power once any enemy Module has been put in Stasis or Slowed this match.' }),
+  // SALVAGE-04 signatures (recycling: Purge, Cycle and Glitch)
+  M({ id: 'garbage-collect', name: 'Garbage-Collect', cost: 1, power: 2, rig: 'salvage', tags: ['purge', 'utility'], fusePiece: true, onReveal: 'gc',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: Uninstall your weakest other Module that is not in Stasis (it goes to the scrap heap and frees its tile), and +1 Bandwidth next turn.' }),
+  M({ id: 'hot-patch', name: 'Hot-Patch', cost: 1, power: 1, rig: 'salvage', tags: ['cycle', 'combo'], onReveal: 'hotpatch',
+    counterTag: 'Corrupt-Cache',
+    text: 'On-Reveal: put your most expensive card in hand at the bottom of your deck, then draw the first card with none of its tags (or the top card).' }),
+  M({ id: 'corrupt-cache', name: 'Corrupt-Cache', cost: 2, power: 3, rig: 'salvage', tags: ['glitch', 'control'], onReveal: 'corrupt',
+    counterTag: 'Barrier-Bit',
+    text: "On-Reveal: the cheapest card in the Rival's hand goes to the bottom of their deck and a DEAD-SECTOR (0 Power) takes its place." }),
+  M({ id: 'recycle-core', name: 'Recycle-Core', cost: 2, power: 2, rig: 'salvage', tags: ['cycle', 'scaling'], fusePiece: true, ongoing: 'recycle',
+    counterTag: 'EMP-Pulse',
+    text: '+1 Power for each FLUSH or UNINSTALL you made this match (at most +4).' }),
+  M({ id: 'reroute-cache', name: 'Reroute-Cache', cost: 1, power: 1, rig: 'salvage', tags: ['glitch', 'random'], onReveal: 'reroute',
+    counterTag: 'Virus-Bug',
+    text: 'On-Reveal: add a random Module from the Hot-Swap pool to your hand: Pulse-1, Packet-Scout, Tick-Lock or Barrier-Bit.' }),
+  M({ id: 'ghost-swap', name: 'Ghost-Swap', cost: 2, power: 2, rig: 'salvage', tags: ['purge', 'tempo'], fusePiece: true, onReveal: 'ghost',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: swap your weakest other Module (not in Stasis) with the strongest card in your hand that costs at most 1 more. The new one does not fire its On-Reveal.' }),
+  // Token: made by Corrupt-Cache, never in a deck.
+  M({ id: 'dead-sector', name: 'DEAD-SECTOR', cost: 1, power: 0, rig: null, tags: ['token'], token: true, copyCap: 1,
+    text: 'Corrupted data. 0 Power. FLUSH it (always 1 Bandwidth) to delete it.' }),
 ];
 
 export const FUSES: FuseDef[] = [
@@ -85,6 +107,8 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'rail', text: 'On-Fuse: destroys the strongest enemy with 15 Power or less.' },
   { id: 'paradox-edge', name: 'PARADOX-EDGE', pieces: ['tick-lock', 'haste-bus', 'cadence-blade'], power: 9, rig: 'chrono',
     keywords: [], onFuse: 'paradox', text: 'On-Fuse: -5 Power to the strongest enemy in its row or column. A 5-Power afterimage strikes again at the end of next turn.' },
+  { id: 'zero-waste', name: 'ZERO-WASTE', pieces: ['garbage-collect', 'recycle-core', 'ghost-swap'], power: 9, rig: 'salvage',
+    keywords: [], onFuse: 'zerowaste', text: 'On-Fuse (once per match): spends all your Scrap Charges. Every enemy in its row gets -(4 + 2 per Charge) Power, at most -10.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
@@ -106,9 +130,17 @@ export const RIGS: Record<RigId, RigDef> = {
     signature: ['tick-lock', 'phase-echo', 'hourglass-mine', 'haste-bus', 'epoch-rewind'], openingHand: 4, baseBandwidth: 2,
     counterPlay: 'Win big or wide: a lead of 4+ Power, or more tiles held, beats the rewind. Split its Time Modules apart, and EMP-Pulse defuses Hourglass-Mines and Haste-Bus.',
   },
+  salvage: {
+    id: 'salvage', name: 'SALVAGE-04', style: 'Recycle / Hand Control', passiveName: 'Buffer Recycle',
+    passiveText: 'Your first UNINSTALL each match is free. Every FLUSH or UNINSTALL you make gives 1 Scrap Charge (up to 3). On Turn 4 or 5, with 3 Charges, the first Purge or Cycle Module you play that turn gets +2 Power and spends all 3.',
+    signature: ['garbage-collect', 'hot-patch', 'corrupt-cache', 'recycle-core', 'reroute-cache', 'ghost-swap'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
+    counterPlay: 'It starts with 3 Bandwidth but holds only 6 cards and its Modules are small. Tick-Lock its Purge targets (Stasis blocks UNINSTALL), Barrier-Bit stops Corrupt-Cache, and keep your row thin to blunt ZERO-WASTE.',
+  },
 };
 
-export const NEUTRAL_IDS = MODULES.filter((m) => m.rig === null).map((m) => m.id);
+/** Modules a player can own and put in a deck (tokens are made during a match). */
+export const COLLECTIBLE = MODULES.filter((m) => !m.token);
+export const NEUTRAL_IDS = MODULES.filter((m) => m.rig === null && !m.token).map((m) => m.id);
 
 const MOD_INDEX = new Map(MODULES.map((m) => [m.id, m]));
 const FUSE_INDEX = new Map(FUSES.map((f) => [f.id, f]));
@@ -129,9 +161,10 @@ export function isFuseId(id: string) {
 
 /** Suggested 8-card neutral loadouts per rig (used as defaults and by the AI). */
 export const PRESETS: Record<RigId, string[]> = {
-  striker: ['pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'],
+  striker: ['pulse-1', 'pulse-2', 'pulse-2', 'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'],
   aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'pulse-3', 'hydro-node', 'firewall-wall', 'emp-pulse', 'giga-core'],
   chrono: ['pulse-2', 'pulse-3', 'cadence-blade', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
+  salvage: ['pulse-2', 'pulse-3', 'pulse-3', 'firewall-wall', 'laser-turret', 'giga-core'],
 };
 
 /** Neutral slots a rig's deck has (12 cards in all). */

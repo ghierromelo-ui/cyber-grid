@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FUSES, MODULES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, validateLoadout, type RigId } from '../engine';
+import { COLLECTIBLE, FUSES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, validateLoadout, type RigId } from '../engine';
 import { Glyph } from './Art';
 import { Bot } from './Bot';
 import { CardFace } from './CardView';
@@ -38,7 +38,7 @@ function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; o
   const [l, setL] = useState(initial);
   const [peek, setPeek] = useState<string | null>(null);
   const [f, setF] = useState<CardFilter>(NO_FILTER);
-  const neutrals = MODULES.filter((m) => m.rig === null);
+  const neutrals = COLLECTIBLE.filter((m) => m.rig === null);
   const shown = filterModules(f, neutrals);
   const slots = neutralSlots(l.rig);
   const err = validateLoadout(l) ?? (l.name.trim() ? null : 'Give the deck a name.');

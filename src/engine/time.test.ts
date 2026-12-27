@@ -133,13 +133,13 @@ describe('combo neutrals', () => {
     expect(pw(s, 4)).toBe(8); // strongest partner
     expect(pw(s, 6)).toBe(2);
   });
-  it('Flux-Capacitor: +3 when Overclocked, else an extra draw for Turn 5', () => {
+  it('Flux-Capacitor: +3 when Overclocked, else an extra draw for the final turn', () => {
     const s = fresh('striker', 'aegis');
     put(s, 'p1', 'flux-capacitor', 1);
     expect(pw(s, 1)).toBe(1);
     s.stakes = 2;
     expect(pw(s, 1)).toBe(4);
-    s.stakes = 1; s.turn = 4;
+    s.stakes = 1; s.turn = 5;
     s.players.p1.deck = [{ uid: 'a', defId: 'pulse-1' }, { uid: 'b', defId: 'pulse-2' }, { uid: 'c', defId: 'pulse-3' }];
     const { state } = run(s);
     expect(state.players.p1.hand).toHaveLength(2);

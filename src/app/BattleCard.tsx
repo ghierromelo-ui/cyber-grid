@@ -12,9 +12,11 @@ import { BigCard } from './Library';
 
 export interface CardViewAction { label: string; disabled?: boolean; note?: string; onClick: () => void }
 
-export function BattleCardView({ defId, owner, power, lines, action, onClose }: {
+export function BattleCardView({ defId, owner, power, lines, action, onClose, alt }: {
   defId: string; owner?: string | null; power?: number; lines?: { label: string; amount: number }[] | null;
   action?: CardViewAction; onClose: () => void;
+  /** Secondary action (FLUSH from the hand). */
+  alt?: CardViewAction;
 }) {
   const d = describeDef(defId);
   const m = isFuseId(defId) ? null : moduleDef(defId);
@@ -32,7 +34,7 @@ export function BattleCardView({ defId, owner, power, lines, action, onClose }: 
   const downOnBg = useRef(false);
   return (
     <Portal>
-      <div className={`bcv ${rig ? `r-${rig}` : 'neutral'}`} role="dialog" aria-modal="true" aria-labelledby="bcv-name"
+      <div className={`bcv ${rig ? `r-${rig}` : 'neutral'} ${alt ? 'has-alt' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bcv-name"
         onPointerDown={(e) => { downOnBg.current = !(e.target as HTMLElement).closest('.bcv-card,.bcv-info,.bcv-bar'); }}
         onClick={() => { if (downOnBg.current) onClose(); downOnBg.current = false; }}>
         <div className="bcv-glow" aria-hidden="true" />
@@ -51,9 +53,11 @@ export function BattleCardView({ defId, owner, power, lines, action, onClose }: 
             </div>
           )}
           {action?.note && <p className="bcv-note">{action.note}</p>}
+          {alt?.note && <p className="bcv-note alt">{alt.note}</p>}
         </div>
         <div className="bcv-bar" onClick={stop}>
           <button type="button" className="bcv-x" id="bcv-close" aria-label="Close" onClick={onClose}>✕</button>
+          {alt && <button type="button" className="ghostbtn bcv-alt" id="bcv-flush" disabled={alt.disabled} onClick={alt.onClick}>{alt.label}</button>}
           {action && <button type="button" className="primary" id="bcv-place" disabled={action.disabled} onClick={action.onClick}>{action.label}</button>}
         </div>
       </div>

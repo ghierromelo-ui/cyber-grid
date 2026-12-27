@@ -94,7 +94,7 @@ describe('effects', () => {
     put(s, 'p1', 'pulse-1', 4);
     const { state } = run(s, [], [['data-drain', 1]]);
     expect(pw(state, 2)).toBe(4);
-    expect(pw(state, 1)).toBe(7);
+    expect(pw(state, 1)).toBe(6); // 4 printed + 2 stolen
   });
   it('Mirror-Node copies printed power', () => {
     const s = fresh('striker', 'striker');
@@ -192,7 +192,7 @@ describe('overclock', () => {
 });
 
 describe('full AI vs AI match', () => {
-  it('plays 5 turns to a result, deterministically', () => {
+  it('plays 6 turns to a result, deterministically', () => {
     const play = () => {
       let s = createMatch(7, { rig: 'striker', neutrals: PRESETS.striker }, { rig: 'aegis', neutrals: PRESETS.aegis });
       while (s.phase !== 'ended') {
@@ -263,7 +263,7 @@ describe('replays', () => {
       const steps = buildReplay(copy);
       expect(steps[0].kind).toBe('start');
       expect(steps.at(-1)!.kind).toBe('result');
-      expect(steps.filter((x) => x.kind === 'end')).toHaveLength(5);
+      expect(steps.filter((x) => x.kind === 'end')).toHaveLength(6);
       expect(steps.some((x) => x.kind === 'stakes')).toBe(true);
     }
   });

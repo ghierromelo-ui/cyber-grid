@@ -1,7 +1,7 @@
 // ─── Cyber-Grid website: landing page, accounts and the way into the game ────
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { FUSES, MODULES, RIGS, type RigId } from '../engine';
+import { COLLECTIBLE, FUSES, RIGS, type RigId } from '../engine';
 import { RIG_INFO, RIG_COLOR } from '../app/rigInfo';
 import { MODES } from '../app/modes';
 import { TIERS, seasonAt, daysLeft } from '../app/ladder';
@@ -335,7 +335,7 @@ export function Site() {
     if (t && Date.now() - t < 2 * 60 * 60 * 1000) { try { localStorage.removeItem(NEXT_KEY); } catch { /* */ } location.href = PLAY; }
   }, [acct.session]);
   const season = seasonAt(new Date());
-  const counts = { modules: MODULES.length, fuses: FUSES.length };
+  const counts = { modules: COLLECTIBLE.length, fuses: FUSES.length };
   const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
@@ -393,7 +393,7 @@ export function Site() {
               { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
               { n: '02', t: 'Reveal at once', d: 'Both sides flip together. Same tile? The pricier card wins it. Neighbours buff, debuff and destroy.', img: 'glitch-mine' },
               { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces and they merge into one fused card with a game-changing effect.', img: 'omni-blade' },
-              { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after five turns wins.', img: 'overclock-mod' },
+              { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after six turns wins.', img: 'overclock-mod' },
             ].map((s) => (
               <li key={s.n} className="s-step rv">
                 <span className="s-step-art"><img src={art(s.img)} alt="" loading="lazy" /></span>

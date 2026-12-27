@@ -11,6 +11,9 @@ import aegisStand from './assets/striker-stand.webp';
 import aegisWin from './assets/striker-win.webp';
 import chronoStand from './assets/chrono-stand.webp';
 import chronoWin from './assets/chrono-win.webp';
+// SALVAGE-04 is drawn in vector (Bot.tsx); these are static renders of it (rendered from the Bot component).
+import salvageStand from './assets/salvage-stand.svg';
+import salvageWin from './assets/salvage-win.svg';
 
 export interface RigPortrait {
   /** At-rest pose: tabs, icons, leaderboard rows. */
@@ -23,4 +26,5 @@ export const RIG_PORTRAIT = {
   striker: { stand: strikerStand, win: strikerWin },
   aegis: { stand: aegisStand, win: aegisWin },
   chrono: { stand: chronoStand, win: chronoWin },
+  salvage: { stand: salvageStand, win: salvageWin },
 } satisfies Record<RigId, RigPortrait>;

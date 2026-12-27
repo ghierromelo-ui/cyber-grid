@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'magnet' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#7dffb0' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -65,6 +65,21 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'Tick-Lock, Haste-Bus and Cadence-Blade chain into PARADOX-EDGE.',
     ],
     rivalLines: ['Your turn already ended.', 'I have seen how this goes.'],
+  },
+  salvage: {
+    title: 'Scrap-frame Recycler',
+    bio: 'Patient salvage navi on heavy tracks. It strips its own spent Modules off the grid, cycles its hand, and turns every scrap into a later surge.',
+    move: 'Magnet Purge',
+    moveText: 'Swings its magnet-crane out and fires a tractor pulse that rips scrap off the grid. Your bot uses it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    ratings: [['Power', 3], ['Defense', 2], ['Control', 4], ['Combo', 4]],
+    passiveTiles: [1, 5, 9],
+    tips: [
+      'Starts every turn with at least 3 Bandwidth, but holds only 6 cards: FLUSH what you cannot use.',
+      'Your first UNINSTALL is free. Clear a spent 1-Power Module and drop a big one on the same tile that turn.',
+      'Each FLUSH or UNINSTALL is a Scrap Charge (up to 3). On Turn 4 or 5, a full stack gives your first Purge or Cycle Module +2.',
+      'Garbage-Collect, Recycle-Core and Ghost-Swap chain into ZERO-WASTE, which spends your Charges as a row-wide hit.',
+    ],
+    rivalLines: ['Nothing goes to waste.', 'Your best card is my spare part.'],
   },
 };
 
