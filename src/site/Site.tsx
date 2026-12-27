@@ -34,7 +34,7 @@ const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },
   salvage: { loop: './media/salvage-banner-loop.mp4', still: './media/salvage-banner.webp' },
-  striker: { loop: '', still: still('striker-dash') },
+  striker: { loop: '', still: './media/striker-banner.webp' },
 };
 const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
 /** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */

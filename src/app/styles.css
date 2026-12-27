@@ -2769,3 +2769,10 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fer-copy p{margin:0;color:var(--dim)}
 .fer-prize b{color:var(--gold)}
 .fer-copy .row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+/* STRIKER-01 banner art: the hero stands on the right of the image. */
+.ev-art.r-art-striker{object-position:78% 30%}
+.banner-striker-surge{background:linear-gradient(180deg,rgba(6,4,20,.1),rgba(6,4,20,.5)),url('./assets/banners/striker-banner.webp') 80% 30%/cover no-repeat!important}
+.mpromo.r-striker,.mp-banner.r-striker{grid-template-columns:minmax(0,1fr);min-height:150px;padding:14px 18px;
+  background:linear-gradient(90deg,rgba(6,10,48,.95) 0%,rgba(6,10,48,.82) 45%,rgba(6,10,48,.1) 80%),url('./assets/banners/striker-banner.webp') right 30%/cover no-repeat!important}
+.mpromo.r-striker .mp-bot,.mp-banner.r-striker .mp-bot{display:none}
+.mpromo.r-striker .mp-text,.mp-banner.r-striker>span:last-child{max-width:62%}

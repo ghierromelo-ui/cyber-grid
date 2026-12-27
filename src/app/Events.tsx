@@ -6,6 +6,7 @@ import { RIG_PORTRAIT } from './rigArt';
 import { itemById } from './shop';
 import zenithStill from './assets/banners/zenith-banner.webp';
 import salvageStill from './assets/banners/salvage-banner.webp';
+import strikerStill from './assets/banners/striker-banner.webp';
 import zenithLoop from './assets/banners/zenith-banner-loop.mp4';
 import salvageLoop from './assets/banners/salvage-banner-loop.mp4';
 
@@ -13,6 +14,7 @@ import salvageLoop from './assets/banners/salvage-banner-loop.mp4';
 export const RIG_BANNER: Partial<Record<RigId, { still: string; loop?: string }>> = {
   zenith: { still: zenithStill, loop: zenithLoop },
   salvage: { still: salvageStill, loop: salvageLoop },
+  striker: { still: strikerStill },
 };
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +25,7 @@ export function EventArt({ rig, className = '' }: { rig?: RigId; className?: str
   if (b) {
     return b.loop && !reduced()
       ? <video className={`ev-art ${className}`} src={b.loop} poster={b.still} autoPlay muted loop playsInline aria-hidden="true" />
-      : <img className={`ev-art ${className}`} src={b.still} alt="" aria-hidden="true" />;
+      : <img className={`ev-art r-art-${rig} ${className}`} src={b.still} alt="" aria-hidden="true" />;
   }
   return (
     <span className={`ev-art ev-portrait r-${rig ?? 'striker'} ${className}`} aria-hidden="true">

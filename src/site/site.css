@@ -342,3 +342,4 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
 .s-event p { margin: 0 0 12px; color: #d6dcff; font-size: 15px; }
 .s-event small { font-size: 13px; }
 @media (max-width: 900px) { .s-events { grid-template-columns: 1fr; } }
+.s-event.r-striker .s-event-art img { object-position: 80% 30%; }

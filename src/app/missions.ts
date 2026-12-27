@@ -174,7 +174,7 @@ export const FEATURED_EVENTS: EventDef[] = [
     blurb: 'STRIKER-01 earns 1.5x Mastery XP all week. Climb its Mastery track and claim the Blademaster set.', tiers: [
       { id: 'f-str-1', text: 'Finish 3 matches with STRIKER-01', metric: 'rigFinished', rig: 'striker', goal: 3, reward: 80 },
       { id: 'f-str-2', text: 'Earn 600 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 600, reward: 150 },
-      { id: 'f-str-3', text: 'Play 20 STRIKER-01 Modules', metric: 'rigPlays', rig: 'striker', goal: 20, reward: 150 },
+      { id: 'f-str-3', text: 'Play 20 STRIKER-01 Modules', metric: 'rigPlays', rig: 'striker', goal: 20, reward: 150, item: 'banner-striker-surge' },
       { id: 'f-str-4', text: 'Land OMNI-BLADE 3 times', metric: 'fuseHits', fuse: 'omni-blade', goal: 3, reward: 200, item: 'emblem-blademaster' },
       { id: 'f-str-5', text: 'Win 6 matches with STRIKER-01', metric: 'strikerWins', goal: 6, reward: 220, item: 'back-blademaster' },
       { id: 'f-str-6', text: 'Earn 2500 STRIKER-01 Mastery XP', metric: 'masteryXp', rig: 'striker', goal: 2500, reward: 300, item: 'skin-striker-blademaster' },
