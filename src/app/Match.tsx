@@ -579,7 +579,10 @@ export function MatchScreen(props: MatchProps) {
     for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) return { ...playback.before, units: f.units, tiles: f.tiles } as MatchState; }
     return playback.before;
   }, [playback, ev]);
-  const hitClass = (k: GameEvent['kind']) => (k === 'buff' || k === 'echo' ? 'heal' : k === 'blocked' ? 'guard' : k === 'stasis' || k === 'lock' || k === 'disable' ? 'freeze' : 'hurt');
+  const ownerAt = (t: TileId) => unitAt(view, t)?.owner ?? (prevView ? unitAt(prevView, t)?.owner : undefined);
+  // Acting on its own side (a swap, a self-buff) is a move, not an attack: no red, no "attacks" tag.
+  const friendly = duel && ownerAt(atkTile!) != null && targets.every((x) => ownerAt(x) === ownerAt(atkTile!));
+  const hitClass = (k: GameEvent['kind']) => friendly && k !== 'buff' && k !== 'echo' ? 'swap' : (k === 'buff' || k === 'echo' ? 'heal' : k === 'blocked' ? 'guard' : k === 'stasis' || k === 'lock' || k === 'disable' ? 'freeze' : 'hurt');
   const ownerOfTile = (t: TileId) => unitAt(view, t)?.owner ?? (playback ? unitAt(playback.before, t)?.owner : undefined);
   // Counting: the attacker strikes, the hit lands, then the card's Power counts down, then the score.
   const hold = ev ? holdOf(ev) : 0;
@@ -686,7 +689,7 @@ export function MatchScreen(props: MatchProps) {
                     aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
 >
                     <span className="tnum">{t}</span>
-                    {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel ? 'atk' : ''}`}>{t === atkTile && duel ? (tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
+                    {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
                     {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)}`} aria-hidden="true"><i /><i /><i /></span>}
                     {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
                     {!u && duel && combat?.kind === 'destroy' && targets.includes(t) && prevView && unitAt(prevView, t) && (

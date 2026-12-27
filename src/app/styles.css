@@ -2851,3 +2851,6 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @keyframes tfx-wait{0%{visibility:hidden}34%,100%{visibility:visible}}
 .is-paused .unit.doomed,.is-paused .board.duel .tile.tgt .tfx{animation-play-state:paused!important}
 .board.duel .tile.tgt{z-index:8;overflow:visible}
+/* A move on your own side (swap, purge): purple, no damage slashes */
+.atkbeam.swap line{stroke:#c08bff;filter:drop-shadow(0 0 1.5px #a35cff)}
+.hitfx.swap::before{background:rgba(170,110,255,.6)}
