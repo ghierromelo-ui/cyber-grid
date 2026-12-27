@@ -32,8 +32,12 @@ const TURN_SECONDS = 60;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How fast a turn plays out. Normal is deliberately slow enough to read every step. */
-const SPEED_X: Record<Speed, number> = { slow: 3.2, normal: 2.4, fast: 1.2 };
+const SPEED_X: Record<Speed, number> = { slow: 4, normal: 2.6, fast: 1.3 };
 const SPEED_NEXT: Record<Speed, Speed> = { slow: 'normal', normal: 'fast', fast: 'slow' };
+/** Steps shown as a spotlit duel: the board dims, the attacker lunges, the target takes the hit. */
+const COMBAT_KINDS = new Set<GameEvent['kind']>(['buff', 'debuff', 'destroy', 'blocked', 'stasis', 'lock', 'disable', 'purge', 'echo', 'detonate']);
+/** Steps that spotlight one card without an attacker (a card landing, a clash). */
+const SPOT_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'timer', 'info']);
 /** Events worth a line in the end-of-turn recap. */
 const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive', 'purge']);
 interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1: number; p2: number }; lines: GameEvent[] }
@@ -556,9 +560,30 @@ export function MatchScreen(props: MatchProps) {
   // The event banner sits at the bottom of the board unless that would cover a counting Power.
   const hitTiles = deltas.size ? [...deltas.keys()] : ev?.tiles ?? [];
   const bannerTop = hitTiles.some((t) => t >= 7) && !hitTiles.some((t) => t <= 3);
-  // Counting: the hit lands, a beat later the card's Power counts, then the score.
+  // ── Combat spotlight: dim the board, light the attacker and its targets ──
+  const combat = playback && ev && !ev.payoff && COMBAT_KINDS.has(ev.kind) ? ev : null;
+  const atkTile = combat ? (combat.kind === 'detonate' ? combat.tiles[0] : combat.from) : undefined;
+  const targets = combat ? combat.tiles.filter((x) => x !== atkTile) : [];
+  const duel = atkTile != null && targets.length > 0;
+  const spotTiles: TileId[] = combat ? [...targets, ...(atkTile != null ? [atkTile] : [])] : playback && ev && !ev.payoff && SPOT_KINDS.has(ev.kind) ? ev.tiles : [];
+  const lunge = useMemo(() => {
+    if (!duel) return { x: 0, y: 0 };
+    const a = tileXY(atkTile!), b = tileXY(targets[0]);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    return { x: (dx / len) * 24, y: (dy / len) * 24 };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [duel, atkTile, targets.join()]);
+  // The board just before this step: a card destroyed by this hit is still drawn until the impact.
+  const prevView = useMemo(() => {
+    if (!playback || !ev) return null;
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) return { ...playback.before, units: f.units, tiles: f.tiles } as MatchState; }
+    return playback.before;
+  }, [playback, ev]);
+  const hitClass = (k: GameEvent['kind']) => (k === 'buff' || k === 'echo' ? 'heal' : k === 'blocked' ? 'guard' : k === 'stasis' || k === 'lock' || k === 'disable' ? 'freeze' : 'hurt');
+  const ownerOfTile = (t: TileId) => unitAt(view, t)?.owner ?? (playback ? unitAt(playback.before, t)?.owner : undefined);
+  // Counting: the attacker strikes, the hit lands, then the card's Power counts down, then the score.
   const hold = ev ? holdOf(ev) : 0;
-  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : 0.22), span: hold * 0.3, paused } : { delay: 0, span: 0 };
+  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : duel ? 0.46 : 0.22), span: hold * 0.3, paused } : { delay: 0, span: 0 };
   const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
   const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
 
@@ -637,7 +662,8 @@ export function MatchScreen(props: MatchProps) {
           </section>
 
           <section className="boardwrap">
-            <div className={`board ${props.looks?.board ?? ''} oc${match.stakes}`} ref={boardRef} role="grid" aria-label="Cyber-Grid">
+            <div className={`board ${props.looks?.board ?? ''} oc${match.stakes} ${spotTiles.length && !reduced ? 'spot' : ''} ${duel ? 'duel' : ''}`} ref={boardRef} role="grid" aria-label="Cyber-Grid"
+              style={duel ? { ['--lx' as string]: `${lunge.x}%`, ['--ly' as string]: `${lunge.y}%` } : undefined}>
               {TILES.map((t) => {
                 const u = unitAt(view, t);
                 const q = !playback ? planned.get(t) : undefined;
@@ -652,13 +678,20 @@ export function MatchScreen(props: MatchProps) {
                   inspect?.kind === 'unit' && u?.uid === inspect.uid ? 'inspected' : '',
                   coachTiles.includes(t) && !q ? 'coach' : '',
                   sourceTiles.includes(t) && !ev?.tiles.includes(t) ? 'source' : '', lit && ev?.payoff ? `payoff ${ev.beneficiary}` : '',
+                  spotTiles.includes(t) ? 'inspot' : '', duel && t === atkTile ? 'atk' : '', combat && targets.includes(t) ? `tgt ${hitClass(combat.kind)}` : '',
                 ].join(' ');
+                const tagOwner = spotTiles.includes(t) ? (ev?.kind === 'collide' ? undefined : ownerOfTile(t) ?? (prevView ? unitAt(prevView, t)?.owner : undefined) ?? ev?.owner) : undefined;
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
                     aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
 >
                     <span className="tnum">{t}</span>
+                    {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel ? 'atk' : ''}`}>{t === atkTile && duel ? (tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
+                    {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)}`} aria-hidden="true"><i /><i /><i /></span>}
                     {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
+                    {!u && duel && combat?.kind === 'destroy' && targets.includes(t) && prevView && unitAt(prevView, t) && (
+                      <span className="unit doomed" key={`dm${playback?.idx}`}><UnitFace s={prevView} u={unitAt(prevView, t)!} /></span>
+                    )}
                     {u && lit && ev?.kind === 'place' && <span className="flipout" key={`fo${playback?.idx}`}><CardBack id={backOf(u.owner)} /></span>}
                     {!u && facedown.has(t) && <span className={`fdown n${facedown.get(t)!.length}`}>{facedown.get(t)!.map((p) => <CardBack key={p} id={backOf(p)} className={p} />)}</span>}
                     {!playback && purge === t && <span className="purgetag" aria-hidden="true">♻ Uninstall</span>}
@@ -683,6 +716,11 @@ export function MatchScreen(props: MatchProps) {
                 );
               })}
               {props.looks?.trim && TRIM_SRC[props.looks.trim] && <img className="trim-rail" src={TRIM_SRC[props.looks.trim]} alt="" aria-hidden="true" />}
+              {duel && combat && (
+                <svg className={`atkbeam ${hitClass(combat.kind)}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`ab${playback?.idx}`}>
+                  {targets.map((x) => <line key={x} pathLength={100} x1={tileXY(atkTile!).x} y1={tileXY(atkTile!).y} x2={tileXY(x).x} y2={tileXY(x).y} />)}
+                </svg>
+              )}
               {ev?.kind === 'fuse' && ev.tiles.length > 1 && (
                 <svg className="beam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`beam${playback?.idx}`}>
                   <polyline pathLength={100} points={ev.tiles.map((t) => `${tileXY(t).x},${tileXY(t).y}`).join(' ')} />

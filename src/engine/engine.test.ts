@@ -164,6 +164,13 @@ describe('chain-fuses', () => {
     // 11 Power, -2 from the Glitch-Mine next to it (RAIL-BEAM took Cryo-Spike: ties go to the lowest tile).
     expect(pw(r.state, 5)).toBe(9);
   });
+  it('hits name their attacker: the Virus-Bug tile is the debuff\'s `from`', () => {
+    const s = fresh('striker', 'striker');
+    put(s, 'p2', 'pulse-3', 9);
+    const r = run(s, [['virus-bug', 1]]);
+    const hit = r.events.find((e) => e.kind === 'debuff')!;
+    expect([hit.from, hit.tiles[0]]).toEqual([1, 9]);
+  });
   it('a bent chain (L-shape) fuses on its corner tile', () => {
     const s = fresh('striker', 'aegis');
     put(s, 'p1', 'edge-blade', 2);

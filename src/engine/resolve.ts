@@ -48,7 +48,15 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   upgrade(s);
   const tel = s.telemetry!;
   const events: GameEvent[] = [];
+  // The card whose effect is resolving (On-Reveal, On-Fuse, timer), so each hit can name its attacker.
+  let actor: TileId | null = null;
+  const lastHitBy = new Map<TileId, TileId>();
   const emit = (e: GameEvent) => {
+    if (!e.from && e.tiles.length) {
+      if (actor != null && HIT_KINDS.has(e.kind)) e.from = actor;
+      else if (e.kind === 'destroy' && lastHitBy.has(e.tiles[0])) e.from = lastHitBy.get(e.tiles[0]);
+    }
+    if (e.from != null && (e.kind === 'debuff' || e.kind === 'blocked')) lastHitBy.set(e.tiles[0], e.from);
     if (opts.frames !== false) e.frame = { units: clone(s.units), tiles: clone(s.tiles) };
     events.push(e);
   };
@@ -389,7 +397,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       emit({ kind: 'blocked', text: `${unitName(u)} is in Stasis: On-Reveal skipped`, tiles: [u.tile], owner: u.owner });
       continue;
     }
+    actor = u.tile;
     fire(moduleDef(u.defId).onReveal!, u);
+    actor = null;
   }
   destroyCheck(s, emit, gone);
 
@@ -424,8 +434,11 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     (tel.fused ??= { p1: [], p2: [] })[fz.p].push(fz.fuseId);
   }
   // Resolve On-Fuse targets from a snapshot taken after all fusions land
-  const fuseActions: (() => void)[] = [];
+  const fuseActs: [TileId, () => void][] = [];
+  let fuseAt: TileId = 5;
+  const fuseActions = { push: (f: () => void) => { fuseActs.push([fuseAt, f]); } };
   for (const fu of fused) {
+    fuseAt = fu.tile;
     const fd = fuseDef(fu.defId);
     if (fd.onFuse === 'omni') {
       const victims = crosshair(s, fu.tile, fu.owner, 'row');
@@ -480,7 +493,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       });
     }
   }
-  fuseActions.forEach((f) => f());
+  for (const [tile, f] of fuseActs) { actor = tile; f(); }
+  actor = null;
   if (fused.length) destroyCheck(s, emit, gone);
 
   // ── 4. Timers: every delayed effect ticks down; at 0 it fires ──
@@ -497,6 +511,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const buffered = hasPassive(s, q.owner, 'chrono.timeLink') && t >= 3 &&
         adjacent(q.tile).some((a) => { const n = unitAt(s, a); return !!n && n.owner === q.owner; });
       q.ticks -= buffered ? 2 : 1;
+      actor = q.tile;
       if (buffered) fired(q.owner, 'chrono.timeLink');
       if (q.ticks > 0) { keep.push(q); continue; }
       tel.detonations[q.owner]++;
@@ -519,6 +534,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         if (v) applyDelta(v, -q.power, 'Afterimage');
       }
     }
+    actor = null;
     s.queue = keep.filter((q) => !q.unit || s.units[q.unit]);
     destroyCheck(s, emit, gone);
   }
@@ -658,6 +674,9 @@ function chainLink(s: MatchState, p: PlayerId, emit: (e: GameEvent) => void) {
   emit({ kind: 'info', text: `Chain-Link: ${p === 'p1' ? 'you draw' : 'Rival draws'} ${p === 'p1' ? moduleDef(l.piece).name : 'the last piece'}`, tiles: [...l.line], owner: p,
     detail: `${p === 'p1' ? 'You have' : 'Rival has'} ${l.have === 2 ? 'two pieces' : 'a piece'} of ${fuseDef(l.fuseId).name} on tiles ${l.line.join('-')} with room for the rest, so this turn's draw is a missing piece${p === 'p1' ? `, ${moduleDef(l.piece).name}` : ''}. Fill the line with all three pieces to Chain-Fuse.` });
 }
+
+/** Event kinds that one card does to another: these carry the attacker's tile in `from`. */
+const HIT_KINDS = new Set<GameEvent['kind']>(['buff', 'debuff', 'destroy', 'blocked', 'stasis', 'lock', 'disable', 'purge', 'echo']);
 
 function finalScan(s: MatchState): MatchResult {
   const sc = scores(s), tc = tileCounts(s);

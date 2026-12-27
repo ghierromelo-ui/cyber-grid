@@ -263,6 +263,8 @@ export interface GameEvent {
   fuseId?: string;
   tiles: TileId[];
   owner?: PlayerId;
+  /** The tile of the card that caused this (attacker or source), when it is on the grid. */
+  from?: TileId;
   /** Board after this event (units + tiles), for frame-by-frame playback. */
   frame?: { units: Record<string, Unit>; tiles: Record<TileId, Tile> };
 }
