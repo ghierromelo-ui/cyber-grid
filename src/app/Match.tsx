@@ -10,6 +10,7 @@ import { CardPic, Glyph } from './Art';
 import { Bot, type BotAction, type Mood } from './Bot';
 import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
+import { TutorialCoach } from './TutorialCoach';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
 import { CutIn, Feed, FuseCine, HOLD, type FeedTurn } from './BattleFx';
@@ -177,7 +178,7 @@ export function MatchScreen(props: MatchProps) {
   const spent = playCost(match, 'p1', plan) + purgeCost;
   const bwLeft = me.bandwidth - spent;
   const step = tutorial ? TUTORIAL_STEPS[stepIdx] ?? null : null;
-  const coach = step && !playback && match.phase !== 'ended' ? step : null;
+  const coach = step && !playback && match.phase !== 'ended' && step.turn === match.turn ? step : null;
 
   const ev = playback ? playback.events[playback.idx] : null;
   const view: MatchState = playback && ev?.frame ? { ...playback.before, units: ev.frame.units, tiles: ev.frame.tiles } : match;
@@ -287,10 +288,17 @@ export function MatchScreen(props: MatchProps) {
   }, [match, setMatch, flash, tutorial]);
 
   // ── Lock in ──
-  const tutorialReady = !step || (step.phase === 'plan' && step.turn === match.turn &&
-    (step.expect ?? []).every((x) => plan.some((p) => p.tile === x.tile && handCardDef(p.cardUid) === x.defId)) &&
-    plan.length === (step.expect ?? []).length && (!step.overclock || match.stakes >= 2));
+  const tutorialReady = !step || (step.do === 'lock' && step.turn === match.turn);
   function handCardDef(uid: string) { return me.hand.find((c) => c.uid === uid)?.defId; }
+  // Tutorial: action steps finish themselves as soon as the player does the thing.
+  useEffect(() => {
+    if (!tutorial || !step || step.turn !== match.turn || playback) return;
+    const has = (defId?: string, tile?: TileId) => plan.some((p) => handCardDef(p.cardUid) === defId && (tile == null || p.tile === tile));
+    const done = step.do === 'select' ? (selected != null && handCardDef(selected) === step.card) || has(step.card)
+      : step.do === 'place' ? has(step.card, step.tile)
+      : step.do === 'overclock' ? match.stakes >= 2 : false;
+    if (done) setStepIdx((i) => i + 1);
+  });
 
   const lockIn = useCallback(() => {
     if (match.phase !== 'planning' || playback) return;
@@ -365,12 +373,11 @@ export function MatchScreen(props: MatchProps) {
     const card = handCard(cardUid);
     if (!card || !planning) return;
     if (tutorial) {
-      if (!step || step.phase !== 'plan' || step.turn !== match.turn) return flash('Read the tip, then press Next.');
-      const ok = step.expect?.some((x) => x.defId === card.defId && x.tile === tile);
-      if (!ok) {
-        const want = step.expect?.find((x) => x.defId === card.defId);
-        return flash(want ? `Put ${moduleDef(card.defId).name} on tile ${want.tile}.` : `Follow the tip: ${step.expect?.map((x) => `${moduleDef(x.defId).name} → tile ${x.tile}`).join(', ')}.`);
-      }
+      const nx = TUTORIAL_STEPS[stepIdx + 1];
+      const target = step?.do === 'place' ? step : step?.do === 'select' && nx?.do === 'place' && nx.card === step.card ? nx : null;
+      if (!target || step!.turn !== match.turn) { setSelected(null); return flash(step?.do === 'next' ? 'Read the tip, then press Next.' : 'Follow the tip in the bubble.'); }
+      if (card.defId !== target.card) { setSelected(null); return flash(`Use ${moduleDef(target.card!).name} for this one.`); }
+      if (tile !== target.tile) return flash(`Not that one: tap the glowing tile ${target.tile}.`);
     }
     if (!tileFree(tile)) return flash(isLocked(match, tile) ? 'That tile is frozen this turn.' : 'Tile occupied.');
     const others = plan.filter((p) => p.cardUid !== cardUid && p.tile !== tile);
@@ -428,12 +435,25 @@ export function MatchScreen(props: MatchProps) {
       setDrag(null); setHoverTile(null);
       if (t) place(d.uid, t);
     } else {
-      const c = handCard(d.uid);
-      audio.sfx('tap');
-      if (selected === d.uid) setSelected(null);
-      else if (c) { setSelected(d.uid); setInspect({ kind: 'card', defId: c.defId, uid: d.uid }); }
+      pickCard(d.uid);
     }
   };
+
+  /** Tap (or Enter) on a hand card. The tutorial only picks it up; real matches also open the card viewer. */
+  function pickCard(uid: string) {
+    const c = handCard(uid);
+    audio.sfx('tap');
+    if (!c) return;
+    if (tutorial) {
+      const want = step?.do === 'select' || step?.do === 'place' ? step.card : null;
+      if (!want) return flash(step?.do === 'next' ? 'Read the tip, then press Next.' : 'Follow the tip in the bubble.');
+      if (c.defId !== want) return flash(`Tap ${moduleDef(want).name}: it is the glowing card.`);
+      setSelected(uid);
+      return;
+    }
+    if (selected === uid) setSelected(null);
+    else { setSelected(uid); setInspect({ kind: 'card', defId: c.defId, uid }); }
+  }
 
   // ── FLUSH (hand → bottom of deck, draw the top card) and UNINSTALL (scrap your own Module) ──
   function doFlush(uid: string) {
@@ -471,8 +491,8 @@ export function MatchScreen(props: MatchProps) {
   const cryoSource = cryoFor ? plan.find((p) => p.cardUid === cryoFor) : null;
   const cryoOpts = cryoSource ? cryoTargets(cryoSource.tile) : [];
   const legalFor = selected || drag ? TILES.filter(tileFree) : [];
-  const coachTiles = coach?.phase === 'plan' ? (coach.expect ?? []).map((x) => x.tile) : [];
-  const coachCards = coach?.phase === 'plan' ? (coach.expect ?? []).map((x) => x.defId) : [];
+  const coachTiles = coach?.do === 'place' ? [coach.tile!] : [];
+  const coachCards = coach?.do === 'select' ? [coach.card!] : [];
 
   const result = match.phase === 'ended' && !playback ? match.result : null;
   // Master Chassis (Ascendant Solar-Prime): a finisher when you win at the Turn-5 scan.
@@ -581,8 +601,8 @@ export function MatchScreen(props: MatchProps) {
             <span className="pips" aria-hidden="true">{Array.from({ length: lastTurn(match) }, (_, i) => i + 1).map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
             <div className="timer" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
-            <button id="overclock" className={`oc ${coach?.overclock && match.stakes < 2 ? 'glow' : ''}`}
-              disabled={!planning || !canOverclock(match, 'p1') || (tutorial && !coach?.overclock)}
+            <button id="overclock" className={`oc ${coach?.do === 'overclock' && match.stakes < 2 ? 'glow' : ''}`}
+              disabled={!planning || !canOverclock(match, 'p1') || (tutorial && coach?.do !== 'overclock')}
               onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Abort.">
               Overclock
             </button>
@@ -696,22 +716,9 @@ export function MatchScreen(props: MatchProps) {
         </div>
 
         <div className="col-b">
-          {coach && match.phase === 'planning' && (
-        <div className={`coach ${coach.phase}`} role="dialog" aria-labelledby="coach-title">
-          <span className="coach-step">Tutorial {stepIdx + 1}/{TUTORIAL_STEPS.length}</span>
-          <h2 id="coach-title">{coach.title}</h2>
-          <p>{coach.text}</p>
-          <div className="row">
-            <button className="linkbtn" onClick={props.onExit}>Skip tutorial</button>
-            {coach.phase === 'info'
-              ? <button className="primary" id="coach-next" onClick={() => setStepIdx((i) => i + 1)}>Next</button>
-              : <span className={`coach-status ${tutorialReady ? 'ok' : ''}`}>{tutorialReady ? 'Ready! Press Lock in.' : coach.overclock && plan.length === (coach.expect?.length ?? 0) && match.stakes < 2 ? 'Now press Overclock.' : 'Your move…'}</span>}
-          </div>
-        </div>
-      )}
 
           {/* Phones held sideways: the live feed fills the free space above your bot (CSS shows it only there) */}
-          {!(coach && match.phase === 'planning') && (
+          {!tutorial && (
             <aside className="minifeed" aria-label="Live feed">
               <button type="button" className="mf-head" id="minifeed-open" onClick={() => setSheet('feed')} aria-label="Open the live feed">
                 <span>Live feed</span><span className="mf-more" aria-hidden="true">⤢</span>
@@ -729,6 +736,8 @@ export function MatchScreen(props: MatchProps) {
               <span className="cryo-ask">Tap a glowing tile to freeze it next turn. <button className="ghostbtn" onClick={() => setCryoFor(null)}>Random</button></span>
             ) : recap ? (
               <span className="dim">Read the recap, then plan your next turn.</span>
+            ) : tutorial ? (
+              <span className="dim">{playback ? '' : 'Follow the bubble.'}</span>
             ) : (
               <span className="hint">{hint}</span>
             )}
@@ -745,9 +754,9 @@ export function MatchScreen(props: MatchProps) {
           <section className="hand" aria-label="Your hand">
             {me.hand.map((c, i) => (
               <button key={c.uid} style={{ ['--i' as string]: i }} className={`card ${selected === c.uid ? 'sel' : ''} ${plannedCards.has(c.uid) ? 'used' : ''} ${moduleDef(c.defId).cost > bwLeft && !plannedCards.has(c.uid) ? 'pricey' : ''} ${coachCards.includes(c.defId) && !plannedCards.has(c.uid) ? 'coach' : ''}`}
-                onPointerDown={(e) => onCardDown(e, c.uid)} onPointerMove={onCardMove} onPointerUp={onCardUp}
+                data-def={c.defId} onPointerDown={(e) => onCardDown(e, c.uid)} onPointerMove={onCardMove} onPointerUp={onCardUp}
                 onPointerCancel={() => { dragRef.current = null; setDrag(null); setHoverTile(null); }}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (selected === c.uid) setSelected(null); else { setSelected(c.uid); setInspect({ kind: 'card', defId: c.defId, uid: c.uid }); } } }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCard(c.uid); } }}
                 disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${moduleDef(c.defId).cost}, power ${moduleDef(c.defId).power}`}>
                 <CardFace defId={c.defId} />
                 {c.echoed && <span className="echoed" title="Echoed: cannot Chain-Fuse">Echo</span>}
@@ -843,6 +852,10 @@ export function MatchScreen(props: MatchProps) {
 
       {drag && handCard(drag.uid) && (
         <div className="card dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><CardFace defId={handCard(drag.uid)!.defId} /></div>
+      )}
+      {coach && turnFx === null && !searching && (
+        <TutorialCoach step={coach} idx={stepIdx} scores={{ you: sc.p1, rival: sc.p2 }} waiting={match.phase === 'overclock-response'}
+          onNext={() => setStepIdx((i) => i + 1)} onSkip={props.onExit} />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
 
@@ -955,9 +968,9 @@ export function MatchScreen(props: MatchProps) {
           {finisher && <div className="finisher" aria-hidden="true"><i className="fs-slash" /><i className="fs-slash s2" /><b>SOLAR-PRIME FINISH</b></div>}
           <div className={`sheet ${result.winner === 'p1' ? 'win' : result.winner === 'draw' ? 'draw' : 'lose'}`}>
             <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
-            <h2 id="r-title" className="r-title">{(tutorial ? 'Tutorial complete' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
+            <h2 id="r-title" className="r-title">{(tutorial ? 'Trained!' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
-              {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
+              {tutorial ? 'You know how to play. Here is everything in five lines:' :
                 result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival aborted.' : 'You aborted.') :
                 result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : `Final Grid Power after Turn ${lastTurn(match)}.`}
             </p>
@@ -966,6 +979,15 @@ export function MatchScreen(props: MatchProps) {
               <span className="vs">vs</span>
               <span className="p2"><b>{result.scores.p2}</b>Rival</span>
             </div>
+            {tutorial && (
+              <ol className="tut-recap">
+                <li><b>Score</b> = the Power of all your cards on the grid. Highest after the last turn wins.</li>
+                <li><b>Bandwidth</b> pays for cards. You get 1 more each turn.</li>
+                <li>Both players play <b>at the same time</b>, then everything flips at once.</li>
+                <li>Cards change their <b>neighbours</b>. A card at 0 Power is destroyed.</li>
+                <li>Three matching pieces in a line make a <b>Chain-Fuse</b>. <b>Overclock</b> doubles the stakes.</li>
+              </ol>
+            )}
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
             {!tutorial && report && <RewardReport report={report} stakes={result.stakes} fuses={fuseCount.current} />}
             <div className="row">

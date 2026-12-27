@@ -1,16 +1,31 @@
 // ─── Scripted tutorial match ──────────────────────────────────────────────────
 // Fixed decks + fixed rival plays, so every lesson lands exactly as described.
+// Each step teaches ONE thing: it spotlights one part of the screen and either
+// waits for Next or for one small action (pick a card, tap a tile, Lock in).
 import { createMatch } from './match';
 import type { MatchState, TileId } from './types';
 
+/** What a step spotlights (the UI maps these to elements on the match screen). */
+export type TutorialFocus =
+  | 'board' | 'score' | 'turns' | 'hand' | 'bandwidth' | 'lock' | 'overclock' | 'stakes'
+  | `card:${string}` | `cost:${string}` | `power:${string}` | `tiles:${string}`;
+
 export interface TutorialStep {
+  /** Index into TUTORIAL_LESSONS. */
+  lesson: number;
+  /** The turn whose planning phase shows this step. */
   turn: number;
-  phase: 'info' | 'plan'; // info: read + Next; plan: do the action, then Lock in
   title: string;
+  /** One or two short sentences. {you} and {rival} become the live scores. */
   text: string;
-  expect?: { defId: string; tile: TileId }[];
-  overclock?: boolean;
+  focus?: TutorialFocus;
+  /** next: read, press Next. select: tap `card` in hand. place: put `card` on `tile`. overclock: press Overclock. lock: press Lock in. */
+  do: 'next' | 'select' | 'place' | 'overclock' | 'lock';
+  card?: string;
+  tile?: TileId;
 }
+
+export const TUTORIAL_LESSONS = ['The goal', 'Play a card', 'Neighbours', 'Same tile', 'Chain-Fuse', 'Overclock', 'Final turn'];
 
 export const TUTORIAL_P1 = ['pulse-1', 'arc-blade', 'lance-blade', 'edge-blade', 'volt-node', 'giga-core', 'pulse-2', 'pulse-3',
   'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret'];
@@ -25,37 +40,60 @@ export const TUTORIAL_RIVAL: Record<number, { defId: string; tile: TileId }[]> =
   5: [{ defId: 'arc-blade', tile: 1 }],
 };
 
+const S = (lesson: number, turn: number, title: string, text: string, rest: Partial<TutorialStep> = {}): TutorialStep =>
+  ({ lesson, turn, title, text, do: 'next', ...rest });
+
 export const TUTORIAL_STEPS: TutorialStep[] = [
-  { turn: 1, phase: 'info', title: 'Welcome, Operator',
-    text: 'You and the Rival share these 9 tiles. This lesson lasts 5 turns (real matches last 6). At the end, whoever has more total Power on the grid wins.' },
-  { turn: 1, phase: 'info', title: 'Cost and Power',
-    text: 'Cyan ◆ number (top-left): what the card costs. Gold number: its Power, which adds to your score. The orb at the bottom shows your Bandwidth to spend: 1 on Turn 1, 2 on Turn 2, and so on.' },
-  { turn: 1, phase: 'plan', title: 'Play your first Module',
-    text: 'Drag Pulse-1 onto the glowing tile 7 (bottom left), then press Lock in.',
-    expect: [{ defId: 'pulse-1', tile: 7 }] },
-  { turn: 1, phase: 'info', title: 'Reveal!',
-    text: 'Both players choose in secret, then everything appears at once. The Rival played a Hydro-Node on tile 1.' },
-  { turn: 2, phase: 'plan', title: 'Neighbours matter',
-    text: 'Cards affect the tiles touching them. Arc-Blade gives −1 to enemies next to it. Play it on tile 2, beside the Hydro-Node.',
-    expect: [{ defId: 'arc-blade', tile: 2 }] },
-  { turn: 2, phase: 'info', title: 'Destroyed!',
-    text: 'The Hydro-Node hit 0 Power and was destroyed. Tip: tap any card on the grid to see its Power.' },
-  { turn: 3, phase: 'plan', title: 'Same tile?',
-    text: 'Play Lance-Blade on tile 8, straight below your Arc-Blade. If both players pick the same tile, the more expensive card gets it.',
-    expect: [{ defId: 'lance-blade', tile: 8 }] },
-  { turn: 3, phase: 'info', title: 'Tile won',
-    text: 'The Rival tried tile 8 too, with a cheaper card. Your Lance-Blade won the tile and their card went back to their hand.' },
-  { turn: 4, phase: 'plan', title: 'Chain-Fuse',
-    text: 'Three Blades in a line fuse into one big card. Play Edge-Blade on the middle tile 5 and Volt-Node on tile 3. Then press Overclock to double the stakes, and Lock in.',
-    expect: [{ defId: 'edge-blade', tile: 5 }, { defId: 'volt-node', tile: 3 }], overclock: true },
-  { turn: 4, phase: 'info', title: 'OMNI-BLADE!',
-    text: 'Your Blades fused into OMNI-BLADE: 14 Power on tile 5, and it destroyed every Rival card in its row. The Rival accepted your Overclock, so this match is worth double.' },
-  { turn: 5, phase: 'info', title: 'Two more tools',
-    text: 'In real matches you can also FLUSH a card you do not want (bottom of your deck, draw the top one; the first is free) and UNINSTALL one of your Modules for 1 Bandwidth to free its tile. Tap a card to find both buttons.' },
-  { turn: 5, phase: 'plan', title: 'The finisher',
-    text: 'Last turn! Giga-Core has 10 Power but loses Power next to empty tiles. Play it on tile 2, between your Volt-Node and OMNI-BLADE, then Lock in.',
-    expect: [{ defId: 'giga-core', tile: 2 }] },
+  // ── 0 · The goal ──
+  S(0, 1, 'This is the grid', 'You and the Rival place cards on these 9 tiles. You both play at the same time.', { focus: 'board' }),
+  S(0, 1, 'Power is your score', 'Every card has Power. Add up your cards on the grid: that is your score. Yours is on the left, the Rival’s on the right.', { focus: 'score' }),
+  S(0, 1, 'How to win', 'After the last turn, the higher score wins. This lesson has 5 turns (real matches have 6).', { focus: 'turns' }),
+  // ── 1 · Play a card ──
+  S(1, 1, 'Your cards', 'These are your cards. Each one is called a Module.', { focus: 'hand' }),
+  S(1, 1, 'Gold number = Power', 'Pulse-1 has 2 Power. Put it on the grid and your score goes up by 2.', { focus: 'power:pulse-1' }),
+  S(1, 1, 'Blue number = cost', 'Playing Pulse-1 costs 1 Bandwidth. Bandwidth is your energy for the turn.', { focus: 'cost:pulse-1' }),
+  S(1, 1, 'Your Bandwidth', 'You have 1 to spend now. You get 1 more every turn: 2 on Turn 2, 3 on Turn 3, and so on.', { focus: 'bandwidth' }),
+  S(1, 1, 'Pick it up', 'Tap Pulse-1.', { focus: 'card:pulse-1', do: 'select', card: 'pulse-1' }),
+  S(1, 1, 'Put it down', 'Now tap the glowing tile 7.', { focus: 'tiles:7', do: 'place', card: 'pulse-1', tile: 7 }),
+  S(1, 1, 'Lock in', 'Press Lock in. The Rival is picking in secret right now too.', { focus: 'lock', do: 'lock' }),
+  S(1, 2, 'Both cards flip at once', 'The Rival played Hydro-Node on tile 1. Neither of you saw the other’s move until now.', { focus: 'tiles:1,7' }),
+  S(1, 2, 'Score check', 'You have {you}, the Rival has {rival}. You are ahead!', { focus: 'score' }),
+  // ── 2 · Neighbours ──
+  S(2, 2, 'Cards touch their neighbours', 'Some cards change the cards next to them: left, right, above or below.', { focus: 'tiles:1,2,4' }),
+  S(2, 2, 'Arc-Blade', 'Arc-Blade gives −1 Power to every enemy touching it. Tap Arc-Blade.', { focus: 'card:arc-blade', do: 'select', card: 'arc-blade' }),
+  S(2, 2, 'Right next to it', 'Tap tile 2, beside the Rival’s Hydro-Node.', { focus: 'tiles:2', do: 'place', card: 'arc-blade', tile: 2 }),
+  S(2, 2, 'Lock in', 'You spent all 2 Bandwidth. Press Lock in.', { focus: 'lock', do: 'lock' }),
+  S(2, 3, 'Destroyed!', 'Hydro-Node had 1 Power. Arc-Blade took 1, so it hit 0, and a card at 0 Power is destroyed.', { focus: 'tiles:1,2' }),
+  S(2, 3, 'Read any card', 'Not sure what a card does? Tap it on the grid any time to read it.', { focus: 'board' }),
+  // ── 3 · Same tile ──
+  S(3, 3, 'Same tile, same turn', 'If you both pick the same empty tile, the card that costs more gets it. The other card goes back to its owner’s hand.', { focus: 'tiles:8' }),
+  S(3, 3, 'Lance-Blade costs 3', 'Tap Lance-Blade.', { focus: 'card:lance-blade', do: 'select', card: 'lance-blade' }),
+  S(3, 3, 'Take tile 8', 'Tap tile 8. (Psst: the Rival is aiming there too.)', { focus: 'tiles:8', do: 'place', card: 'lance-blade', tile: 8 }),
+  S(3, 3, 'Lock in', 'Press Lock in and watch tile 8.', { focus: 'lock', do: 'lock' }),
+  S(3, 4, 'You won the tile', 'Your Lance-Blade (cost 3) beat their Pulse-1 (cost 1). Their card went back to their hand.', { focus: 'tiles:8' }),
+  // ── 4 · Chain-Fuse ──
+  S(4, 4, 'A set of three', 'Arc-Blade, Edge-Blade and Lance-Blade are a set. See the chain icon on them.', { focus: 'tiles:2,8' }),
+  S(4, 4, 'Line them up', 'Get all three in one line (row, column or diagonal) and they fuse into one huge card. That is a Chain-Fuse.', { focus: 'tiles:2,5,8' }),
+  S(4, 4, 'The missing piece', 'Tap Edge-Blade.', { focus: 'card:edge-blade', do: 'select', card: 'edge-blade' }),
+  S(4, 4, 'Fill the gap', 'Tap tile 5, between your two Blades.', { focus: 'tiles:5', do: 'place', card: 'edge-blade', tile: 5 }),
+  S(4, 4, 'Spend the rest', 'You still have Bandwidth left. Tap Volt-Node: it gives +2 to your cards touching it.', { focus: 'card:volt-node', do: 'select', card: 'volt-node' }),
+  S(4, 4, 'Tile 3', 'Tap tile 3.', { focus: 'tiles:3', do: 'place', card: 'volt-node', tile: 3 }),
+  // ── 5 · Overclock ──
+  S(5, 4, 'Feeling lucky?', 'Overclock doubles what this match is worth. The Rival must accept it or give up the match.', { focus: 'overclock' }),
+  S(5, 4, 'Double it', 'Press Overclock.', { focus: 'overclock', do: 'overclock' }),
+  S(5, 4, 'Lock in', 'The Rival accepted. Now press Lock in and watch your Blades.', { focus: 'lock', do: 'lock' }),
+  S(4, 5, 'OMNI-BLADE!', 'Your three Blades fused into OMNI-BLADE: 14 Power. It also destroyed every Rival card in its row.', { focus: 'tiles:4,5,6' }),
+  S(5, 5, 'Now it says 4x', 'Your Overclock made the match worth 2x. The last turn always doubles it once more: 4x.', { focus: 'stakes' }),
+  // ── 6 · Final turn ──
+  S(6, 5, 'Last turn', 'Score: you {you}, Rival {rival}. One more play to finish.', { focus: 'score' }),
+  S(6, 5, 'Giga-Core', 'Giga-Core has 10 Power, but loses 2 for each empty tile touching it. Tap Giga-Core.', { focus: 'card:giga-core', do: 'select', card: 'giga-core' }),
+  S(6, 5, 'No empty neighbours', 'Tap tile 2. It touches OMNI-BLADE, Volt-Node and tile 1, so nothing next to it stays empty.', { focus: 'tiles:2', do: 'place', card: 'giga-core', tile: 2 }),
+  S(6, 5, 'Finish it', 'Press Lock in.', { focus: 'lock', do: 'lock' }),
 ];
+
+/** Cards you play each turn of the script (tests and the rival AI read this). */
+export const tutorialPlays = (turn: number) =>
+  TUTORIAL_STEPS.filter((x) => x.turn === turn && x.do === 'place').map((x) => ({ defId: x.card!, tile: x.tile! }));
 
 export function createTutorialMatch(): MatchState {
   return createMatch(2026, { rig: 'striker', neutrals: TUTORIAL_P1.slice(4) }, { rig: 'striker', neutrals: [] }, { p1: TUTORIAL_P1, p2: TUTORIAL_P2 }, undefined, false, { turns: 5 });

@@ -210,13 +210,13 @@ describe('full AI vs AI match', () => {
   });
 });
 
-import { TUTORIAL_RIVAL, TUTORIAL_STEPS, createTutorialMatch } from './tutorial';
+import { TUTORIAL_RIVAL, TUTORIAL_STEPS, createTutorialMatch, tutorialPlays } from './tutorial';
 describe('tutorial script', () => {
   it('plays out as the lessons describe', () => {
     let s = createTutorialMatch();
     const kinds: string[][] = [];
     for (let t = 1; t <= 5; t++) {
-      const want = TUTORIAL_STEPS.filter((x) => x.turn === t && x.expect).flatMap((x) => x.expect!);
+      const want = tutorialPlays(t);
       const pick = (p: 'p1' | 'p2', list: { defId: string; tile: TileId }[]) => {
         const used = new Set<string>();
         return list.map(({ defId, tile }) => {
@@ -238,6 +238,14 @@ describe('tutorial script', () => {
     expect(kinds[3]).toContain('fuse'); // T4 OMNI-BLADE
     expect(kinds[3].filter((k) => k === 'destroy').length).toBe(2); // shreds the whole middle row (tiles 4 and 6)
     expect(s.result!.winner).toBe('p1');
+  });
+  it('every action step names what to do, and each turn ends with Lock in', () => {
+    for (const st of TUTORIAL_STEPS) {
+      if (st.do === 'select' || st.do === 'place') expect(st.card, st.title).toBeTruthy();
+      if (st.do === 'place') expect(st.tile, st.title).toBeTruthy();
+      expect(st.text.length, st.title).toBeLessThan(170);
+    }
+    for (let t = 1; t <= 5; t++) expect(TUTORIAL_STEPS.filter((x) => x.turn === t && x.do === 'lock')).toHaveLength(1);
   });
 });
 
