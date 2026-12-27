@@ -11,12 +11,12 @@ export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
 };
 
 /** Full-screen Chain-Fuse: the three pieces fly together, flash, and the fuse slams in. */
-export function FuseCine({ ev, rig, skin, onDone }: { ev: GameEvent; rig: RigId; skin?: string; onDone: () => void }) {
+export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: RigId; skin?: string; hold?: number; onDone: () => void }) {
   const fd = ev.fuseId ? fuseDef(ev.fuseId) : FUSES.find((f) => ev.text.includes(f.name));
   if (!fd) return null;
   const mine = ev.owner === 'p1';
   return (
-    <div className={`fusecine ${ev.owner ?? ''}`} role="status" aria-label={ev.text} onClick={onDone}>
+    <div className={`fusecine ${ev.owner ?? ''}`} role="status" aria-label={ev.text} onClick={onDone} style={hold ? { ['--hold' as string]: `${hold}ms` } : undefined}>
       <div className="fc-bg" />
       <div className="fc-rays" />
       <div className="fc-pieces" aria-hidden="true">
@@ -42,16 +42,17 @@ export function FuseCine({ ev, rig, skin, onDone }: { ev: GameEvent; rig: RigId;
 }
 
 /** Passive and rewind callouts: the bot slides in with the passive's name and what it did. */
-export function CutIn({ ev, rig, skin, onDone }: { ev: GameEvent; rig: RigId; skin?: string; onDone: () => void }) {
+export function CutIn({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: RigId; skin?: string; hold?: number; onDone: () => void }) {
   const mine = ev.owner === 'p1';
   const name = ev.kind === 'rewind' ? RIGS[rig].passiveName : ev.text.split(':')[0];
   return (
-    <div className={`cutin ${ev.kind} ${ev.owner ?? ''}`} role="status" onClick={onDone}>
+    <div className={`cutin ${ev.kind} ${ev.owner ?? ''}`} role="status" onClick={onDone} style={hold ? { ['--hold' as string]: `${hold}ms` } : undefined}>
       <span className="ci-bot"><Bot rig={rig} color={mine ? undefined : RIVAL_COLOR} skin={mine ? skin : undefined} mood="hype" size={120} flip={!mine} /></span>
       <div className="ci-text">
         <small>{mine ? 'Your passive' : 'Rival passive'} · {RIGS[rig].name}</small>
         <b>{name}</b>
         <p>{ev.detail ?? ev.text}</p>
+        <em className="ci-tap">Tap to continue</em>
       </div>
     </div>
   );

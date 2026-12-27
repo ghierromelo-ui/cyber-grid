@@ -28,7 +28,7 @@ const TURN_SECONDS = 30;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How fast a turn plays out. Normal is deliberately slow enough to read every step. */
-const SPEED_X: Record<Speed, number> = { slow: 2.1, normal: 1.5, fast: 0.75 };
+const SPEED_X: Record<Speed, number> = { slow: 3.2, normal: 2.4, fast: 1.2 };
 const SPEED_NEXT: Record<Speed, Speed> = { slow: 'normal', normal: 'fast', fast: 'slow' };
 /** Events worth a line in the end-of-turn recap. */
 const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive']);
@@ -137,6 +137,8 @@ export function MatchScreen(props: MatchProps) {
   const [searching, setSearching] = useState(!tutorial);
   const intro = searching;
   const [turnFx, setTurnFx] = useState<number | null>(null);
+  /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
+  const holdMs = (k: GameEvent['kind']) => (HOLD[k] ?? 1100) * SPEED_X[speed];
   const [revealFx, setRevealFx] = useState(0);
   const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
   const [acting, setActing] = useState<{ who: PlayerId; n: number } | null>(null);
@@ -216,7 +218,7 @@ export function MatchScreen(props: MatchProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ev]);
-  useEffect(() => { if (!acting) return; const id = setTimeout(() => setActing(null), 2000); return () => clearTimeout(id); }, [acting]);
+  useEffect(() => { if (!acting || paused) return; const id = setTimeout(() => setActing(null), 1400 * SPEED_X[speed]); return () => clearTimeout(id); }, [acting, paused, speed]);
 
   // ── Rival plans (hidden) and may Overclock at the start of each planning phase ──
   useEffect(() => {
@@ -297,7 +299,7 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (!playback || paused) return;
     const e = playback.events[playback.idx];
-    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + (HOLD[e.kind] ?? 1100)) * SPEED_X[speed];
+    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + holdMs(e.kind));
     const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -482,7 +484,7 @@ export function MatchScreen(props: MatchProps) {
     : `Tap a card, then a tile. A card costs Bandwidth ◆ and adds its Power ⚡ to your score. Most Power after turn 5 wins.`;
 
   return (
-    <main ref={mainRef} className={`match lv-${section} ${playback ? 'resolving' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
+    <main ref={mainRef} className={`match lv-${section} ${playback ? 'resolving' : ''} ${paused ? 'is-paused' : ''} ${tutorial ? 'tut' : ''} ${planning && !tutorial && timeLeft <= 10 ? 'hurry' : ''}`}>
       <Backdrop level={section} />
       <div className="col">
         <div className="col-a">
@@ -692,8 +694,8 @@ export function MatchScreen(props: MatchProps) {
         <h2>Live feed</h2>
         <Feed turns={liveFeed} live={!!playback} />
       </aside>
-      {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
-      {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} hold={holdMs('fuse')} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {inspect && inspectInfo && (() => {
         const hc = inspect.kind === 'card' && inspect.uid ? handCard(inspect.uid) : undefined;
