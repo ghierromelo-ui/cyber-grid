@@ -6,11 +6,16 @@ import { audio } from './audio';
 import { Bot } from './Bot';
 import { CardBack } from './CardBack';
 import { CardFace } from './CardView';
-import { EVENTS, activeEvent } from './missions';
+import { EVENTS, activeEvent, featuredEvent } from './missions';
+import { RIG_BANNER } from './Events';
 import { MasteryTrack } from './MasteryTrack';
 import { TRACKS, masteryOf, pendingLevels, progress, trackFor } from './mastery';
 import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from './profile';
 import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type ShopCategory, type ShopItem } from './shop';
+
+/** Items from the latest content drop, shown first on the Featured shelf. */
+const NEW_ARRIVALS = ['board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
+  'frame-visor', 'frame-rail', 'skin-striker-midnight', 'skin-aegis-cobalt', 'banner-skyline', 'emblem-z', 'emblem-target'];
 
 export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event';
 const CATS: { id: ShopCat; label: string }[] = [
@@ -121,12 +126,14 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
   };
 
   // Featured spotlight: this week's event exclusive, else the rarest thing you can buy now.
-  const ev = activeEvent(now);
+  const ev = activeEvent(now), fe = featuredEvent(now);
   const shelf = CATALOG.filter((i) => i.category !== 'rig');
   const order = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
-  const spot = shelf.find((i) => i.event === ev.id && entitlement(w, i) === 'locked')
+  const spot = [...shelf].filter((i) => i.event === fe.id && entitlement(w, i) === 'locked').sort((a, b) => order[a.rarity ?? 'common'] - order[b.rarity ?? 'common'])[0]
+    ?? shelf.find((i) => i.event === ev.id && entitlement(w, i) === 'locked')
     ?? [...shelf].filter((i) => entitlement(w, i) === 'available').sort((a, b) => order[a.rarity ?? 'common'] - order[b.rarity ?? 'common'])[0];
-  const picks = shelf.filter((i) => i.price && entitlement(w, i) === 'available' && !deals.includes(i) && i !== spot).sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 6);
+  const fresh = NEW_ARRIVALS.map((id) => shelf.find((i) => i.id === id)).filter((i): i is ShopItem => !!i && i !== spot && !deals.includes(i));
+  const picks = shelf.filter((i) => i.price && entitlement(w, i) === 'available' && !deals.includes(i) && i !== spot && !fresh.includes(i)).sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 6);
   const list = cat === 'event' ? shelf.filter((i) => i.source === 'event') : shelf.filter((i) => i.category === cat);
   const mReady = masteryReady(profile);
 
@@ -138,10 +145,11 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
         {offers.map((it) => {
           const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
           return (
-            <section key={it.id} className={`rigoffer ${st} r-${r}`}>
+            <section key={it.id} className={`rigoffer ${st} r-${r} ${RIG_BANNER[r] ? 'has-art' : ''}`}>
+              {RIG_BANNER[r] && <img className="ro-art" src={RIG_BANNER[r]!.still} alt="" aria-hidden="true" />}
               <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
               <div>
-                <span className="p-kicker">{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
+                <span className="p-kicker">{fe.rig === r ? '★ Featured this week · ' : ''}{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
                 <h3>{RIGS[r].name}</h3>
                 <p>{it.desc}</p>
                 {st === 'available' ? (
@@ -206,7 +214,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
               <span className="spot-shine" aria-hidden="true" />
               <span className="spot-prev"><Preview item={spot} big /></span>
               <div className="spot-text">
-                <span className="p-kicker">{spot.source === 'event' ? `This week's event exclusive · ${ev.name}` : 'Spotlight'}</span>
+                <span className="p-kicker">{spot.source === 'event' ? `Event exclusive · ${EVENTS.find((e) => e.id === spot.event)?.name ?? ev.name}` : 'Spotlight'}</span>
                 <h3>{spot.name}</h3>
                 <span className="si-rar">{RARITY_LABEL[spot.rarity ?? 'common']}</span>
                 <p>{spot.desc}</p>
@@ -214,12 +222,18 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
               </div>
             </section>
           )}
+          {rigOffers(false)}
+          {fresh.length > 0 && (
+            <section aria-labelledby="new-title">
+              <div className="sec-head"><h3 id="new-title">New arrivals</h3><span className="dim small">ZENITH-05 and SALVAGE-04 launch looks</span></div>
+              <div className="shopgrid">{fresh.map((i) => <Item key={i.id} item={i} tag="New" />)}</div>
+            </section>
+          )}
           <MasteryPromo />
           <section className="deals" aria-labelledby="deals-title">
             <div className="sec-head"><h3 id="deals-title">Daily deals</h3><span className="deal-clock">{Math.round(DEAL_OFF * 100)}% off · new deals in {hoursToMidnight(now)}h</span></div>
             <div className="shopgrid">{deals.map((d) => <Item key={d.id} item={d} tag={`−${Math.round(DEAL_OFF * 100)}%`} />)}</div>
           </section>
-          {rigOffers(false)}
           {picks.length > 0 && (
             <section aria-labelledby="picks-title">
               <div className="sec-head"><h3 id="picks-title">Within reach</h3><span className="dim small">Cheapest things you can buy next</span></div>

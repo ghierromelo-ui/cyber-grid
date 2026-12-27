@@ -1,3 +1,4 @@
+import { featuredEvent } from './missions';
 import { useEffect, useRef, useState } from 'react';
 import { createMatch, createTutorialMatch, newReplayLog, PRESETS, RIGS, replayFinal, type MatchResult, type MatchRules, type MatchState, type ReplayLog, type RigId, type Telemetry } from '../engine';
 import { Hub, Onboard, normTab, type Tab } from './Hub';
@@ -23,7 +24,13 @@ type Hot = { snapshot: (fn: () => unknown) => void };
 const hot = (globalThis as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 /** The Rival is one of the other Rigs (every Rig can appear as a Rival, unlocked or not). */
-const rivalFor = (r: RigId, seed: number): RigId => { const others = (Object.keys(RIGS) as RigId[]).filter((x) => x !== r); return others[seed % others.length]; };
+/** Matchmade Rival Rig. During a featured Rig event, that Rig shows up 2 times in 5. */
+const rivalFor = (r: RigId, seed: number): RigId => {
+  const others = (Object.keys(RIGS) as RigId[]).filter((x) => x !== r);
+  const spot = featuredEvent(new Date()).rig;
+  if (spot && spot !== r && (seed >>> 3) % 5 < 2) return spot;
+  return others[seed % others.length];
+};
 /** Resolve a hub request into a concrete setup (matchmaking for Ladder and Sandbox). */
 function resolveSetup(p: Profile, l: SavedLoadout, req: PlayRequest): MatchSetup {
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;

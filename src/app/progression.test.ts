@@ -8,7 +8,7 @@ import queueSchema from '../../schemas/timing-queue.schema.json';
 import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
 import { credFor, dustFor, shardsFor } from './economy';
-import { EVENTS, activeEvent, activeMissions, applyMatch, claim, isOffMeta, weekKey } from './missions';
+import { EVENTS, FEATURED_EVENTS, WEEKLY_EVENTS, activeEvent, activeMissions, applyMatch, claim, featuredEvent, isOffMeta, masteryBoost, weekKey } from './missions';
 import { CATALOG, DEAL_OFF, dailyDeals, priceOf, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
@@ -111,9 +111,10 @@ describe('Cred economy', () => {
 describe('missions', () => {
   const now = new Date(2026, 11, 21);
   const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 1, stasis: 0, detonations: 0, rewound: false, offMeta: true };
-  it('4 dailies + 4 weeklies, stable per date, never needing a locked Rig', () => {
+  it('10 dailies + 8 weeklies, stable per date, never needing a locked Rig', () => {
     const a = activeMissions(now, ['striker', 'aegis']);
-    expect(a.daily).toHaveLength(4); expect(a.weekly).toHaveLength(4);
+    expect(a.daily).toHaveLength(10); expect(a.weekly).toHaveLength(8);
+    expect(new Set(a.daily.map((m) => m.id)).size).toBe(10);
     expect(activeMissions(now, ['striker', 'aegis'])).toEqual(a);
     expect([...a.daily, ...a.weekly].some((m) => m.needsRig)).toBe(false);
     expect(weekKey(now)).toBe('2026-12-21'); // a Monday
@@ -147,22 +148,61 @@ describe('missions', () => {
   });
 });
 
-describe('weekly events', () => {
-  it('one event a week, rotating through every event, tiers reset next week', () => {
-    const mondays = [0, 1, 2, 3].map((k) => new Date(2026, 11, 21 + 7 * k));
+describe('weekly and featured events', () => {
+  const mondays = [0, 1, 2, 3, 4, 5].map((k) => new Date(2026, 11, 21 + 7 * k));
+  const all = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 2, stasis: 0, detonations: 0, rewound: false, offMeta: true,
+    power: 40, margin: 12, flushes: 3, uninstalls: 2 };
+  it('one weekly event a week, rotating through all of them; tiers reset next week', () => {
     const ids = mondays.map((d) => activeEvent(d).id);
-    expect(new Set(ids.slice(0, 3)).size).toBe(3);
-    expect(ids[3]).toBe(ids[0]);
+    expect(new Set(ids.slice(0, 5)).size).toBe(WEEKLY_EVENTS.length);
+    expect(ids[5]).toBe(ids[0]);
     expect(activeEvent(new Date(2026, 11, 27)).id).toBe(ids[0]); // Sunday: same week
     const now = mondays[0], ev = activeEvent(now);
-    const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 2, stasis: 0, detonations: 0, rewound: false, offMeta: true };
-    let st = applyMatch(undefined, sum, now, ['striker', 'aegis']);
-    for (let i = 0; i < 6; i++) st = applyMatch(st, sum, now, ['striker', 'aegis']);
+    let st = applyMatch(undefined, all, now, ['striker', 'aegis']);
+    for (let i = 0; i < 16; i++) st = applyMatch(st, all, now, ['striker', 'aegis']);
+    for (const t of ev.tiers) expect(st.progress[t.id], t.id).toBe(t.goal);
     const last = ev.tiers[ev.tiers.length - 1];
     const c = claim(st, last.id, now, ['striker', 'aegis']);
     expect(c.cred).toBe(last.reward);
     expect(c.item).toBe(last.item);
-    expect(applyMatch(c.state, { ...sum, won: false, finished: false, fuses: 0 }, mondays[1], ['striker', 'aegis']).claimed).toHaveLength(0);
+    expect(applyMatch(c.state, { ...all, won: false, finished: false, fuses: 0, flushes: 0, uninstalls: 0, power: 0 }, mondays[1], ['striker', 'aegis']).claimed).toHaveLength(0);
+  });
+  it('a featured Rig event runs beside it: ZENITH-05, SALVAGE-04 and STRIKER-01 mastery in turn', () => {
+    const f = mondays.slice(0, 3).map((d) => featuredEvent(d).rig);
+    expect(new Set(f)).toEqual(new Set(['zenith', 'salvage', 'striker']));
+    expect(FEATURED_EVENTS.every((e) => e.tiers.length === 6)).toBe(true);
+  });
+  it('featured tiers that need the Rig do not move until it is unlocked; the early ones pay toward it', () => {
+    const zen = FEATURED_EVENTS.find((e) => e.rig === 'zenith')!;
+    const day = mondays.find((d) => featuredEvent(d).id === zen.id)!;
+    const asZenith = { ...all, rig: 'zenith' as const, rival: 'zenith' as const, chargeSpent: 4, fused: ['zenith-ray'] };
+    const locked = applyMatch(undefined, asZenith, day, ['striker', 'aegis']);
+    expect(locked.progress['f-zen-1']).toBe(1); // beat a ZENITH-05 rival: anyone can
+    for (const t of zen.tiers.filter((x) => x.needsRig)) expect(locked.progress[t.id] ?? 0).toBe(0);
+    const open = applyMatch(undefined, asZenith, day, ['striker', 'aegis', 'zenith']);
+    expect(open.progress['f-zen-5']).toBe(4);
+    expect(open.progress['f-zen-6']).toBe(1);
+    const free = zen.tiers.filter((t) => !t.needsRig).reduce((a, t) => a + t.reward, 0);
+    expect(free).toBeGreaterThanOrEqual(400);
+  });
+  it('STRIKER-01 Mastery XP is boosted only during Blade Mastery week', () => {
+    const str = mondays.find((d) => featuredEvent(d).rig === 'striker')!;
+    const other = mondays.find((d) => featuredEvent(d).rig !== 'striker')!;
+    expect(masteryBoost(str, 'striker')).toBe(1.5);
+    expect(masteryBoost(str, 'aegis')).toBe(1);
+    expect(masteryBoost(other, 'striker')).toBe(1);
+  });
+  it('claiming dailies counts toward the "claim N dailies" weeklies', () => {
+    const d = mondays.map((m) => ({ m, a: activeMissions(m, ['striker', 'aegis']) })).find((x) => x.a.weekly.some((w) => w.metric === 'dailiesClaimed'));
+    if (!d) return;
+    let st = applyMatch(undefined, all, d.m, ['striker', 'aegis']);
+    for (let i = 0; i < 6; i++) st = applyMatch(st, all, d.m, ['striker', 'aegis']);
+    const ready = d.a.daily.find((m) => (st.progress[m.id] ?? 0) >= m.goal)!;
+    const w = d.a.weekly.find((x) => x.metric === 'dailiesClaimed')!;
+    expect(claim(st, ready.id, d.m, ['striker', 'aegis']).state.progress[w.id]).toBe(1);
+  });
+  it('event items exist and are event-only', () => {
+    for (const e of EVENTS) for (const t of e.tiers) if (t.item) expect(itemById(t.item)?.event, t.item).toBe(e.id);
   });
 });
 

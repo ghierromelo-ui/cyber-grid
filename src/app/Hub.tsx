@@ -19,7 +19,8 @@ import { Decks } from './Decks';
 import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
-import { activeMissions, claim, freshState, type MissionDef } from './missions';
+import { activeMissions, claim, freshState, tierLocked, type MissionDef } from './missions';
+import { FeaturedHead, FeaturedReveal } from './Events';
 import { TAGLINE_MAX, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
@@ -108,32 +109,43 @@ const missionState = (profile: Profile, now = new Date()) => {
   const ready = (m: MissionDef) => (st.progress[m.id] ?? 0) >= m.goal && !st.claimed.includes(m.id);
   return { st, rigs, ...act, ready, count: (l: MissionDef[]) => l.filter(ready).length };
 };
-export const readyMissions = (p: Profile) => { const m = missionState(p); return m.count(m.daily) + m.count(m.weekly) + m.count(m.event.tiers); };
+export const readyMissions = (p: Profile) => { const m = missionState(p); return m.count(m.daily) + m.count(m.weekly) + m.count(m.event.tiers) + m.count(m.featured.tiers); };
 
-function MissionCard({ m, profile, save }: { m: MissionDef; profile: Profile; save: (p: Profile) => void }) {
+/** Claim one mission: Cred, plus its exclusive item if it has one. */
+function claimInto(profile: Profile, id: string): { p: Profile; cred: number } {
+  const c = claim(profile.missions, id, new Date(), rigsOf(profile));
+  if (!c.cred) return { p: profile, cred: 0 };
+  let p: Profile = { ...profile, missions: c.state, cred: profile.cred + c.cred };
+  if (c.item) p = withWallet(p, shopReduce(walletOf(p), { type: 'grant', id: c.item }).wallet);
+  return { p, cred: c.cred };
+}
+
+function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Profile; save: (p: Profile) => void; onShop?: () => void }) {
   const { st, rigs } = missionState(profile);
+  const locked = tierLocked(m, rigs);
   const prog = Math.min(m.goal, st.progress[m.id] ?? 0);
   const claimed = st.claimed.includes(m.id);
   const ready = prog >= m.goal && !claimed;
   const item = m.item ? itemById(m.item) : null;
   return (
-    <li className={`mcard ${claimed ? 'claimed' : ready ? 'ready' : ''}`}>
+    <li className={`mcard ${claimed ? 'claimed' : ready ? 'ready' : locked ? 'locked' : ''}`}>
       <div className="mc-main">
         <span className="m-text">{m.text}</span>
+        {locked && <span className="m-lock">🔒 Needs {RIGS[m.needsRig!].name}</span>}
         {item && <span className="m-item">Exclusive: {item.name}</span>}
         <span className="m-bar" aria-hidden="true"><i style={{ width: `${(prog / m.goal) * 100}%` }} /></span>
       </div>
       <div className="mc-side">
         <span className="m-prog">{prog}/{m.goal}</span>
-        {claimed ? <span className="m-done">✓ Claimed</span> : (
+        {claimed ? <span className="m-done">✓ Claimed</span> : locked && onShop ? (
+          <button className="m-unlock" id={`unlock-${m.id}`} onClick={onShop}>Unlock<small>+{m.reward}</small></button>
+        ) : (
           <button className={ready ? 'primary m-claim' : 'm-reward'} disabled={!ready} id={`claim-${m.id}`}
             onClick={() => {
-              const c = claim(profile.missions, m.id, new Date(), rigs);
+              const c = claimInto(profile, m.id);
               if (!c.cred) return;
               audio.sfx('buff');
-              let p: Profile = { ...profile, missions: c.state, cred: profile.cred + c.cred };
-              if (c.item) p = withWallet(p, shopReduce(walletOf(p), { type: 'grant', id: c.item }).wallet);
-              save(p);
+              save(c.p);
             }}>
             {ready ? `Claim +${m.reward}` : `+${m.reward}`}
           </button>
@@ -144,31 +156,53 @@ function MissionCard({ m, profile, save }: { m: MissionDef; profile: Profile; sa
 }
 
 type MSub = 'daily' | 'weekly' | 'event';
-function MissionsTab({ profile, save, sub, setSub }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void }) {
+function MissionsTab({ profile, save, sub, setSub, onShop }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void; onShop: () => void }) {
   const ms = missionState(profile);
   const now = new Date();
   const days = 7 - ((now.getDay() + 6) % 7);
   const hours = 24 - now.getHours();
-  const list = sub === 'daily' ? ms.daily : sub === 'weekly' ? ms.weekly : ms.event.tiers;
+  const list = sub === 'daily' ? ms.daily : ms.weekly;
+  const readyNow = list.filter(ms.ready);
+  const claimedN = list.filter((m) => ms.st.claimed.includes(m.id)).length;
+  const claimAll = () => {
+    let p = profile, total = 0;
+    for (const m of readyNow) { const c = claimInto(p, m.id); p = c.p; total += c.cred; }
+    if (!total) return;
+    audio.sfx('buff');
+    save(p);
+  };
+  const evCount = ms.count(ms.event.tiers) + ms.count(ms.featured.tiers);
   return (
     <div className="pg">
       <header className="pg-head">
         <h2>Missions</h2>
-        <p className="dim">Clear missions to earn Cred for new Rigs and cosmetics.</p>
+        <p className="dim">Ten new dailies every day, eight weeklies and two events. Cred buys new Rigs and cosmetics.</p>
       </header>
       <Seg id="ms" value={sub} set={setSub} items={[
         { id: 'daily', label: 'Daily', badge: ms.count(ms.daily) },
         { id: 'weekly', label: 'Weekly', badge: ms.count(ms.weekly) },
-        { id: 'event', label: 'Event', badge: ms.count(ms.event.tiers) },
+        { id: 'event', label: 'Events', badge: evCount },
       ]} />
       {sub === 'event' ? (
-        <section className="evhead" id="event">
-          <span className="p-kicker">Weekly event · {days === 1 ? 'last day' : `${days} days left`}</span>
-          <h3>{ms.event.name}</h3>
-          <p>{ms.event.blurb} The final reward is a cosmetic you can only earn here.</p>
-        </section>
-      ) : <p className="resets dim small">{sub === 'daily' ? `New dailies in ${hours} h` : `New weeklies in ${days} ${days === 1 ? 'day' : 'days'}`}</p>}
-      <ul className="mlist">{list.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} />)}</ul>
+        <>
+          <FeaturedHead ev={ms.featured} days={days} owned={!ms.featured.rig || ms.rigs.includes(ms.featured.rig)} cred={profile.cred} onShop={onShop} />
+          <ul className="mlist">{ms.featured.tiers.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} onShop={onShop} />)}</ul>
+          <section className="evhead" id="event">
+            <span className="p-kicker">Weekly event · {days === 1 ? 'last day' : `${days} days left`}</span>
+            <h3>{ms.event.name}</h3>
+            <p>{ms.event.blurb} Some rewards are cosmetics you can only earn here.</p>
+          </section>
+          <ul className="mlist">{ms.event.tiers.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} />)}</ul>
+        </>
+      ) : (
+        <>
+          <div className="m-summary">
+            <span className="dim small">{claimedN}/{list.length} claimed · {sub === 'daily' ? `new dailies in ${hours} h` : `new weeklies in ${days} ${days === 1 ? 'day' : 'days'}`}</span>
+            {readyNow.length > 1 && <button className="primary sm" id="claim-all" onClick={claimAll}>Claim all (+{readyNow.reduce((a, m) => a + m.reward, 0)})</button>}
+          </div>
+          <ul className="mlist">{list.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} />)}</ul>
+        </>
+      )}
     </div>
   );
 }
@@ -297,9 +331,9 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
   // Rig Mastery Lv 1 (Boot-Log): Mastery Frame and Live Damage Counter in the lobby.
   const bootLog = !!trackFor(rig) && hasUnlock(profile, bootLogId(rig));
   const ms = missionState(profile);
-  const ready = ms.count(ms.daily) + ms.count(ms.weekly) + ms.count(ms.event.tiers);
+  const ready = ms.count(ms.daily) + ms.count(ms.weekly) + ms.count(ms.event.tiers) + ms.count(ms.featured.tiers);
   const next = [...ms.daily, ...ms.weekly].find((m) => !ms.st.claimed.includes(m.id) && !ms.ready(m));
-  const evDone = ms.event.tiers.filter((m) => ms.st.claimed.includes(m.id)).length;
+  const evDone = ms.featured.tiers.filter((m) => ms.st.claimed.includes(m.id)).length;
   const tips = info.tips;
   const line = !profile.tutorialDone ? greet : tip === 0 ? greet : tips[(tip - 1) % tips.length];
   // After a rank-up, the ladder opens by itself and plays the climb.
@@ -316,6 +350,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
           <button className="iconbtn" aria-label="Dismiss" onClick={() => { setNudgeOff(true); try { localStorage.setItem('cybergrid.bindNudge', '1'); } catch { /* */ } }}>✕</button>
         </div>
       )}
+      {profile.tutorialDone && <FeaturedReveal ev={ms.featured} week={ms.st.week} onOpen={() => go('missions', 'event')} />}
       <div className="h-strip">
         <button className={`hs-rank ${rankReady ? 'ready' : ''}`} id="rank-chip" onClick={() => setRoad(true)} aria-label={`Pulse Ladder: ${rankLabel(ladder)}.${rankReady ? ` ${rankReady} rank rewards to claim.` : ''} Open the ladder`}>
           <RankBadge l={ladder} size={34} />
@@ -327,9 +362,9 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
           <small>Missions</small>{ready > 0 && <em className="badge">{ready}</em>}
           {!ready && next && <span className="m-bar" aria-hidden="true"><i style={{ width: `${(Math.min(next.goal, ms.st.progress[next.id] ?? 0) / next.goal) * 100}%` }} /></span>}
         </button>
-        <button className="hs-chip ev" id="q-event" onClick={() => go('missions', 'event')} aria-label={`Event ${ms.event.name}: ${evDone} of ${ms.event.tiers.length} rewards claimed`}>
+        <button className={`hs-chip ev fe r-${ms.featured.rig ?? 'striker'}`} id="q-event" onClick={() => go('missions', 'event')} aria-label={`Featured event ${ms.featured.name}: ${evDone} of ${ms.featured.tiers.length} rewards claimed`}>
           <svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M16 4 L19.5 12 L28 12.5 L21.5 18 L23.5 27 L16 22 L8.5 27 L10.5 18 L4 12.5 L12.5 12 Z" /></svg>
-          <small>Event</small><span className="tiers" aria-hidden="true">{ms.event.tiers.map((m, k) => <i key={m.id} className={k < evDone ? 'on' : ''} />)}</span>
+          <small>{ms.featured.rig ? RIGS[ms.featured.rig].name : 'Event'}</small><span className="tiers" aria-hidden="true">{ms.featured.tiers.map((m, k) => <i key={m.id} className={k < evDone ? 'on' : ''} />)}</span>
         </button>
       </div>
 
@@ -688,7 +723,7 @@ export function Hub(props: {
         </nav>
         <div className="screen" key={tab}>
           {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
-          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} />}
+          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} link={props.link} />}

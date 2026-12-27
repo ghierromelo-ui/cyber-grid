@@ -27,7 +27,7 @@ import { TickCtx, TickNum, type TickTiming } from './TickNum';
 import { withPayoffs, type PEvent } from './payoffs';
 import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs, type Speed } from './battlePrefs';
 
-const TURN_SECONDS = 30;
+const TURN_SECONDS = 60;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How fast a turn plays out. Normal is deliberately slow enough to read every step. */

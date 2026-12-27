@@ -45,7 +45,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
           <li><b>Hands.</b> You start with 4 cards (STRIKER-01 starts with 5) and draw 1 more each turn. You can hold 8 (SALVAGE-04: 6).</li>
           <li><b>FLUSH or UNINSTALL (optional).</b> Tap a card in hand and press <b>FLUSH</b> to put it at the bottom of your deck and draw the top card: your first FLUSH each match is free, then it costs 1 Bandwidth, one per turn. Tap one of your Modules on the grid and press <b>UNINSTALL</b> (1 Bandwidth) to scrap it for good: its tile is free for a card that same turn. A Module in enemy Stasis can't be uninstalled.</li>
           <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card, press Place it, then tap a tile. The cyan number on a card is its cost, the gold number its Power.</li>
-          <li><b>Lock in.</b> Both players choose in secret. You have 30 seconds.</li>
+          <li><b>Lock in.</b> Both players choose in secret. You have 60 seconds.</li>
           <li><b>Reveal.</b> Everything resolves at once, in this order:</li>
         </ol>
         <div className="order">

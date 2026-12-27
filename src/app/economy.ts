@@ -67,10 +67,25 @@ export interface MatchSummary {
   /** Your final Grid Power, and your lead over the Rival (negative when behind). */
   power?: number;
   margin?: number;
+  /** Modules you played (ids, repeats kept), your FLUSHes, UNINSTALLs, ZENITH Charges spent, SALVAGE Scrap used. */
+  played?: string[];
+  flushes?: number;
+  uninstalls?: number;
+  chargeSpent?: number;
+  scrapUsed?: number;
+  /** Chain-Fuses you landed, by fuse id. */
+  fused?: string[];
+  /** The Rival's Rig, and the Rig Mastery XP this match earned (0 when the Rig has no track). */
+  rival?: RigId;
+  masteryXp?: number;
 }
 
-export function summarise(r: MatchResult, rig: RigId, t: Telemetry | undefined, offMeta: boolean, mode?: RewardMode): MatchSummary {
+export function summarise(r: MatchResult, rig: RigId, t: Telemetry | undefined, offMeta: boolean, mode?: RewardMode,
+  extra: Pick<MatchSummary, 'played' | 'rival' | 'masteryXp'> = {}): MatchSummary {
   return {
+    ...extra,
+    flushes: t?.flush?.p1 ?? 0, uninstalls: t?.uninstall?.p1 ?? 0, chargeSpent: t?.chargeSpent?.p1 ?? 0,
+    scrapUsed: t?.scrapConsumed?.p1 ?? 0, fused: t?.fused?.p1 ?? [],
     mode, power: r.scores.p1, margin: r.scores.p1 - r.scores.p2,
     rig, won: r.winner === 'p1', finished: !(r.reason === 'disconnect' && r.winner === 'p2'), stakes: r.stakes, overclock: r.overclock ?? r.stakes,
     fuses: t?.fuses.p1 ?? 0, stasis: t?.stasis.p1 ?? 0, detonations: t?.detonations.p1 ?? 0,

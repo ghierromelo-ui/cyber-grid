@@ -2715,3 +2715,57 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .tut-recap{text-align:left;margin:4px 0 14px;padding-left:22px;display:grid;gap:6px;font-size:15px;line-height:1.35}
 .tut-recap b{color:var(--gold)}
 @media (prefers-reduced-motion: reduce){.tut-spot,.tut-act{animation:none}.tut-bubble{animation:none}}
+
+/* ── Content update: ZENITH-05 / SALVAGE-04 cosmetics ── */
+.banner-zenith-burst{background:linear-gradient(180deg,rgba(6,4,20,.15),rgba(6,4,20,.55)),url('./assets/banners/zenith-banner.webp') 62% 40%/cover no-repeat!important}
+.banner-salvage-rail{background:linear-gradient(180deg,rgba(6,4,20,.15),rgba(6,4,20,.55)),url('./assets/banners/salvage-banner.webp') 40% 40%/cover no-repeat!important}
+.banner-skyline{background:linear-gradient(180deg,#0b0f2e 0%,#141a4a 55%,#2a0d2a 100%)!important;position:relative}
+.banner-skyline::after{content:'';position:absolute;inset:auto 0 0 0;height:38%;pointer-events:none;opacity:.55;
+  background:repeating-linear-gradient(90deg,#05071a 0 18px,transparent 18px 22px,#05071a 22px 34px,transparent 34px 40px),linear-gradient(0deg,rgba(255,216,107,.25),transparent)}
+.board.theme-skyline{background:linear-gradient(180deg,rgba(4,6,24,.72),rgba(4,6,24,.82)),url('./assets/banners/zenith-banner.webp') 70% 60%/cover!important;box-shadow:0 0 0 3px #ff3b4a,0 0 26px rgba(255,59,74,.45)}
+.board.theme-railyard{background:linear-gradient(180deg,rgba(4,14,30,.7),rgba(4,14,30,.8)),url('./assets/banners/salvage-banner.webp') 75% 50%/cover!important;box-shadow:0 0 0 3px #ff6ad5,0 0 26px rgba(95,240,255,.4)}
+.board.theme-overvolt{background:linear-gradient(135deg,#1c1a02,#0b0a20 60%,#211d03)!important;box-shadow:0 0 0 3px #ffe14a,0 0 22px rgba(255,225,74,.6);animation:overvolt 1.6s steps(2) infinite}
+@keyframes overvolt{50%{box-shadow:0 0 0 3px #fff38a,0 0 34px rgba(255,225,74,.85)}}
+:is(body.foil-crimson,.foil-crimson) .card{box-shadow:0 0 0 3px #ff3b4a,0 0 16px rgba(255,59,74,.6);animation:crimson-foil 1.8s ease-in-out infinite}
+@keyframes crimson-foil{50%{box-shadow:0 0 0 3px #ffb43d,0 0 22px rgba(255,90,60,.75)}}
+.portrait.frame-visor{box-shadow:0 0 0 3px #ff3b4a,0 0 0 6px #ffb43d,0 0 26px rgba(255,59,74,.5)}
+.portrait.frame-rail{box-shadow:0 0 0 3px #ff6ad5,0 0 0 6px #5ff0ff,0 0 26px rgba(255,106,213,.45)}
+@media(prefers-reduced-motion:reduce){.board.theme-overvolt,:is(body.foil-crimson,.foil-crimson) .card{animation:none}}
+
+/* ── Featured Rig events ── */
+.ev-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#05061a}
+.ev-portrait{position:relative;overflow:hidden;background:radial-gradient(80% 90% at 70% 30%,rgba(255,90,110,.45),transparent 60%),linear-gradient(135deg,#3a0b1a,#0b0d3a)}
+.ev-portrait img{position:absolute;right:6%;bottom:-6%;height:112%;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
+.fehead{display:grid;gap:12px;padding:12px;border-radius:20px;background:var(--glass);border:1px solid rgba(255,216,107,.55);box-shadow:0 0 28px rgba(255,216,107,.15)}
+.fehead.r-zenith{border-color:rgba(255,59,74,.6);box-shadow:0 0 30px rgba(255,59,74,.22)}
+.fehead.r-salvage{border-color:rgba(255,106,213,.6);box-shadow:0 0 30px rgba(95,240,255,.2)}
+.fe-copy{display:grid;gap:6px;padding:0 4px 4px}
+.fe-copy .p-kicker{color:var(--gold)}
+.fe-copy h3{font-size:24px;font-style:italic;text-transform:uppercase;margin:0;line-height:1.1}
+.fe-copy p{margin:0;color:var(--dim)}
+.fe-goal{display:grid;gap:8px;margin-top:4px;padding:10px 12px;border-radius:12px;background:rgba(255,216,107,.08);border:1px solid rgba(255,216,107,.3)}
+.fe-goal b{color:var(--gold)}
+.fe-goal .primary{justify-self:start}
+.fe-boost{justify-self:start;font-weight:800;color:#0a0f5c;background:var(--gold);border-radius:999px;padding:4px 12px;font-size:14px}
+@media(min-width:760px){.fehead{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}}
+.mcard.locked{border-style:dashed;opacity:.85}
+.m-lock{display:block;font-size:13px;font-weight:700;color:#ffb43d;margin-top:2px}
+.m-unlock{display:grid;place-items:center;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #ffb43d;background:rgba(255,180,61,.12);color:#ffb43d;font-weight:800}
+.m-unlock small{font-size:12px;color:var(--dim);font-weight:600}
+.m-summary{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 8px;min-height:36px}
+.hs-chip.fe.r-zenith{border-color:rgba(255,59,74,.7)}
+.hs-chip.fe.r-salvage{border-color:rgba(255,106,213,.7)}
+.rigoffer.has-art{position:relative;overflow:hidden;isolation:isolate}
+.rigoffer .ro-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;opacity:.42;filter:saturate(1.1)}
+.rigoffer.has-art::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,8,40,.25),rgba(6,8,40,.85) 55%)}
+.fereveal{display:grid;place-items:center;padding:16px;background:rgba(2,4,30,.82);z-index:90}
+.fer-card{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:22px;background:#0b0f45;border:2px solid var(--gold);box-shadow:0 0 50px rgba(255,216,107,.35);animation:tut-in .35s cubic-bezier(.2,.9,.3,1.2) both}
+.fereveal.r-zenith .fer-card{border-color:#ff3b4a;box-shadow:0 0 60px rgba(255,59,74,.45)}
+.fereveal.r-salvage .fer-card{border-color:#ff6ad5;box-shadow:0 0 60px rgba(95,240,255,.35)}
+.fer-card .ev-art{border-radius:20px 20px 0 0}
+.fer-copy{display:grid;gap:8px;padding:14px 18px 18px}
+.fer-copy .p-kicker{color:var(--gold);letter-spacing:.12em}
+.fer-copy h2{margin:0;font-size:28px;font-style:italic;text-transform:uppercase;line-height:1.05}
+.fer-copy p{margin:0;color:var(--dim)}
+.fer-prize b{color:var(--gold)}
+.fer-copy .row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}

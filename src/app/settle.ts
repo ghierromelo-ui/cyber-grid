@@ -4,7 +4,7 @@ import { tallyFuses } from './fuseWatch';
 import { credFor, dustFor, shardsFor, summarise, type CredLine } from './economy';
 import { applyKernelMatch, kernelLevel, type KernelGain } from './kernel';
 import { applyShards, rollSeason, updateMmr, type LadderState } from './ladder';
-import { isOffMeta } from './missions';
+import { isOffMeta, masteryBoost } from './missions';
 import { freshBreach, type BreachNode, type ModeId } from './modes';
 import { recordMatch, type Profile, type SavedLoadout } from './profile';
 import { addXp, matchXp, overclockTurnWins, pendingLevels, trackFor, withDamage, type RewardDef, type XpLine } from './mastery';
@@ -112,6 +112,12 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
       mode: x.mode, won, finished, streakBefore: p0.stats.streak, fuses: x.fuses,
       passive: x.tel?.passive?.p1, ocTurns: overclockTurnWins(x.log, track.surges.overclockTurn.tags),
     });
+    const boost = masteryBoost(now, track.rig);
+    if (boost > 1 && xp.total > 0) {
+      const extra = Math.round(xp.total * (boost - 1));
+      xp.lines = [...xp.lines, { label: `Event bonus (${boost}x)`, xp: extra } as XpLine];
+      xp.total += extra;
+    }
     const up = addXp(p, track.rig, xp.total);
     p = up.profile;
     if (finished && r.reason === 'score') p = withDamage(p, track.rig, r.scores.p1);
@@ -122,7 +128,8 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
   p = { ...p, fuseStats: tallyFuses(p.fuseStats, x.tel, { p1: x.loadout.rig, p2: x.rival }, r.winner) };
 
   const credTotal = cred.reduce((a, l) => a + l.amount, 0);
-  const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals), x.mode);
+  const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals), x.mode,
+    { played: playedModules(x.log), rival: x.rival, masteryXp: mastery?.xp ?? 0 });
   p = recordMatch(p, {
     at: now.getTime(), rig: x.loadout.rig, rival: x.rival, outcome, reason: r.reason, you: r.scores.p1, them: r.scores.p2,
     stakes: r.stakes, cred: credTotal, credLines: cred, fuses: x.fuses, rewound: r.rewound === 'p1', replay: x.log,

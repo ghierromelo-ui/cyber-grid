@@ -10,7 +10,8 @@ import {
   type LeaderRow,
 } from '../net/backend';
 import { RIG_PORTRAIT } from '../app/rigArt';
-import { FREE_RIGS } from '../app/shop';
+import { FREE_RIGS, itemById } from '../app/shop';
+import { FEATURED_EVENTS, featuredEvent } from '../app/missions';
 import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
@@ -28,7 +29,13 @@ const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge') };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp' };
+/** Banner loops for the live-events strip. */
+const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
+  zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },
+  salvage: { loop: './media/salvage-banner-loop.mp4', still: './media/salvage-banner.webp' },
+  striker: { loop: '', still: still('striker-dash') },
+};
 const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
 /** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */
 const RIG_ORDER = Object.keys(RIGS) as RigId[];
@@ -190,6 +197,33 @@ function DemoBoard() {
         })}
       </div>
       <span className="s-demo-tag">{step < 4 ? `Turn ${step + 1} · deploy` : fused ? (cleared ? 'OMNI-BLADE clears the row' : 'CHAIN-FUSE!') : 'Reveal'}</span>
+    </div>
+  );
+}
+
+function LiveEvents() {
+  const now = new Date();
+  const live = featuredEvent(now).id;
+  const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (
+    <div className="s-events">
+      {FEATURED_EVENTS.map((e) => {
+        const a = e.rig ? EVENT_ART[e.rig] : undefined;
+        const prize = e.tiers[e.tiers.length - 1];
+        return (
+          <article key={e.id} className={`s-event rv ${e.id === live ? 'live' : ''} r-${e.rig}`}>
+            <span className="s-event-art">
+              {a?.loop && !reduce
+                ? <video src={a.loop} poster={a.still} autoPlay muted loop playsInline preload="none" aria-hidden="true" />
+                : a && <img src={a.still} alt="" loading="lazy" />}
+            </span>
+            <span className="s-chip">{e.id === live ? '● Live this week' : 'Coming up'}</span>
+            <h3>{e.name}</h3>
+            <p>{e.blurb}</p>
+            <small className="s-dim">Six tiers · top prize, earned only here: <b>{prize?.item ? itemById(prize.item)?.name : 'exclusive look'}</b></small>
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -364,7 +398,7 @@ export function Site() {
   }, [acct.session]);
   const season = seasonAt(new Date());
   const counts = { modules: COLLECTIBLE.length, fuses: FUSES.length };
-  const nav = [['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const nav = [['#events', 'Events'], ['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
     <>
@@ -416,6 +450,12 @@ export function Site() {
         {/* Newest frame */}
         <Section id="reveal" kicker="New frame" title={<>A new challenger <span>has jacked in.</span></>} lead="ZENITH-05 holds its fire to charge up, then burns whole rows and columns off the grid. Watch the reveal.">
           <Reveal />
+        </Section>
+
+        {/* Live events */}
+        <Section id="events" kicker="Live events" title={<>Something new <span>every week.</span></>}
+          lead="A featured frame event runs every week beside a weekly event, plus ten daily missions and eight weeklies. Finish the early tiers to earn Cred toward the new frames; the final tiers pay out looks you can only earn there.">
+          <LiveEvents />
         </Section>
 
         {/* How to play */}
@@ -473,7 +513,8 @@ export function Site() {
             {[
               ['Pulse Ladder rewards', 'Every rank from 2 to 100 pays out once per season. Tier starts unlock titles like Packet Sniffer and Kernel Breaker.'],
               ['Mastery pass', '30 free levels per frame: emotes, visors, palettes, titles and a master chassis. Claim them in the Shop.'],
-              ['Daily & weekly missions', 'Fresh goals every day and week, from ladder wins to landing big Chain-Fuses.'],
+              ['Ten dailies, eight weeklies', 'Ten fresh missions every day and eight every week, from FLUSH streaks to beating the newest frames. Claim them all in one tap.'],
+              ['Featured events', 'ZENITH-05, SALVAGE-04 and STRIKER-01 Blade Mastery take turns in the spotlight, each with six tiers and exclusive banners, skins and emblems.'],
               ['A shop with no price tags in dollars', 'Skins, foils, arena themes and emblems, all bought with Cred you win in matches. Daily deals at 30% off.'],
             ].map(([t, d]) => <div key={t} className="s-earn-i rv"><h3>{t}</h3><p>{d}</p></div>)}
           </div>

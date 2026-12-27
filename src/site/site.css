@@ -328,3 +328,17 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
 .s-reveal-media:not(.on)::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 60% at 50% 50%, transparent, rgba(5, 6, 28, .45)); pointer-events: none; }
 .s-reveal-play { position: absolute; inset: 0; margin: auto; z-index: 1; }
 .s-reveal-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* Live events */
+.s-events { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.s-event { padding: 0 22px 22px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--edge); position: relative; overflow: hidden; }
+.s-event.live { border-color: var(--gold); box-shadow: 0 0 34px rgba(255, 216, 107, .25); }
+.s-event.r-zenith.live { border-color: #ff3b4a; box-shadow: 0 0 34px rgba(255, 59, 74, .3); }
+.s-event.r-salvage.live { border-color: #ff6ad5; box-shadow: 0 0 34px rgba(255, 106, 213, .28); }
+.s-event-art { display: block; margin: 0 -22px 16px; aspect-ratio: 16 / 9; background: #05061a; overflow: hidden; }
+.s-event-art video, .s-event-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.s-event.live .s-chip { background: var(--gold); color: #0a0f5c; }
+.s-event h3 { font-size: 22px; margin: 12px 0 8px; }
+.s-event p { margin: 0 0 12px; color: #d6dcff; font-size: 15px; }
+.s-event small { font-size: 13px; }
+@media (max-width: 900px) { .s-events { grid-template-columns: 1fr; } }
