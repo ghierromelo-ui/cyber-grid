@@ -23,6 +23,7 @@ import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
 import { Matchmaking } from './Matchmaking';
 import { BattleCardView } from './BattleCard';
 import { TickCtx, TickNum, type TickTiming } from './TickNum';
+import { withPayoffs, type PEvent } from './payoffs';
 import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs, type Speed } from './battlePrefs';
 
 const TURN_SECONDS = 30;
@@ -52,7 +53,7 @@ const sigMove = (rig: RigId): BotAction => SIG_ACTION[rig];
 /** Tile centre in % of the board, for beams drawn over it. */
 const tileXY = (t: TileId) => ({ x: (((t - 1) % 3) * 2 + 1) * (100 / 6), y: (Math.floor((t - 1) / 3) * 2 + 1) * (100 / 6) });
 
-interface Playback { before: MatchState; after: MatchState; events: GameEvent[]; idx: number }
+interface Playback { before: MatchState; after: MatchState; events: PEvent[]; idx: number }
 type Inspect = { kind: 'card'; defId: string; uid?: string } | { kind: 'unit'; uid: string } | null;
 
 /** How a bot owned by `me` feels about an event. */
@@ -140,6 +141,8 @@ export function MatchScreen(props: MatchProps) {
   const [turnFx, setTurnFx] = useState<number | null>(null);
   /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
   const holdMs = (k: GameEvent['kind']) => (HOLD[k] ?? 1100) * SPEED_X[speed];
+  /** A combo payoff gets a longer beat than a plain buff: celebrate, count, then score. */
+  const holdOf = (e: PEvent) => e.payoff ? Math.min(4400, 2700 + 550 * (e.payoff.length - 1)) * SPEED_X[speed] : holdMs(e.kind);
   const [revealFx, setRevealFx] = useState(0);
   const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
   const [acting, setActing] = useState<{ who: PlayerId; n: number } | null>(null);
@@ -200,6 +203,11 @@ export function MatchScreen(props: MatchProps) {
     const stinger = ev.kind === 'fuse' && ev.owner === 'p1' && props.looks?.stinger ? 'turbine' as const : null;
     const fx = stinger ?? SFX[ev.kind];
     if (fx) audio.sfx(fx);
+    if ((ev as PEvent).payoff && !reduced) {
+      const mine = (ev as PEvent).beneficiary === 'p1';
+      setTimeout(() => audio.sfx(mine ? 'reveal' : 'debuff'), 120);
+      if (mine) setTimeout(() => audio.sfx('buff'), 0.36 * holdOf(ev as PEvent));
+    }
     const px = SHAKE[ev.kind];
     if (px) shake(px, ev.kind === 'fuse' ? 'main' : 'board');
     if (ev.kind === 'fuse' && !reduced) {
@@ -269,7 +277,7 @@ export function MatchScreen(props: MatchProps) {
     rec({ t: 'turn', p1: plan.map((x) => ({ ...x })), p2: aiPlan.current.plays.map((x) => ({ ...x })) });
     fuseCount.current += res.events.filter((e) => e.kind === 'fuse' && e.owner === 'p1').length;
     setPlan([]); setSelected(null); setCryoFor(null); setInspect(null);
-    setPlayback({ before: match, after: res.state, events: res.events, idx: 0 });
+    setPlayback({ before: match, after: res.state, events: withPayoffs(match, res.events), idx: 0 });
     audio.sfx('lock'); audio.sfx('reveal');
     setRevealFx((n) => n + 1);
     if (tutorial) setStepIdx((i) => i + 1);
@@ -300,7 +308,7 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (!playback || paused) return;
     const e = playback.events[playback.idx];
-    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + holdMs(e.kind));
+    const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + holdOf(e));
     const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -431,10 +439,16 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => () => audio.setSection('menu'), []);
   useEffect(() => { if (result) audio.sfx(result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'blocked'); }, [result]);
 
+  // ── A payoff step right after this one: until it plays, those cards show their old Power ──
+  const pending = playback && ev && !ev.payoff ? playback.events[playback.idx + 1]?.payoff : undefined;
+  const pendingPow = useMemo(() => new Map((pending ?? []).map((c) => [c.uid, c.from])), [pending]);
+  const pendingSum = useMemo(() => { const z = { p1: 0, p2: 0 }; for (const c of pending ?? []) z[c.owner] += c.to - c.from; return z; }, [pending]);
+  const sourceTiles = ev?.payoff && playback ? (playback.events.slice(0, playback.idx).reverse().find((e) => !e.payoff)?.tiles ?? []) : [];
   // ── Power changes on the lit tiles, for floating numbers ──
   const deltas = useMemo(() => {
     const m = new Map<TileId, { d: number; from: number; to: number }>();
     if (!playback || !ev?.frame) return m;
+    if (ev.payoff) { for (const c of ev.payoff) m.set(c.tile, { d: c.to - c.from, from: c.from, to: c.to }); return m; }
     let prev: MatchState = playback.before;
     for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
     for (const t of ev.tiles) {
@@ -447,17 +461,18 @@ export function MatchScreen(props: MatchProps) {
   const scoreDelta = useMemo(() => {
     const z = { p1: 0, p2: 0 };
     if (!playback || !ev?.frame) return z;
+    if (ev.payoff) { for (const c of ev.payoff) z[c.owner] += c.to - c.from; return z; }
     let prev: MatchState = playback.before;
     for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
     const a = scores(prev), b = scores(view);
-    return { p1: b.p1 - a.p1, p2: b.p2 - a.p2 };
-  }, [playback, ev, view]);
+    return { p1: b.p1 - a.p1 - pendingSum.p1, p2: b.p2 - a.p2 - pendingSum.p2 };
+  }, [playback, ev, view, pendingSum]);
   // The event banner sits at the bottom of the board unless that would cover a counting Power.
   const hitTiles = deltas.size ? [...deltas.keys()] : ev?.tiles ?? [];
   const bannerTop = hitTiles.some((t) => t >= 7) && !hitTiles.some((t) => t <= 3);
   // Counting: the hit lands, a beat later the card's Power counts, then the score.
-  const hold = ev ? holdMs(ev.kind) : 0;
-  const tick: TickTiming = playback && !reduced ? { delay: hold * 0.22, span: hold * 0.3, paused } : { delay: 0, span: 0 };
+  const hold = ev ? holdOf(ev) : 0;
+  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : 0.22), span: hold * 0.3, paused } : { delay: 0, span: 0 };
   const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
   const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
 
@@ -521,7 +536,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b></span>
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b></span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -529,7 +544,7 @@ export function MatchScreen(props: MatchProps) {
               <span className={`sb-lead ${sc.p1 > sc.p2 ? 'p1' : sc.p2 > sc.p1 ? 'p2' : ''}`}>{lead}</span>
             </div>
             <div className="sb-side p2">
-              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
+              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
                 <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span></span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
@@ -550,13 +565,14 @@ export function MatchScreen(props: MatchProps) {
                   legalFor.includes(t) ? 'legal' : '', cryoOpts.includes(t) ? 'cryo-opt' : '', target ? 'cryo-target' : '',
                   inspect?.kind === 'unit' && u?.uid === inspect.uid ? 'inspected' : '',
                   coachTiles.includes(t) && !q ? 'coach' : '',
+                  sourceTiles.includes(t) && !ev?.tiles.includes(t) ? 'source' : '', lit && ev?.payoff ? `payoff ${ev.beneficiary}` : '',
                 ].join(' ');
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
                     aria-label={`Tile ${t}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
 >
                     <span className="tnum">{t}</span>
-                    {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} /></span>}
+                    {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
                     {u && lit && ev?.kind === 'place' && <span className="flipout" key={`fo${playback?.idx}`}><CardBack id={backOf(u.owner)} /></span>}
                     {!u && facedown.has(t) && <span className={`fdown n${facedown.get(t)!.length}`}>{facedown.get(t)!.map((p) => <CardBack key={p} id={backOf(p)} className={p} />)}</span>}
                     {!u && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
@@ -714,6 +730,18 @@ export function MatchScreen(props: MatchProps) {
         <Feed turns={liveFeed} live={!!playback} />
       </aside>
       {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} hold={holdMs('fuse')} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {ev?.payoff && !reduced && (() => {
+        const total = ev.payoff.reduce((a, c) => a + Math.abs(c.to - c.from), 0);
+        const mine = ev.beneficiary === 'p1';
+        const one = ev.payoff.length === 1 ? ev.payoff[0] : null;
+        return (
+          <div className={`payoffx ${ev.beneficiary}`} key={`po${playback?.idx}`} aria-hidden="true">
+            <small>{mine ? (ev.payoff.length > 1 ? `Combo ×${ev.payoff.length}` : 'Combo!') : 'Rival combo'}</small>
+            <b>+{total}<i>⚡</i></b>
+            <span>{one ? `${one.name} · ${one.why}` : ev.payoff.map((c) => `${c.name} ${c.to > c.from ? '+' : '−'}${Math.abs(c.to - c.from)}`).join(' · ')}</span>
+          </div>
+        );
+      })()}
       {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {inspect && inspectInfo && (() => {

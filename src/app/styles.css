@@ -2600,3 +2600,26 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .sb-delta{top:50%;translate:0 -50%;font-size:14px}
 .sb-side.p1 .sb-delta{right:auto;left:calc(100% + 4px)}
 .sb-side.p2 .sb-delta{left:auto;right:calc(100% + 4px)}
+
+/* ── Combo payoffs: the card that caused it glows, a stamp celebrates, then the Power counts ── */
+.tile.source{box-shadow:0 0 0 3px #fff,0 0 22px #5ff0ff,0 0 44px rgba(95,240,255,.6)!important;z-index:4;animation:src-charge .5s ease-in-out infinite alternate}
+@keyframes src-charge{to{box-shadow:0 0 0 3px #fff,0 0 34px #5ff0ff,0 0 70px rgba(95,240,255,.8)}}
+.tile.lit.payoff.p1{box-shadow:0 0 0 3px var(--mint),0 0 26px var(--mint)!important}
+.tile.lit.payoff.p2{box-shadow:0 0 0 3px var(--pink),0 0 26px var(--pink)!important}
+.payoffx{position:fixed;left:50%;top:30%;z-index:52;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;text-align:center;
+  padding:10px 22px 12px;border-radius:18px;background:radial-gradient(120% 140% at 50% 0%,rgba(61,255,197,.35),rgba(4,7,44,.92) 70%);border:2px solid var(--mint);
+  box-shadow:0 0 30px rgba(61,255,197,.55),0 18px 40px rgba(0,0,0,.5);animation:po-in var(--hold,2700ms) cubic-bezier(.2,1.2,.3,1) forwards;max-width:min(88vw,420px)}
+.payoffx.p2{background:radial-gradient(120% 140% at 50% 0%,rgba(255,63,134,.35),rgba(30,4,20,.92) 70%);border-color:var(--pink);box-shadow:0 0 30px rgba(255,63,134,.5),0 18px 40px rgba(0,0,0,.5)}
+.payoffx small{font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:13px;color:var(--mint)}
+.payoffx.p2 small{color:#ffb3cf}
+.payoffx b{font-size:clamp(40px,12vw,64px);line-height:1;font-style:italic;color:#fff;text-shadow:0 0 18px var(--mint),0 4px 0 #0a1070}
+.payoffx.p2 b{text-shadow:0 0 18px var(--pink),0 4px 0 #5a0a30}
+.payoffx b i{font-style:normal;font-size:.55em;color:var(--gold);margin-left:4px;vertical-align:.35em}
+.payoffx span{font-size:14px;font-weight:700;color:#e8f6ff}
+@keyframes po-in{0%{opacity:0;scale:.3;rotate:-6deg}7%{opacity:1;scale:1.18;rotate:2deg}13%{scale:1;rotate:0deg}30%{opacity:1;scale:1;translate:-50% -50%}
+  42%{opacity:.92;scale:.62;translate:-50% -170%}86%{opacity:.92;scale:.62;translate:-50% -170%}100%{opacity:0;scale:.6;translate:-50% -170%}}
+.is-paused .payoffx,.is-paused .tile.source{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.payoffx{animation:none}.tile.source{animation:none}}
+/* Stamp: pop, hold, then gone before the Power starts counting (36% of the step). */
+.payoffx{top:42%}
+@keyframes po-in{0%{opacity:0;scale:.3;rotate:-6deg}6%{opacity:1;scale:1.18;rotate:2deg}11%{scale:1;rotate:0deg}28%{opacity:1;scale:1}35%{opacity:0;scale:1.08}100%{opacity:0;scale:1.08}}

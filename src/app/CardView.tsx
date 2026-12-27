@@ -15,8 +15,8 @@ export function CardFace({ defId, className = '' }: { defId: string; className?:
   );
 }
 
-export function UnitFace({ s, u }: { s: MatchState; u: Unit }) {
-  const p = power(s, u);
+export function UnitFace({ s, u, hold }: { s: MatchState; u: Unit; hold?: number }) {
+  const p = hold ?? power(s, u);
   const base = printedPower(u);
   const shielded = isIndestructible(s, u) || isUndebuffable(s, u);
   const disabled = u.ongoingDisabled;
