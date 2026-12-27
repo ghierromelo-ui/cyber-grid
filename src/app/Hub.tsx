@@ -26,6 +26,7 @@ import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { Shop, masteryReady, type ShopCat } from './Shop';
 import { PaintSheet } from './Customize';
 import { EditProfileSheet, StyleView } from './ProfileStyle';
+import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs } from './battlePrefs';
 import { freeRigs, itemById, shopReduce } from './shop';
 import { watchStatus } from './fuseWatch';
 
@@ -530,6 +531,7 @@ function RecordView({ profile }: { profile: Profile }) {
 function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profile: Profile; save: (p: Profile | null) => void; mode: LinkMode; saving: boolean; status: string; onLogout: () => void; onEdit: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const snd = useAudioSettings();
+  const bp = useBattlePrefs();
   return (
     <>
       <section className="panel">
@@ -541,6 +543,13 @@ function SettingsView({ save, mode, saving, status, onLogout, onEdit }: { profil
         <span className="p-kicker">Sound</span>
         <label className="toggle"><span>Music</span><input type="checkbox" id="set-music" checked={snd.music} onChange={() => { audio.unlock(); audio.setMusic(!snd.music); }} /></label>
         <label className="toggle"><span>Sound effects</span><input type="checkbox" id="set-sfx" checked={snd.sfx} onChange={() => { audio.unlock(); audio.setSfx(!snd.sfx); audio.sfx('tap'); }} /></label>
+      </section>
+      <section className="panel">
+        <span className="p-kicker">Battle</span>
+        <label className="toggle"><span>Turn recaps<small className="dim"> · a summary after each turn</small></span><input type="checkbox" id="set-recaps" checked={bp.recaps} onChange={() => setBattlePrefs({ recaps: !bp.recaps })} /></label>
+        <div className="row set-speed" role="radiogroup" aria-label="Battle speed"><span>Battle speed</span>
+          {SPEEDS.map((v) => <button key={v} type="button" role="radio" aria-checked={bp.speed === v} id={`set-speed-${v}`} className={`chip ${bp.speed === v ? 'on' : ''}`} onClick={() => setBattlePrefs({ speed: v })}>{SPEED_NAME[v]}</button>)}
+        </div>
       </section>
       <section className="panel">
         <span className="p-kicker">Account</span>

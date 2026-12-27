@@ -27,9 +27,9 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       <section>
         <h3>Tips</h3>
         <ul className="tips">
-          <li>Tap or hover over any card or tile to see its full text and how its Power adds up.</li>
-          <li>The ☰ menu during a match has Your cards (hand, what's left in your deck, and your discards), the battle speed and Abort.</li>
-          <li>Each turn plays out step by step, then a recap shows what changed. Use Pause or the speed button if it moves too fast.</li>
+          <li>The grid shows no card text. Tap a card in your hand, or a Module on the grid, to bring it up full screen: its art, cost, Power, what it does and how its Power adds up.</li>
+          <li>The bottom bar has Abort on the left, your Bandwidth orb in the middle and Lock in on the right. The ☰ menu has Your cards (hand, what's left in your deck, and your discards), the battle speed, the Live feed and turn recaps on or off.</li>
+          <li>Each turn plays out step by step, then a recap shows what changed (turn recaps off in the ☰ menu or Profile › Settings). Use Pause or the speed button if it moves too fast.</li>
           <li>Contest the centre: tile 5 touches the most neighbours.</li>
           <li>Save Giga-Core for Turn 5, on a tile with few empty neighbours.</li>
         </ul>
@@ -43,7 +43,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
         <ol className="steps">
           <li><b>Get Bandwidth.</b> You get Bandwidth equal to the turn number: 1, 2, 3, 4, then 5 (CHRONO-07 always has at least 2). Unspent Bandwidth is lost.</li>
           <li><b>Hands.</b> You start with 4 cards (STRIKER-01 starts with 5) and draw 1 more each turn.</li>
-          <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card and then a tile. The hex on a card is its cost, the yellow number its Power.</li>
+          <li><b>Place Modules.</b> Drag cards from your hand onto empty tiles, or tap a card, press Place it, then tap a tile. The cyan number on a card is its cost, the gold number its Power.</li>
           <li><b>Lock in.</b> Both players choose in secret. You have 30 seconds.</li>
           <li><b>Reveal.</b> Everything resolves at once, in this order:</li>
         </ol>
