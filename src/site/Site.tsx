@@ -24,8 +24,8 @@ const still = (n: string) => `./media/still-${n}.webp`;
 const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
-const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('gears'), breach: still('breach'), port: still('duo') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), chrono: still('chrono-gears') };
+const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash') };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge') };
 const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
 /** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */
 const RIG_ORDER = Object.keys(RIGS) as RigId[];

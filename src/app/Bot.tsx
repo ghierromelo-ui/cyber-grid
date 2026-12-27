@@ -9,7 +9,6 @@ import aegisArt from './assets/aegis.webp';
 import aegisStand from './assets/aegis-stand.webp';
 import aegisWin from './assets/aegis-win.webp';
 import aegisLose from './assets/aegis-lose.webp';
-import chronoMain from './assets/chrono-main.webp';
 import chronoStand from './assets/chrono-stand.webp';
 import chronoFight from './assets/chrono-fight.webp';
 import chronoWin from './assets/chrono-win.webp';
@@ -164,29 +163,29 @@ function BladeFrame({ k, color, pose, palette, visor }: { k: Kit; color: string;
 }
 
 
-// ── CHRONO-07: the player's own character art, brought to life ──
-// Faces right as drawn. Five illustrations: main (back view, used for the Home
-// hero and the shop), profile stand, battle stance, victory and defeat.
-// Measured point in the viewBox: the spinning compass in the battle pose (141, 62).
+// ── CHRONO-07: the player's own character art ──
+// Horned time-hacker in a long coat, casting holo-glyphs. Faces right as drawn.
+// Four illustrations: stand, battle (palm thrust), victory and defeat.
+// Measured point in the viewBox: the glowing palm in the battle pose (110, 31).
+const CHRONO_BOX = { x: 14, y: -12, width: 132, height: 176 };
 function Chrono({ k, color, pose }: { k: Kit; color: string; pose: Pose }) {
   return (
     <>
       <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
-      {pose === 'lose' && <image className="art defeat" href={chronoLose} x={21.7} y={3.1} width={115.2} height={172.8} />}
-      {pose === 'win' && <image className="art victory" href={chronoWin} x={19.1} y={-9.8} width={115.2} height={172.8} />}
-      {pose === 'stand' && <image className="art stand" href={chronoStand} x={19.1} y={-9.8} width={115.2} height={172.8} />}
-      {pose === 'hero' && <image className="art stand" href={chronoMain} x={22.9} y={-7.2} width={112.8} height={169.2} />}
+      {pose === 'lose' && <image className="art defeat" href={chronoLose} {...CHRONO_BOX} />}
+      {pose === 'win' && <image className="art victory" href={chronoWin} {...CHRONO_BOX} />}
+      {pose === 'stand' && <image className="art stand" href={chronoStand} {...CHRONO_BOX} />}
       <g className="battlepose">
-        <image className="art" href={chronoFight} x={-39.3} y={17.9} width={220.5} height={147} />
-        <circle className="compassglow" cx={141} cy={62} r={9} fill="none" stroke={k.E} strokeWidth={1.6} filter={k.glow} />
+        <image className="art" href={chronoFight} {...CHRONO_BOX} />
+        <circle className="compassglow" cx={110} cy={31} r={9} fill="none" stroke={k.E} strokeWidth={1.6} filter={k.glow} />
       </g>
-      {(pose === 'stand' || pose === 'hero') && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
-      {/* signature move: Epoch Fracture, a time ring bursting from the compass */}
+      {pose === 'stand' && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Epoch Fracture, a time ring bursting from the palm */}
       <g className="warpfx" aria-hidden="true">
-        <circle className="wring" cx={141} cy={62} r={14} fill="none" stroke={k.E} strokeWidth={3} filter={k.glow} />
-        <circle className="wring w2" cx={141} cy={62} r={14} fill="none" stroke="#fff" strokeWidth={1.5} />
-        <path className="wcrack" d="M141 62 L128 48 L120 52 L106 38 M141 62 L126 76 L114 74 L102 88 M141 62 L152 80 L150 94" stroke="#fff" strokeWidth={2} fill="none" filter={k.glow} />
-        <path className="wcrack" d="M141 62 L150 44 L158 40" stroke={tint(color, 0.4)} strokeWidth={2} fill="none" filter={k.glow} />
+        <circle className="wring" cx={110} cy={31} r={14} fill="none" stroke={k.E} strokeWidth={3} filter={k.glow} />
+        <circle className="wring w2" cx={110} cy={31} r={14} fill="none" stroke="#fff" strokeWidth={1.5} />
+        <path className="wcrack" d="M110 31 L124 18 L134 22 L148 8 M110 31 L128 40 L140 38 L156 50 M110 31 L118 50 L116 64" stroke="#fff" strokeWidth={2} fill="none" filter={k.glow} />
+        <path className="wcrack" d="M110 31 L102 14 L96 8" stroke={tint(color, 0.4)} strokeWidth={2} fill="none" filter={k.glow} />
       </g>
     </>
   );
@@ -234,11 +233,11 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
   const color = c ?? RIG_COLOR[rig];
   const uid = 'b' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const k = kit(uid, color);
-  // 'hero' is CHRONO's main illustration; the other rigs show their battle art there.
-  const p: Pose = pose === 'hero' && rig !== 'chrono' ? 'battle' : pose;
+  // 'hero' (the Home stage) shows each rig's battle art.
+  const p: Pose = pose === 'hero' ? 'battle' : pose;
   const up = mood === 'win' || mood === 'hype';
   return (
-    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p === 'hero' ? 'stand pose-hero' : p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} key={`${skin ?? ''}|${palette ?? ''}|${visor ?? ''}`} style={skin ? { filter: skin } : undefined}>
+    <svg className={`bot r-${rig} m-${mood} ${flip ? 'flip' : ''} ${action ? `act-${action}` : ''} pose-${p}`} viewBox="0 -6 160 170" width={size} height={(size * 170) / 160} role="img" aria-label={label ?? `Bot is ${mood}`} key={`${skin ?? ''}|${palette ?? ''}|${visor ?? ''}`} style={skin ? { filter: skin } : undefined}>
       <Defs uid={uid} color={color} />
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}

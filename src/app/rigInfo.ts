@@ -53,9 +53,9 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
   },
   chrono: {
     title: 'Clock-frame Tactician',
-    bio: 'Time-control navi with an hourglass core. It freezes the Rival\'s best play, sets traps that go off later, and can rewind a lost final turn once.',
+    bio: 'Horned time-hacker navi in a long coat, casting holo-glyphs from an open palm. It freezes the Rival\'s best play, sets traps that go off later, and can rewind a lost final turn once.',
     move: 'Epoch Fracture',
-    moveText: 'Spins its clock-ring and cracks the moment open in a burst of frozen time. Your bot casts it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    moveText: 'Thrusts out an open palm and cracks the moment open in a ring of frozen time. Your bot casts it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
     ratings: [['Power', 3], ['Defense', 3], ['Control', 4], ['Combo', 4]],
     passiveTiles: [2, 5, 6],
     tips: [
