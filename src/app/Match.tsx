@@ -296,8 +296,14 @@ export function MatchScreen(props: MatchProps) {
     const has = (defId?: string, tile?: TileId) => plan.some((p) => handCardDef(p.cardUid) === defId && (tile == null || p.tile === tile));
     const done = step.do === 'select' ? (selected != null && handCardDef(selected) === step.card) || has(step.card)
       : step.do === 'place' ? has(step.card, step.tile)
-      : step.do === 'overclock' ? match.stakes >= 2 : false;
+      : step.do === 'overclock' ? match.stakes >= 2
+      : step.do === 'open' ? inspect?.kind === 'card' && inspect.defId === step.card
+      : step.do === 'flush' ? me.flushTurn === match.turn
+      : step.do === 'open-tile' ? inspect?.kind === 'unit' && view.units[inspect.uid]?.tile === step.tile
+      : step.do === 'uninstall' ? purge === step.tile : false;
     if (done) setStepIdx((i) => i + 1);
+    // Closed the card viewer before pressing its button: go back to "open the card".
+    else if ((step.do === 'flush' || step.do === 'uninstall') && !inspect) setStepIdx((i) => i - 1);
   });
 
   const lockIn = useCallback(() => {
@@ -445,7 +451,8 @@ export function MatchScreen(props: MatchProps) {
     audio.sfx('tap');
     if (!c) return;
     if (tutorial) {
-      const want = step?.do === 'select' || step?.do === 'place' ? step.card : null;
+      if ((step?.do === 'open' || step?.do === 'flush') && c.defId === step.card) { setInspect({ kind: 'card', defId: c.defId, uid }); return; }
+      const want = step?.do === 'select' || step?.do === 'place' || step?.do === 'open' ? step.card : null;
       if (!want) return flash(step?.do === 'next' ? 'Read the tip, then press Next.' : 'Follow the tip in the bubble.');
       if (c.defId !== want) return flash(`Tap ${moduleDef(want).name}: it is the glowing card.`);
       setSelected(uid);
@@ -491,8 +498,8 @@ export function MatchScreen(props: MatchProps) {
   const cryoSource = cryoFor ? plan.find((p) => p.cardUid === cryoFor) : null;
   const cryoOpts = cryoSource ? cryoTargets(cryoSource.tile) : [];
   const legalFor = selected || drag ? TILES.filter(tileFree) : [];
-  const coachTiles = coach?.do === 'place' ? [coach.tile!] : [];
-  const coachCards = coach?.do === 'select' ? [coach.card!] : [];
+  const coachTiles = coach?.do === 'place' || coach?.do === 'open-tile' ? [coach.tile!] : [];
+  const coachCards = coach?.do === 'select' || coach?.do === 'open' ? [coach.card!] : [];
 
   const result = match.phase === 'ended' && !playback ? match.result : null;
   // Master Chassis (Ascendant Solar-Prime): a finisher when you win at the Turn-5 scan.
@@ -820,13 +827,14 @@ export function MatchScreen(props: MatchProps) {
         const u = inspect.kind === 'unit' ? view.units[inspect.uid] : undefined;
         const fc = hc ? flushCost(match, 'p1', hc.uid) : 0;
         const fWhy = hc ? canFlush(match, 'p1', hc.uid, spent) : null;
-        const flushAlt = hc && planning && !tutorial && !plannedCards.has(hc.uid) ? {
+        const tutFlush = tutorial && coach?.do === 'flush' && hc?.defId === coach.card;
+        const flushAlt = hc && planning && (!tutorial || tutFlush) && !plannedCards.has(hc.uid) ? {
           label: fc ? 'FLUSH ◆1' : 'FLUSH · free',
           disabled: !!fWhy,
           note: fWhy ?? `FLUSH: to the bottom of your deck, draw the top card${fc ? '' : ' (first one free)'}. One per turn.`,
           onClick: () => doFlush(hc.uid),
         } : undefined;
-        const mineOnGrid = u && u.owner === 'p1' && planning && !tutorial && !playback;
+        const mineOnGrid = u && u.owner === 'p1' && planning && (!tutorial || (coach?.do === 'uninstall' && u.tile === coach.tile)) && !playback;
         const uWhy = mineOnGrid ? canUninstall(match, 'p1', u.tile) : null;
         const uc = mineOnGrid ? uninstallCost(match, 'p1') : 0;
         const purgeAct = mineOnGrid ? (purge === u.tile ? {
@@ -841,7 +849,7 @@ export function MatchScreen(props: MatchProps) {
           <BattleCardView defId={defId} owner={inspectInfo.owner} onClose={close}
             power={u ? Math.max(0, power(view, u)) : undefined} lines={inspectInfo.lines}
             alt={flushAlt}
-            action={purgeAct ?? (hc && planning && !plannedCards.has(hc.uid) ? {
+            action={purgeAct ?? (hc && planning && !tutFlush && !plannedCards.has(hc.uid) ? {
               label: cost > left ? `Needs ◆${cost}` : 'Place it',
               disabled: cost > left,
               note: cost > left ? `You have ${left} Bandwidth left this turn. It costs ${cost}.` : 'Then tap a glowing tile on the grid.',
@@ -853,7 +861,7 @@ export function MatchScreen(props: MatchProps) {
       {drag && handCard(drag.uid) && (
         <div className="card dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true"><CardFace defId={handCard(drag.uid)!.defId} /></div>
       )}
-      {coach && turnFx === null && !searching && (
+      {coach && turnFx === null && !searching && (!inspect || coach.do === 'flush' || coach.do === 'uninstall') && (
         <TutorialCoach step={coach} idx={stepIdx} scores={{ you: sc.p1, rival: sc.p2 }} waiting={match.phase === 'overclock-response'}
           onNext={() => setStepIdx((i) => i + 1)} onSkip={props.onExit} />
       )}
@@ -970,7 +978,7 @@ export function MatchScreen(props: MatchProps) {
             <div className="r-bot"><Bot rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={130} pose={result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'battle'} /></div>
             <h2 id="r-title" className="r-title">{(tutorial ? 'Trained!' : result.winner === 'p1' ? 'Victory' : result.winner === 'draw' ? 'Draw' : 'Defeat').split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</h2>
             <p className="why">
-              {tutorial ? 'You know how to play. Here is everything in five lines:' :
+              {tutorial ? 'You know how to play. Here is everything in six lines:' :
                 result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival aborted.' : 'You aborted.') :
                 result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : `Final Grid Power after Turn ${lastTurn(match)}.`}
             </p>
@@ -986,6 +994,7 @@ export function MatchScreen(props: MatchProps) {
                 <li>Both players play <b>at the same time</b>, then everything flips at once.</li>
                 <li>Cards change their <b>neighbours</b>. A card at 0 Power is destroyed.</li>
                 <li>Three matching pieces in a line make a <b>Chain-Fuse</b>. <b>Overclock</b> doubles the stakes.</li>
+                <li><b>FLUSH</b> swaps a card in your hand for a new one. <b>UNINSTALL</b> clears your own card off a tile so you can play a better one there.</li>
               </ol>
             )}
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}

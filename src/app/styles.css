@@ -2688,7 +2688,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @media (orientation: landscape) and (max-height: 600px){.bcv.has-alt .bcv-card{width:calc((100dvh - 80px) * .75)}}
 
 /* ── Tutorial coach: spotlight + bubble ── */
-.tutlayer{position:fixed;inset:0;z-index:70;pointer-events:none}
+.tutlayer{position:fixed;inset:0;z-index:84;pointer-events:none}
 .tut-dim{position:absolute;inset:0;background:rgba(2,4,30,.62)}
 .tut-spot{position:absolute;border-radius:14px;box-shadow:0 0 0 200vmax rgba(2,4,30,.62),0 0 0 3px var(--gold),0 0 26px 6px rgba(255,216,107,.55);
   transition:left .3s ease,top .3s ease,width .3s ease,height .3s ease;animation:tut-spot 1.3s ease-in-out infinite alternate}

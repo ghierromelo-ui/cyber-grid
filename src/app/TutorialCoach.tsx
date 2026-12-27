@@ -10,7 +10,7 @@ function selectorsFor(f: TutorialFocus): string[] {
   if (f.startsWith('power:')) return [`.hand .card[data-def="${f.slice(6)}"] .pow`];
   return ({
     board: ['.board'], score: ['.scoreboard'], turns: ['.turnbar .turn', '.turnbar .pips'], hand: ['.hand'],
-    bandwidth: ['.bworb'], lock: ['#lock'], overclock: ['#overclock'], stakes: ['.turnbar .stakes'],
+    bandwidth: ['.bworb'], lock: ['#lock'], flushbtn: ['#bcv-flush'], uninstallbtn: ['#bcv-place'], overclock: ['#overclock'], stakes: ['.turnbar .stakes'],
   } as Record<string, string[]>)[f] ?? [];
 }
 
@@ -33,6 +33,10 @@ function actionLine(st: TutorialStep) {
     case 'place': return `👆 Tap tile ${st.tile}`;
     case 'overclock': return '👆 Press Overclock';
     case 'lock': return '👆 Press Lock in';
+    case 'open': return `👆 Tap ${name}`;
+    case 'flush': return '👆 Press FLUSH';
+    case 'open-tile': return `👆 Tap your card on tile ${st.tile}`;
+    case 'uninstall': return '👆 Press UNINSTALL';
     default: return null;
   }
 }

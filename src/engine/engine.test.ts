@@ -210,13 +210,22 @@ describe('full AI vs AI match', () => {
   });
 });
 
-import { TUTORIAL_RIVAL, TUTORIAL_STEPS, createTutorialMatch, tutorialPlays } from './tutorial';
+import { TUTORIAL_RIVAL, TUTORIAL_STEPS, createTutorialMatch, tutorialPlays, tutorialPurge } from './tutorial';
+import { flushCard as flushT } from './match';
 describe('tutorial script', () => {
   it('plays out as the lessons describe', () => {
     let s = createTutorialMatch();
     const kinds: string[][] = [];
-    for (let t = 1; t <= 5; t++) {
+    for (let t = 1; t <= 6; t++) {
       const want = tutorialPlays(t);
+      if (t === 5) {
+        // FLUSH lesson: Hydro-Node goes under the deck, Laser-Turret comes in, for free.
+        const hydro = s.players.p1.hand.find((h) => h.defId === 'hydro-node')!;
+        const bw = s.players.p1.bandwidth;
+        s = flushT(s, 'p1', hydro.uid);
+        expect(s.players.p1.hand.map((h) => h.defId)).toContain('laser-turret');
+        expect(s.players.p1.bandwidth).toBe(bw);
+      }
       const pick = (p: 'p1' | 'p2', list: { defId: string; tile: TileId }[]) => {
         const used = new Set<string>();
         return list.map(({ defId, tile }) => {
@@ -227,9 +236,11 @@ describe('tutorial script', () => {
         });
       };
       const plays = { p1: pick('p1', want), p2: pick('p2', TUTORIAL_RIVAL[t]) };
-      expect(validatePlays(s, 'p1', plays.p1)).toBeNull();
+      expect(validatePlays(s, 'p1', plays.p1, tutorialPurge(t))).toBeNull();
       expect(validatePlays(s, 'p2', plays.p2)).toBeNull();
-      const r = resolveTurn(s, plays);
+      const purge = tutorialPurge(t);
+      const r = resolveTurn(s, plays, purge ? { purge: { p1: purge } } : undefined);
+      if (purge) expect(Object.values(r.state.units).find((u) => u.tile === purge)?.defId).toBe('pulse-3');
       kinds.push(r.events.map((e) => e.kind));
       s = r.state;
     }
@@ -241,11 +252,12 @@ describe('tutorial script', () => {
   });
   it('every action step names what to do, and each turn ends with Lock in', () => {
     for (const st of TUTORIAL_STEPS) {
-      if (st.do === 'select' || st.do === 'place') expect(st.card, st.title).toBeTruthy();
+      if (st.do === 'select' || st.do === 'place' || st.do === 'open' || st.do === 'flush') expect(st.card, st.title).toBeTruthy();
+      if (st.do === 'open-tile' || st.do === 'uninstall') expect(st.tile, st.title).toBeTruthy();
       if (st.do === 'place') expect(st.tile, st.title).toBeTruthy();
       expect(st.text.length, st.title).toBeLessThan(170);
     }
-    for (let t = 1; t <= 5; t++) expect(TUTORIAL_STEPS.filter((x) => x.turn === t && x.do === 'lock')).toHaveLength(1);
+    for (let t = 1; t <= 6; t++) expect(TUTORIAL_STEPS.filter((x) => x.turn === t && x.do === 'lock')).toHaveLength(1);
   });
 });
 

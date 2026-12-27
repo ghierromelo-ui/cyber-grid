@@ -7,7 +7,7 @@ import type { MatchState, TileId } from './types';
 
 /** What a step spotlights (the UI maps these to elements on the match screen). */
 export type TutorialFocus =
-  | 'board' | 'score' | 'turns' | 'hand' | 'bandwidth' | 'lock' | 'overclock' | 'stakes'
+  | 'board' | 'score' | 'turns' | 'hand' | 'bandwidth' | 'lock' | 'overclock' | 'stakes' | 'flushbtn' | 'uninstallbtn'
   | `card:${string}` | `cost:${string}` | `power:${string}` | `tiles:${string}`;
 
 export interface TutorialStep {
@@ -19,16 +19,19 @@ export interface TutorialStep {
   /** One or two short sentences. {you} and {rival} become the live scores. */
   text: string;
   focus?: TutorialFocus;
-  /** next: read, press Next. select: tap `card` in hand. place: put `card` on `tile`. overclock: press Overclock. lock: press Lock in. */
-  do: 'next' | 'select' | 'place' | 'overclock' | 'lock';
+  /**
+   * next: read, press Next. select: tap `card` in hand. place: put `card` on `tile`. overclock: press Overclock. lock: press Lock in.
+   * open: tap `card` in hand to open it, then flush: press FLUSH. open-tile: tap your card on `tile`, then uninstall: press UNINSTALL.
+   */
+  do: 'next' | 'select' | 'place' | 'overclock' | 'lock' | 'open' | 'flush' | 'open-tile' | 'uninstall';
   card?: string;
   tile?: TileId;
 }
 
-export const TUTORIAL_LESSONS = ['The goal', 'Play a card', 'Neighbours', 'Same tile', 'Chain-Fuse', 'Overclock', 'Final turn'];
+export const TUTORIAL_LESSONS = ['The goal', 'Play a card', 'Neighbours', 'Same tile', 'Chain-Fuse', 'Overclock', 'FLUSH a card', 'UNINSTALL a card', 'Final turn'];
 
 export const TUTORIAL_P1 = ['pulse-1', 'arc-blade', 'lance-blade', 'edge-blade', 'volt-node', 'giga-core', 'pulse-2', 'pulse-3',
-  'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret'];
+  'hydro-node', 'laser-turret', 'virus-bug', 'packet-scout'];
 export const TUTORIAL_P2 = ['hydro-node', 'pulse-2', 'pulse-1', 'pulse-3', 'edge-blade', 'arc-blade', 'lance-blade', 'volt-node',
   'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'];
 
@@ -37,7 +40,8 @@ export const TUTORIAL_RIVAL: Record<number, { defId: string; tile: TileId }[]> =
   2: [{ defId: 'pulse-2', tile: 6 }],
   3: [{ defId: 'pulse-1', tile: 8 }],
   4: [{ defId: 'pulse-1', tile: 4 }, { defId: 'pulse-3', tile: 9 }],
-  5: [{ defId: 'arc-blade', tile: 1 }],
+  5: [{ defId: 'edge-blade', tile: 6 }],
+  6: [{ defId: 'arc-blade', tile: 1 }],
 };
 
 const S = (lesson: number, turn: number, title: string, text: string, rest: Partial<TutorialStep> = {}): TutorialStep =>
@@ -47,7 +51,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   // ── 0 · The goal ──
   S(0, 1, 'This is the grid', 'You and the Rival place cards on these 9 tiles. You both play at the same time.', { focus: 'board' }),
   S(0, 1, 'Power is your score', 'Every card has Power. Add up your cards on the grid: that is your score. Yours is on the left, the Rival’s on the right.', { focus: 'score' }),
-  S(0, 1, 'How to win', 'After the last turn, the higher score wins. This lesson has 5 turns (real matches have 6).', { focus: 'turns' }),
+  S(0, 1, 'How to win', 'After the last turn, the higher score wins. This lesson has 6 turns, just like a real match.', { focus: 'turns' }),
   // ── 1 · Play a card ──
   S(1, 1, 'Your cards', 'These are your cards. Each one is called a Module.', { focus: 'hand' }),
   S(1, 1, 'Gold number = Power', 'Pulse-1 has 2 Power. Put it on the grid and your score goes up by 2.', { focus: 'power:pulse-1' }),
@@ -83,18 +87,39 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   S(5, 4, 'Double it', 'Press Overclock.', { focus: 'overclock', do: 'overclock' }),
   S(5, 4, 'Lock in', 'The Rival accepted. Now press Lock in and watch your Blades.', { focus: 'lock', do: 'lock' }),
   S(4, 5, 'OMNI-BLADE!', 'Your three Blades fused into OMNI-BLADE: 14 Power. It also destroyed every Rival card in its row.', { focus: 'tiles:4,5,6' }),
-  S(5, 5, 'Now it says 4x', 'Your Overclock made the match worth 2x. The last turn always doubles it once more: 4x.', { focus: 'stakes' }),
-  // ── 6 · Final turn ──
-  S(6, 5, 'Last turn', 'Score: you {you}, Rival {rival}. One more play to finish.', { focus: 'score' }),
-  S(6, 5, 'Giga-Core', 'Giga-Core has 10 Power, but loses 2 for each empty tile touching it. Tap Giga-Core.', { focus: 'card:giga-core', do: 'select', card: 'giga-core' }),
-  S(6, 5, 'No empty neighbours', 'Tap tile 2. It touches OMNI-BLADE, Volt-Node and tile 1, so nothing next to it stays empty.', { focus: 'tiles:2', do: 'place', card: 'giga-core', tile: 2 }),
-  S(6, 5, 'Finish it', 'Press Lock in.', { focus: 'lock', do: 'lock' }),
+  // ── 6 · FLUSH ──
+  S(6, 5, 'A card you do not want', 'Hydro-Node only has 1 Power. You would rather have something better in your hand.', { focus: 'card:hydro-node' }),
+  S(6, 5, 'FLUSH swaps it', 'FLUSH puts a card at the bottom of your deck and gives you the top card instead. Your first FLUSH each match is free.', { focus: 'card:hydro-node' }),
+  S(6, 5, 'Open the card', 'Tap Hydro-Node.', { focus: 'card:hydro-node', do: 'open', card: 'hydro-node' }),
+  S(6, 5, 'FLUSH it', 'Press FLUSH.', { focus: 'flushbtn', do: 'flush', card: 'hydro-node' }),
+  S(6, 5, 'New card!', 'Hydro-Node went under your deck and you drew Laser-Turret: 6 Power instead of 1.', { focus: 'card:laser-turret' }),
+  S(6, 5, 'FLUSH rules', 'One FLUSH per turn. After the free one, each FLUSH costs 1 Bandwidth. It never touches cards on the grid.', { focus: 'bandwidth' }),
+  // ── 7 · UNINSTALL ──
+  S(7, 5, 'A weak card on the grid', 'Your Pulse-1 on tile 7 only has 2 Power, and it is using one of your 9 tiles.', { focus: 'tiles:7' }),
+  S(7, 5, 'UNINSTALL frees the tile', 'UNINSTALL removes one of your own cards from the grid for good. It costs 1 Bandwidth, and the tile is free right away.', { focus: 'tiles:7' }),
+  S(7, 5, 'Open the card', 'Tap your Pulse-1 on tile 7.', { focus: 'tiles:7', do: 'open-tile', tile: 7 }),
+  S(7, 5, 'UNINSTALL it', 'Press UNINSTALL.', { focus: 'uninstallbtn', do: 'uninstall', tile: 7 }),
+  S(7, 5, 'Something bigger', 'Tile 7 is free this same turn. Tap Pulse-3: 6 Power.', { focus: 'card:pulse-3', do: 'select', card: 'pulse-3' }),
+  S(7, 5, 'Same tile, new card', 'Tap tile 7.', { focus: 'tiles:7', do: 'place', card: 'pulse-3', tile: 7 }),
+  S(7, 5, 'Lock in', 'UNINSTALL (1) + Pulse-3 (3) = 4 Bandwidth. Press Lock in.', { focus: 'lock', do: 'lock' }),
+  S(7, 6, 'Upgraded', 'Pulse-1 is gone for good. Pulse-3 now holds tile 7: 6 Power instead of 2.', { focus: 'tiles:7' }),
+  // ── 8 · Final turn ──
+  S(8, 6, 'Now it says 4x', 'Your Overclock made the match worth 2x. The last turn always doubles it once more: 4x.', { focus: 'stakes' }),
+  S(8, 6, 'Last turn', 'Score: you {you}, Rival {rival}. One more play to finish.', { focus: 'score' }),
+  S(8, 6, 'Giga-Core', 'Giga-Core has 10 Power, but loses 2 for each empty tile touching it. Tap Giga-Core.', { focus: 'card:giga-core', do: 'select', card: 'giga-core' }),
+  S(8, 6, 'No empty neighbours', 'Tap tile 2. It touches OMNI-BLADE, Volt-Node and tile 1, so nothing next to it stays empty.', { focus: 'tiles:2', do: 'place', card: 'giga-core', tile: 2 }),
+  S(8, 6, 'Finish it', 'Press Lock in.', { focus: 'lock', do: 'lock' }),
 ];
+
+/** The tile you UNINSTALL on this turn of the tutorial, if any. */
+export function tutorialPurge(turn: number) {
+  return TUTORIAL_STEPS.find((st) => st.turn === turn && st.do === 'uninstall')?.tile ?? null;
+}
 
 /** Cards you play each turn of the script (tests and the rival AI read this). */
 export const tutorialPlays = (turn: number) =>
   TUTORIAL_STEPS.filter((x) => x.turn === turn && x.do === 'place').map((x) => ({ defId: x.card!, tile: x.tile! }));
 
 export function createTutorialMatch(): MatchState {
-  return createMatch(2026, { rig: 'striker', neutrals: TUTORIAL_P1.slice(4) }, { rig: 'striker', neutrals: [] }, { p1: TUTORIAL_P1, p2: TUTORIAL_P2 }, undefined, false, { turns: 5 });
+  return createMatch(2026, { rig: 'striker', neutrals: TUTORIAL_P1.slice(4) }, { rig: 'striker', neutrals: [] }, { p1: TUTORIAL_P1, p2: TUTORIAL_P2 }, undefined, false, { turns: 6 });
 }
