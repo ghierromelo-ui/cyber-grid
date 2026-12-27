@@ -20,7 +20,7 @@ import { Guide } from './Guide';
 import { Library } from './Library';
 import { CardFace } from './CardView';
 import { activeMissions, claim, featuredDaysLeft, featuredWindow, freshState, tierLocked, type MissionDef } from './missions';
-import { FeaturedHead, FeaturedReveal } from './Events';
+import { EventArt, FeaturedHead, FeaturedReveal } from './Events';
 import { TAGLINE_MAX, TUTORIAL_REWARD, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
@@ -198,7 +198,8 @@ function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial }: { profi
         <>
           <FeaturedHead ev={ms.featured} days={featuredDaysLeft(featuredWindow(now), now)} owned={!ms.featured.rig || ms.rigs.includes(ms.featured.rig)} cred={profile.cred} onShop={onShop} />
           <ul className="mlist">{ms.featured.tiers.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} onShop={onShop} />)}</ul>
-          <section className="evhead" id="event">
+          <section className={`evhead ${ms.event.art ? 'has-art' : ''}`} id="event">
+            {ms.event.art && <EventArt rig={ms.event.art} />}
             <span className="p-kicker">Weekly event · {days === 1 ? 'last day' : `${days} days left`}</span>
             <h3>{ms.event.name}</h3>
             <p>{ms.event.blurb} Some rewards are cosmetics you can only earn here.</p>

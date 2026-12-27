@@ -14,7 +14,7 @@ import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from '.
 import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type ShopCategory, type ShopItem } from './shop';
 
 /** Items from the latest content drop, shown first on the Featured shelf. */
-const NEW_ARRIVALS = ['board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
+const NEW_ARRIVALS = ['banner-chrono-barrage', 'board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
   'frame-visor', 'frame-rail', 'skin-striker-midnight', 'skin-aegis-cobalt', 'banner-skyline', 'emblem-z', 'emblem-target'];
 
 export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event';
@@ -146,7 +146,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
           const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
           return (
             <section key={it.id} className={`rigoffer ${st} r-${r} ${RIG_BANNER[r] ? 'has-art' : ''}`}>
-              {RIG_BANNER[r] && <img className="ro-art" src={RIG_BANNER[r]!.still} alt="" aria-hidden="true" />}
+              {RIG_BANNER[r] && <img className={`ro-art ro-${r}`} src={RIG_BANNER[r]!.still} alt="" aria-hidden="true" />}
               <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
               <div>
                 <span className="p-kicker">{fe.rig === r ? '★ Featured event now · ' : ''}{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
@@ -225,7 +225,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
           {rigOffers(false)}
           {fresh.length > 0 && (
             <section aria-labelledby="new-title">
-              <div className="sec-head"><h3 id="new-title">New arrivals</h3><span className="dim small">ZENITH-05 and SALVAGE-04 launch looks</span></div>
+              <div className="sec-head"><h3 id="new-title">New arrivals</h3><span className="dim small">New looks for CHRONO-07, ZENITH-05 and SALVAGE-04</span></div>
               <div className="shopgrid">{fresh.map((i) => <Item key={i.id} item={i} tag="New" />)}</div>
             </section>
           )}

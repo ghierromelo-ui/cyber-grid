@@ -2791,3 +2791,10 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .tut-mission .tm-go { font-weight: 800; color: var(--gold, #ffcf4a); white-space: nowrap; }
 .tut-mission:hover { filter: brightness(1.12); }
 @keyframes tr-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* CHRONO-07 banner: shop offer, Time Rift event, Temporal Barrage profile banner */
+.ev-art.r-art-chrono{object-position:30% 40%}
+.evhead.has-art{display:grid;gap:10px;padding:12px}
+.evhead.has-art .ev-art{aspect-ratio:21/9}
+.banner-chrono-barrage{background:linear-gradient(180deg,rgba(4,10,30,.1),rgba(4,10,30,.5)),url('./assets/banners/chrono-banner.webp') 25% 35%/cover no-repeat!important}
+.rigoffer .ro-art.ro-chrono{object-position:24% 40%}

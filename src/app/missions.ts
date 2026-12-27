@@ -112,12 +112,14 @@ export interface EventDef {
   rig?: RigId;
   /** Mastery XP multiplier for the spotlit Rig while the event runs. */
   masteryBoost?: number;
+  /** Banner art to show with the event (a weekly event can borrow a Rig's banner without being that Rig's event). */
+  art?: RigId;
   /** Featured events: how many days it runs. */
   days?: number;
 }
 /** Weekly events rotate each Monday. Tier ids start with 'e-' and reset with the week. */
 export const WEEKLY_EVENTS: EventDef[] = [
-  { id: 'ev-rift', name: 'Time Rift', blurb: 'The grid is unstable this week. Keep playing to seal the rift.', tiers: [
+  { id: 'ev-rift', art: 'chrono', name: 'Time Rift', blurb: 'The grid is unstable this week. Keep playing to seal the rift.', tiers: [
     { id: 'e-rift-1', text: 'Finish 6 matches', metric: 'finished', goal: 6, reward: 60 },
     { id: 'e-rift-2', text: 'Land 3 Chain-Fuses', metric: 'fuses', goal: 3, reward: 100, item: 'back-rift' },
     { id: 'e-rift-3', text: 'Win 8 matches', metric: 'wins', goal: 8, reward: 150 },
