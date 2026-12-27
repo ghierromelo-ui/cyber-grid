@@ -47,7 +47,7 @@ const emblem = (id: string, name: string, look: string, cred: number, rarity: Sh
 export const CATALOG: ShopItem[] = [
   { id: 'rig-chrono', name: 'CHRONO-07', category: 'rig', rig: 'chrono', price: { cred: 600 }, rarity: 'legendary',
     desc: 'Time-control Rig: Stasis, delayed traps, echoes and a once-per-match rewind. Earned with Cred only.' },
-  { id: 'rig-salvage', name: 'SALVAGE-04', category: 'rig', rig: 'salvage', price: { cred: 600 }, rarity: 'legendary',
+  { id: 'rig-salvage', name: 'SALVAGE-04', category: 'rig', rig: 'salvage', price: { cred: 1500 }, rarity: 'legendary',
     desc: 'Recycle Rig: 3 Bandwidth from Turn 1, free first UNINSTALL, Scrap Charges and the ZERO-WASTE fuse. Earned with Cred only.' },
 
   skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
