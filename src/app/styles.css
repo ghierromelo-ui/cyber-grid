@@ -2854,3 +2854,62 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 /* A move on your own side (swap, purge): purple, no damage slashes */
 .atkbeam.swap line{stroke:#c08bff;filter:drop-shadow(0 0 1.5px #a35cff)}
 .hitfx.swap::before{background:rgba(170,110,255,.6)}
+
+/* ── Ownership is always the colour: ● you = mint, ◆ rival = pink. Up/down is the arrow and sign, never the colour. ── */
+.float.p1 b{color:#b6ffe9;text-shadow:0 0 14px #3dffc5}
+.float.p2 b{color:#ffc2da;text-shadow:0 0 14px #ff3f86}
+.float.p1 small{box-shadow:0 0 0 2px var(--mint)}.float.p2 small{box-shadow:0 0 0 2px var(--pink)}
+.sb-side.p1 .sb-delta{background:#0f5a46;color:#b6ffe9;box-shadow:0 0 10px #3dffc5}
+.sb-side.p2 .sb-delta{background:#5a1030;color:#ffc2d6;box-shadow:0 0 10px #ff3f86}
+.tfx.buff.p2::before{background:linear-gradient(0deg,rgba(255,63,134,0),rgba(255,190,220,.75))}
+.tfx.debuff.p1::before{background:linear-gradient(180deg,rgba(61,255,197,0),rgba(20,160,130,.55))}
+.payoffx.p1{border-color:var(--mint)}
+.payoffx.p2 small{color:#ffb3cf}.payoffx.p1 small{color:var(--mint)}
+.payoffx span strong{font-weight:800}
+.payoffx em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--gold);max-width:260px}
+.whotag.src{top:auto;bottom:-9px;background:#3a2a00;color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+/* Every timed effect stretches with the step instead of flashing by */
+.board.spot .tfx .ring,.board.spot .tfx .shard{animation-duration:calc(var(--hold,1500ms)*.3)}
+.board.spot .tfx::before{animation-duration:calc(var(--hold,1500ms)*.35)!important}
+
+/* ── Action plate: who acts (shape + colour), the card, what it does ── */
+.banner.plate{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;text-align:left}
+.banner.plate.step{padding:6px 14px}
+.banner.plate.p1{border-left:6px solid var(--mint)}.banner.plate.p2{border-left:6px solid var(--pink)}
+.pl-who{flex:none;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:8px;color:#04102a}
+.pl-who.p1{background:var(--mint)}.pl-who.p2{background:var(--pink);color:#fff}
+.pl-pic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;overflow:hidden;background:#0b1166}
+.pl-text{line-height:1.2}
+
+/* ── Combo chain: one link per step the card sets off ── */
+.chainbar{position:absolute;left:50%;top:-14px;translate:-50% 0;z-index:9;display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  background:rgba(6,9,46,.94);border:2px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.45);font-size:12px;white-space:nowrap;animation:bannerin .35s cubic-bezier(.2,1.4,.4,1)}
+.chainbar.p1{border-color:var(--mint)}.chainbar.p2{border-color:var(--pink)}
+.chainbar.at-bottom{top:auto;bottom:-14px}
+.chainbar b{color:var(--gold);font-weight:800;letter-spacing:.04em;margin-right:2px}
+.chainbar .cl{font-style:normal;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:800;opacity:.45;border:2px solid currentColor}
+.chainbar .cl.p1{color:var(--mint)}.chainbar .cl.p2{color:var(--pink)}
+.chainbar .cl.done{opacity:.8}
+.chainbar .cl.now{opacity:1;transform:scale(1.25);color:#04102a;box-shadow:0 0 10px currentColor}
+.chainbar .cl.now.p1{background:var(--mint);border-color:var(--mint);box-shadow:0 0 10px var(--mint)}
+.chainbar .cl.now.p2{background:var(--pink);border-color:var(--pink);color:#fff;box-shadow:0 0 10px var(--pink)}
+.nextbtn{min-width:96px}
+@media(prefers-reduced-motion:reduce){.chainbar{animation:none}}
+/* A boost or shield on the rival's side glows in the rival's colour, never in yours */
+.atkbeam.heal.p2 line,.atkbeam.guard.p2 line{stroke:#ff7fb0;filter:drop-shadow(0 0 6px #ff3f86)}
+.hitfx.heal.p2::before{background:rgba(255,63,134,.55)}
+.hitfx.guard.p2::before{background:rgba(255,160,205,.55)}
+/* Telegraph: a crosshair in the attacker's colour locks onto the target before the hit lands */
+.hitfx .ret{position:absolute;inset:8%;border-radius:50%;border:3px dashed currentColor;color:#fff;opacity:0;animation:ret-lock var(--hold,2000ms) linear both}
+.hitfx .ret.p1{color:var(--mint)}.hitfx .ret.p2{color:var(--pink)}
+.hitfx .ret::before,.hitfx .ret::after{content:'';position:absolute;left:50%;top:-12%;bottom:-12%;width:3px;margin-left:-1.5px;background:currentColor;opacity:.8}
+.hitfx .ret::after{transform:rotate(90deg)}
+@keyframes ret-lock{0%,6%{opacity:0;transform:scale(1.6) rotate(0)}16%{opacity:1;transform:scale(1) rotate(90deg)}30%{opacity:1;transform:scale(.92) rotate(90deg)}36%,100%{opacity:0;transform:scale(.7) rotate(90deg)}}
+.is-paused .hitfx .ret{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.hitfx .ret{animation:none;opacity:0}}
+.pl-text small.pl-combo{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.pl-combo.p1{color:#0b8a66}.pl-combo.p2{color:#d81b62}
+.pl-text em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#6a5200}
+.tile.lit.payoff .unit{animation:combo-pop var(--hold,2000ms) ease-out both}
+@keyframes combo-pop{0%,30%{transform:none;filter:none}36%{transform:scale(1.14);filter:brightness(1.6)}48%,100%{transform:none;filter:none}}
+.is-paused .tile.lit.payoff .unit{animation-play-state:paused!important}

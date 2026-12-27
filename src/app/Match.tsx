@@ -32,8 +32,13 @@ const TURN_SECONDS = 60;
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How fast a turn plays out. Normal is deliberately slow enough to read every step. */
-const SPEED_X: Record<Speed, number> = { slow: 4, normal: 2.6, fast: 1.3 };
-const SPEED_NEXT: Record<Speed, Speed> = { slow: 'normal', normal: 'fast', fast: 'slow' };
+const SPEED_X: Record<Speed, number> = { slow: 4.2, normal: 3, fast: 1.6, step: 3 };
+const SPEED_NEXT: Record<Speed, Speed> = { step: 'slow', slow: 'normal', normal: 'fast', fast: 'step' };
+/** Reading time: every step stays up long enough to read its line twice over (about 180 words a minute). */
+const READ_X: Record<Speed, number> = { slow: 1.6, normal: 1.2, fast: 0.75, step: 1.2 };
+const readMs = (text: string) => 1800 + text.split(/\s+/).length * 330;
+/** Steps that start a new link in a combo chain. */
+const ANCHOR = new Set<GameEvent['kind']>(['step', 'place', 'collide', 'bounce', 'fuse']);
 /** Steps shown as a spotlit duel: the board dims, the attacker lunges, the target takes the hit. */
 const COMBAT_KINDS = new Set<GameEvent['kind']>(['buff', 'debuff', 'destroy', 'blocked', 'stasis', 'lock', 'disable', 'purge', 'echo', 'detonate']);
 /** Steps that spotlight one card without an attacker (a card landing, a clash). */
@@ -114,7 +119,9 @@ export function MatchScreen(props: MatchProps) {
   /** UNINSTALL chosen this turn: the tile of your Module to scrap first (it is then free for a play). */
   const [purge, setPurge] = useState<TileId | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
-  const { speed, recaps } = useBattlePrefs();
+  const { speed: prefSpeed, recaps } = useBattlePrefs();
+  // The tutorial moves on by itself: its coach bubbles wait for the playback.
+  const speed: Speed = tutorial && prefSpeed === 'step' ? 'slow' : prefSpeed;
   const setSpeed = (v: Speed) => setBattlePrefs({ speed: v });
   const [paused, setPaused] = useState(false);
   const [recap, setRecap] = useState<Recap | null>(null);
@@ -159,8 +166,8 @@ export function MatchScreen(props: MatchProps) {
   const [turnFx, setTurnFx] = useState<number | null>(null);
   /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
   const holdMs = (k: GameEvent['kind']) => (HOLD[k] ?? 1100) * SPEED_X[speed];
-  /** A combo payoff gets a longer beat than a plain buff: celebrate, count, then score. */
-  const holdOf = (e: PEvent) => e.payoff ? Math.min(4400, 2700 + 550 * (e.payoff.length - 1)) * SPEED_X[speed] : holdMs(e.kind);
+  /** Long enough for the animation and to read the line; a combo payoff gets its own full beat. */
+  const holdOf = (e: PEvent) => Math.max(e.payoff ? 2900 * SPEED_X[speed] : holdMs(e.kind), e.kind === 'step' ? 0 : readMs(e.detail ?? e.text) * READ_X[speed]);
   const [revealFx, setRevealFx] = useState(0);
   const [ocFx, setOcFx] = useState<{ stakes: number; by: PlayerId } | null>(null);
   const [acting, setActing] = useState<{ who: PlayerId; n: number } | null>(null);
@@ -352,13 +359,30 @@ export function MatchScreen(props: MatchProps) {
     }
   }, [setMatch, tutorial, recaps]);
   useEffect(() => {
-    if (!playback || paused) return;
+    if (!playback || paused || (speed === 'step' && !reduced && playback.events[playback.idx].kind !== 'step')) return;
     const e = playback.events[playback.idx];
     const ms = reduced ? 400 : ((playback.idx === 0 ? 600 : 0) + holdOf(e));
     const id = setTimeout(advance, ms);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback, finishPlayback, paused, speed]);
+  /** Back one step, to watch it again. */
+  function back() {
+    if (!playback || playback.idx === 0) return;
+    let i = playback.idx - 1;
+    while (i > 0 && playback.events[i].kind === 'step') i--;
+    setPlayback({ ...playback, idx: i });
+  }
+  // Keyboard: → / Space next, ← back.
+  useEffect(() => {
+    if (!playback) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); advance(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+    };
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  });
   /** Next event now (tap on a cinematic or cut-in). */
   function advance() {
     if (!playback) return;
@@ -584,9 +608,36 @@ export function MatchScreen(props: MatchProps) {
   const friendly = duel && ownerAt(atkTile!) != null && targets.every((x) => ownerAt(x) === ownerAt(atkTile!));
   const hitClass = (k: GameEvent['kind']) => friendly && k !== 'buff' && k !== 'echo' ? 'swap' : (k === 'buff' || k === 'echo' ? 'heal' : k === 'blocked' ? 'guard' : k === 'stasis' || k === 'lock' || k === 'disable' ? 'freeze' : 'hurt');
   const ownerOfTile = (t: TileId) => unitAt(view, t)?.owner ?? (playback ? unitAt(playback.before, t)?.owner : undefined);
+  // ── Combo chain: a step and everything it sets off (its effects and the Power changes they cause) ──
+  const chain = useMemo(() => {
+    if (!playback || !ev || ev.kind === 'step') return null;
+    const E = playback.events;
+    let a = playback.idx;
+    while (a > 0 && !ANCHOR.has(E[a].kind)) a--;
+    if (E[a].kind === 'step') a++;
+    let b = a + 1;
+    while (b < E.length && !ANCHOR.has(E[b].kind)) b++;
+    const links = E.slice(a, b);
+    if (links.length < 2) return null;
+    const head = links[0];
+    const src = head.from ?? (head.kind === 'place' ? head.tiles[0] : undefined);
+    const by = src != null ? (prevView ? unitAt(prevView, src) : undefined) ?? unitAt(view, src) : undefined;
+    return { links, at: playback.idx - a, by: by ? describeDef(by.defId).name : null, byOwner: by?.owner ?? head.owner };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playback, ev]);
+  /** The card acting in this step, for the action plate. */
+  const actor = useMemo(() => {
+    if (!ev || ev.kind === 'step') return null;
+    const t = ev.payoff ? ev.payoff[0].tile : atkTile ?? ev.tiles[0];
+    if (t == null) return null;
+    const u = unitAt(view, t) ?? (prevView ? unitAt(prevView, t) : undefined);
+    return u ? { defId: u.defId, owner: u.owner } : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ev, view, prevView, atkTile]);
+  const plateOwner = actor?.owner ?? ev?.owner;
   // Counting: the attacker strikes, the hit lands, then the card's Power counts down, then the score.
   const hold = ev ? holdOf(ev) : 0;
-  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : duel ? 0.46 : 0.22), span: hold * 0.3, paused } : { delay: 0, span: 0 };
+  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : duel ? 0.5 : 0.25), span: hold * 0.3, paused } : { delay: 0, span: 0 };
   const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
   const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
 
@@ -683,14 +734,15 @@ export function MatchScreen(props: MatchProps) {
                   sourceTiles.includes(t) && !ev?.tiles.includes(t) ? 'source' : '', lit && ev?.payoff ? `payoff ${ev.beneficiary}` : '',
                   spotTiles.includes(t) ? 'inspot' : '', duel && t === atkTile ? 'atk' : '', combat && targets.includes(t) ? `tgt ${hitClass(combat.kind)}` : '',
                 ].join(' ');
-                const tagOwner = spotTiles.includes(t) ? (ev?.kind === 'collide' ? undefined : ownerOfTile(t) ?? (prevView ? unitAt(prevView, t)?.owner : undefined) ?? ev?.owner) : undefined;
+                const tagOwner = spotTiles.includes(t) || (ev?.payoff && lit) ? (ev?.kind === 'collide' ? undefined : ownerOfTile(t) ?? (prevView ? unitAt(prevView, t)?.owner : undefined) ?? ev?.owner) : undefined;
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
                     aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
 >
                     <span className="tnum">{t}</span>
-                    {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
-                    {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)}`} aria-hidden="true"><i /><i /><i /></span>}
+                    {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
+                    {sourceTiles.includes(t) && !ev?.tiles.includes(t) && unitAt(view, t) && <span key={`st${playback?.idx}`} className={`whotag src ${unitAt(view, t)!.owner}`}>⚡ Caused it</span>}
+                    {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)} ${ownerAt(t) ?? ''}`} aria-hidden="true"><b className={`ret ${ownerAt(atkTile!) ?? ''}`} /><i /><i /><i /></span>}
                     {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
                     {!u && duel && combat?.kind === 'destroy' && targets.includes(t) && prevView && unitAt(prevView, t) && (
                       <span className="unit doomed" key={`dm${playback?.idx}`}><UnitFace s={prevView} u={unitAt(prevView, t)!} /></span>
@@ -705,13 +757,13 @@ export function MatchScreen(props: MatchProps) {
                       return e && <img key={p.n} className={`pin-sticker ${e.animated ? 'anim' : ''}`} src={e.src} alt={e.name} title={e.name} />;
                     })}
                     {lit && ev && (
-                      <span className={`tfx ${ev.kind} ${ev.owner ?? ''} ${hitFx(u?.defId) ? 'hv-crimson' : ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
+                      <span className={`tfx ${ev.kind} ${ownerAt(t) ?? ev.owner ?? ''} ${hitFx(u?.defId) ? 'hv-crimson' : ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
                         <i className="ring" /><i className="ring r2" />
                         {hitFx(u?.defId) && <SparkBurst cfg={hitFxDef!.emitter} seed={(playback?.idx ?? 0) * 10 + t} />}
                         {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
                           Array.from({ length: 8 }, (_, k) => <i key={k} className="shard" style={{ ['--a' as string]: `${k * 45 + 20}deg` }} />)}
                         {deltas.has(t) && (() => { const dl = deltas.get(t)!; return (
-                          <span className={`float ${dl.d > 0 ? 'up' : 'down'}`}><b>{dl.d > 0 ? '+' : '−'}{Math.abs(dl.d)}</b><small>{dl.from} → {dl.to}</small></span>
+                          <span className={`float ${dl.d > 0 ? 'up' : 'down'} ${ownerAt(t) ?? ''}`}><b>{dl.d > 0 ? '▲+' : '▼−'}{Math.abs(dl.d)}</b><small>{ownerAt(t) === 'p2' ? 'Rival ' : 'Yours '}{dl.from} → {dl.to}</small></span>
                         ); })()}
                       </span>
                     )}
@@ -720,7 +772,7 @@ export function MatchScreen(props: MatchProps) {
               })}
               {props.looks?.trim && TRIM_SRC[props.looks.trim] && <img className="trim-rail" src={TRIM_SRC[props.looks.trim]} alt="" aria-hidden="true" />}
               {duel && combat && (
-                <svg className={`atkbeam ${hitClass(combat.kind)}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`ab${playback?.idx}`}>
+                <svg className={`atkbeam ${hitClass(combat.kind)} ${ownerAt(atkTile!) ?? ''}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" key={`ab${playback?.idx}`}>
                   {targets.map((x) => <line key={x} pathLength={100} x1={tileXY(atkTile!).x} y1={tileXY(atkTile!).y} x2={tileXY(x).x} y2={tileXY(x).y} />)}
                 </svg>
               )}
@@ -731,7 +783,23 @@ export function MatchScreen(props: MatchProps) {
                 </svg>
               )}
             </div>
-            {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && <div key={`bn${playback?.idx}`} className={`banner ${ev.kind} ${ev.owner ?? ''} ${bannerTop ? 'at-top' : ''}`} aria-live="polite">{ev.text}</div>}
+            {ev && ev.kind !== 'fuse' && ev.kind !== 'passive' && ev.kind !== 'rewind' && (
+              <div key={`bn${playback?.idx}`} className={`banner plate ${ev.kind} ${plateOwner ?? ''} ${bannerTop ? 'at-top' : ''}`} aria-live="polite">
+                {ev.kind !== 'step' && ev.kind !== 'collide' && plateOwner && <span className={`pl-who ${plateOwner}`}>{plateOwner === 'p1' ? '● You' : '◆ Rival'}</span>}
+                {actor && ev.kind !== 'collide' && <span className="pl-pic"><CardPic id={actor.defId} size={30} /></span>}
+                <span className="pl-text">{ev.payoff && <small className={`pl-combo ${ev.payoff[0].owner}`}>⛓ {ev.payoff[0].owner === 'p1' ? 'Your combo' : 'Rival combo'}</small>}{ev.text}{ev.payoff && <em>{ev.payoff[0].from} → {ev.payoff[0].to} · {ev.payoff[0].why}</em>}</span>
+              </div>
+            )}
+            {chain && (
+              <div className={`chainbar ${chain.byOwner ?? ''} ${bannerTop ? 'at-bottom' : ''}`} key={`cb${chain.links[0].text}${chain.links.length}`} aria-label={`Combo: step ${chain.at + 1} of ${chain.links.length}`}>
+                <b>⛓ Combo {chain.at + 1}/{chain.links.length}</b>
+                {chain.links.map((l, k) => {
+                  const o = l.payoff ? l.payoff[0].owner : l.owner;
+                  const sign = l.payoff ? (l.payoff[0].to > l.payoff[0].from ? '▲' : '▼') : l.kind === 'destroy' ? '✖' : l.kind === 'buff' || l.kind === 'echo' ? '▲' : l.kind === 'debuff' ? '▼' : l.kind === 'blocked' ? '⛨' : l.kind === 'stasis' || l.kind === 'lock' || l.kind === 'disable' ? '❄' : l.kind === 'place' ? '⬇' : '•';
+                  return <i key={k} className={`cl ${o ?? ''} ${k < chain.at ? 'done' : k === chain.at ? 'now' : ''}`} title={l.text}>{sign}</i>;
+                })}
+              </div>
+            )}
             {revealFx > 0 && <div className="revealfx" key={`rv${revealFx}`} aria-hidden="true"><span>REVEAL</span></div>}
             {recap && (
               <div className="recap" role="dialog" aria-labelledby="rc-title">
@@ -820,11 +888,14 @@ export function MatchScreen(props: MatchProps) {
           <section className={`actions ${playback ? 'playing' : ''}`}>
             {tutorial
               ? <button className="ghostbtn abortbtn" id="tut-exit" onClick={props.onExit}>Exit</button>
-              : <button className="ghostbtn abortbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Abort</button>}
+              : !playback && <button className="ghostbtn abortbtn" id="quit" onClick={() => setSheet('quit')} disabled={match.phase === 'ended'}>Abort</button>}
             {playback ? (
               <>
-                <button className="ghostbtn" id="pause" aria-pressed={paused} onClick={() => setPaused((v) => !v)}>{paused ? '▶ Play' : '❚❚ Pause'}</button>
-                <button className="ghostbtn" id="speed" onClick={() => setSpeed(SPEED_NEXT[speed])} aria-label={`Speed ${SPEED_NAME[speed]}. Tap to change.`}>{SPEED_NAME[speed]}</button>
+                <button className="ghostbtn" id="back" onClick={back} disabled={playback.idx === 0} aria-label="Back one step">◀</button>
+                {speed === 'step'
+                  ? <button className="primary nextbtn" id="next" onClick={advance}>Next ▶</button>
+                  : <button className="ghostbtn" id="pause" aria-pressed={paused} onClick={() => setPaused((v) => !v)}>{paused ? '▶ Play' : '❚❚ Pause'}</button>}
+                <button className="ghostbtn" id="speed" onClick={() => setSpeed(SPEED_NEXT[speed])} aria-label={`Speed ${SPEED_NAME[speed]}. Tap to change.`}>{speed === 'step' ? 'Tap' : SPEED_NAME[speed]}</button>
                 <button className="primary" id="skip" onClick={() => finishPlayback(playback)}>Skip</button>
               </>
             ) : (
@@ -847,18 +918,6 @@ export function MatchScreen(props: MatchProps) {
         <Feed turns={liveFeed} live={!!playback} />
       </aside>
       {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} hold={holdMs('fuse')} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
-      {ev?.payoff && !reduced && (() => {
-        const total = ev.payoff.reduce((a, c) => a + Math.abs(c.to - c.from), 0);
-        const mine = ev.beneficiary === 'p1';
-        const one = ev.payoff.length === 1 ? ev.payoff[0] : null;
-        return (
-          <div className={`payoffx ${ev.beneficiary}`} key={`po${playback?.idx}`} aria-hidden="true">
-            <small>{mine ? (ev.payoff.length > 1 ? `Combo ×${ev.payoff.length}` : 'Combo!') : 'Rival combo'}</small>
-            <b>+{total}<i>⚡</i></b>
-            <span>{one ? `${one.name} · ${one.why}` : ev.payoff.map((c) => `${c.name} ${c.to > c.from ? '+' : '−'}${Math.abs(c.to - c.from)}`).join(' · ')}</span>
-          </div>
-        );
-      })()}
       {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {inspect && inspectInfo && (() => {

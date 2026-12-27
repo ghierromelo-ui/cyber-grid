@@ -53,24 +53,22 @@ export function withPayoffs(before: MatchState, events: GameEvent[]): PEvent[] {
     }
     prev = next;
     if (!changes.length) continue;
-    // One payoff step per player it favours (yours first if the step was yours).
-    const fav = (c: Payoff): PlayerId => (c.to > c.from ? c.owner : opponent(c.owner));
-    const order: PlayerId[] = ev.owner === 'p2' ? ['p2', 'p1'] : ['p1', 'p2'];
-    for (const who of order) {
-      const list = changes.filter((c) => fav(c) === who);
-      if (!list.length) continue;
-      const total = list.reduce((a, c) => a + Math.abs(c.to - c.from), 0);
-      const one = list.length === 1 ? list[0] : null;
-      const whose = (c: Payoff) => (c.owner === 'p1' ? 'your' : "Rival's");
+    // One step per card, so each change gets its own moment and its owner's colour.
+    // The cards of whoever just acted go first.
+    const first: PlayerId = ev.owner ?? 'p1';
+    changes.sort((x, y) => (x.owner === first ? 0 : 1) - (y.owner === first ? 0 : 1));
+    const whose = (c: Payoff) => (c.owner === 'p1' ? 'Your' : "Rival's");
+    for (const c of changes) {
+      const up = c.to > c.from;
       out.push({
-        kind: list.every((c) => c.to > c.from) ? 'buff' : 'debuff',
-        text: one ? `Combo! ${one.name} ${sgn(one.to - one.from)}` : `Combo! ${sgn(total)} Power swing`,
-        detail: (who === 'p1' ? 'Your combo: ' : "Rival's combo: ") + list.map((c) => `${whose(c)} ${c.name} ${c.from} → ${c.to} (${c.why})`).join('; ') + '.',
-        tiles: list.map((c) => c.tile),
-        owner: who,
+        kind: up ? 'buff' : 'debuff',
+        text: `${whose(c)} ${c.name} ${sgn(c.to - c.from)}`,
+        detail: `Combo: ${whose(c).toLowerCase()} ${c.name} ${c.from} → ${c.to} (${c.why}).`,
+        tiles: [c.tile],
+        owner: c.owner,
         frame: ev.frame,
-        payoff: list,
-        beneficiary: who,
+        payoff: [c],
+        beneficiary: up ? c.owner : opponent(c.owner),
       });
     }
   }
