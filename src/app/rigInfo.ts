@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'magnet' } as const satisfies Record<RigId, string>;
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap' } as const satisfies Record<RigId, string>;
 export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#7dffb0' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -68,9 +68,9 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
   },
   salvage: {
     title: 'Scrap-frame Recycler',
-    bio: 'Patient salvage navi on heavy tracks. It strips its own spent Modules off the grid, cycles its hand, and turns every scrap into a later surge.',
-    move: 'Magnet Purge',
-    moveText: 'Swings its magnet-crane out and fires a tractor pulse that rips scrap off the grid. Your bot uses it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    bio: 'Scarf-wrapped scavenger navi with a salvage arm-cannon. It strips its own spent Modules off the grid, cycles its hand, and turns every scrap into a later surge.',
+    move: 'Scrap Cannon',
+    moveText: 'Braces its arm-cannon and fires a blast of recycled data, scrap and all. Your bot uses it whenever you win a collision, land a Chain-Fuse or break a rival Module.',
     ratings: [['Power', 3], ['Defense', 2], ['Control', 4], ['Combo', 4]],
     passiveTiles: [1, 5, 9],
     tips: [

@@ -302,7 +302,7 @@ function Leaderboard() {
 const FAQ: [string, string][] = [
   ['Is Cyber-Grid really free?', 'Yes. There are no real-money prices anywhere. Cred, cosmetics, frames and Mastery rewards are all earned by playing, and nothing you unlock changes Power or match rules.'],
   ['Do I need to download anything?', 'No. It runs in any modern browser on phone, tablet or computer. You can also add it to your home screen to launch it like an app.'],
-  ['How long is a match?', 'Five turns, about three minutes. Both players plan in secret, then every card is revealed at once.'],
+  ['How long is a match?', 'Six turns, about three minutes. Both players plan in secret, then every card is revealed at once.'],
   ['Do I need an account?', 'No: you can play straight away as a guest and progress saves on that device. Create a free account to keep it safe and play on any device. Guest progress moves to your account the first time you sign in.'],
   ['Who am I playing against?', 'An AI Rival that adapts to your rank, from beginner bots to ruthless ones near the top of the ladder. Port Direct codes let you and a friend run the exact same match.'],
   ['Is the game fair?', 'Every frame is tested in tens of thousands of bot-vs-bot matches and tuned so each one wins between 45% and 55% with its recommended deck.'],
@@ -378,7 +378,7 @@ export function Site() {
                   : <button className="s-btn ghost xl" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
               </div>
               <ul className="s-proof">
-                <li><b>3 min</b> matches</li><li><b>5</b> turns</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
+                <li><b>3 min</b> matches</li><li><b>6</b> turns</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
               </ul>
             </div>
           </div>
@@ -386,7 +386,7 @@ export function Site() {
         </section>
 
         {/* How to play */}
-        <Section id="how" kicker="How a match plays" title={<>Five turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
+        <Section id="how" kicker="How a match plays" title={<>Six turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
           <div className="s-how-demo rv"><DemoBoard /></div>
           <ol className="s-steps">
             {[

@@ -956,7 +956,7 @@ export function MatchScreen(props: MatchProps) {
             <p className="why">
               {tutorial ? 'You know the core loop now. Build a deck and jack in for real.' :
                 result.reason === 'disconnect' ? (result.winner === 'p1' ? 'Rival aborted.' : 'You aborted.') :
-                result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : 'Final Grid Power after Turn 5.'}
+                result.scores.p1 === result.scores.p2 ? `Power tied ${result.scores.p1}–${result.scores.p2}; tiles ${result.tiles.p1}–${result.tiles.p2}.` : `Final Grid Power after Turn ${lastTurn(match)}.`}
             </p>
             <div className="final">
               <span className="p1"><b>{result.scores.p1}</b>You</span>

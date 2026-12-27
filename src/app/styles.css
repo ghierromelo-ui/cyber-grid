@@ -961,10 +961,10 @@ h1,h2{margin:0;line-height:1.05}
 .bot.pose-stand.act-warp .stand{animation:pose-out 1.9s linear both}
 .bot.pose-stand.act-warp .battlepose{animation:pose-in 1.9s linear both}
 .bot.pose-stand.act-warp .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
-.bot.pose-stand:not(.act-fire):not(.act-draw):not(.act-warp):not(.act-magnet) .stand{animation:pose-back .45s ease-out}
+.bot.pose-stand:not(.act-fire):not(.act-draw):not(.act-warp):not(.act-scrap) .stand{animation:pose-back .45s ease-out}
 @media(prefers-reduced-motion:reduce){.bot .compassglow{animation:none}}
 .rigcard.r-chrono.on,.dossier.r-chrono{--rig:#c3a6ff}
-.rigcard.r-salvage.on,.dossier.r-salvage{--rig:#7dffb0}
+.rigcard.r-salvage.on,.dossier.r-salvage{--rig:#ff6ad5}
 
 /* weekly events (free to play: event-only rewards) */
 .event{margin-top:8px;padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(195,166,255,.18),rgba(61,255,197,.08));border:1.5px solid rgba(195,166,255,.45)}
@@ -1085,7 +1085,7 @@ h1,h2{margin:0;line-height:1.05}
 .ob-steps i{width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.18)}.ob-steps i.on{background:var(--mint);box-shadow:0 0 8px var(--mint)}
 .ob-bot{height:200px;background:radial-gradient(60% 70% at 50% 60%,rgba(95,240,255,.25),transparent 70%),rgba(4,7,44,.6)}
 .ob-bot.r-chrono{background:radial-gradient(60% 70% at 50% 60%,rgba(195,166,255,.3),transparent 70%),rgba(4,7,44,.6)}
-.ob-bot.r-salvage{background:radial-gradient(60% 70% at 50% 60%,rgba(125,255,176,.26),transparent 70%),rgba(4,7,44,.6)}
+.ob-bot.r-salvage{background:radial-gradient(60% 70% at 50% 60%,rgba(255,106,213,.26),transparent 70%),rgba(4,7,44,.6)}
 .ob-name{position:absolute;top:10px;left:14px;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;color:var(--mint)}
 .ob-card .rigpick{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0}
 .ob-passive{margin:6px 0;padding:10px 12px;border-radius:12px;background:rgba(4,7,44,.55);font-size:14px;color:var(--dim)}
@@ -1096,7 +1096,7 @@ h1,h2{margin:0;line-height:1.05}
 .stagehero{position:relative;display:grid;justify-items:center;gap:4px;padding:6px 16px 16px;border-radius:24px;overflow:hidden;border:1px solid var(--edge);
   background:radial-gradient(70% 55% at 50% 38%,rgba(95,240,255,.25),transparent 70%),linear-gradient(180deg,#16209c,#070b48)}
 .stagehero.r-chrono{background:radial-gradient(70% 55% at 50% 38%,rgba(195,166,255,.3),transparent 70%),linear-gradient(180deg,#1d1690,#0a0742)}
-.stagehero.r-salvage{background:radial-gradient(70% 55% at 50% 38%,rgba(125,255,176,.26),transparent 70%),linear-gradient(180deg,#123f3a,#06141f)}
+.stagehero.r-salvage{background:radial-gradient(70% 55% at 50% 38%,rgba(255,106,213,.28),transparent 70%),linear-gradient(180deg,#24127a,#0a0636)}
 .stagehero.r-aegis{background:radial-gradient(70% 55% at 50% 38%,rgba(124,200,255,.28),transparent 70%),linear-gradient(180deg,#141f8a,#060a40)}
 .sh-bot{position:relative;display:grid;place-items:center;height:250px;width:100%;cursor:pointer;color:inherit}
 .sh-bot .portrait{position:relative;z-index:1}
@@ -1351,7 +1351,7 @@ details.more > :not(summary){margin-top:6px}
 .in-deck{position:absolute;top:-8px;right:-6px;z-index:3;padding:2px 8px;border-radius:8px;background:var(--mint);color:var(--card-ink);font-size:11px;font-weight:700}
 .bigcard{--rc:#5ff0ff;position:relative;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#2333c8,#070b48);
   box-shadow:0 0 0 3px var(--rc),0 0 0 5px rgba(5,8,40,.9),0 10px 24px rgba(0,0,0,.45);isolation:isolate;color:#fff;text-align:left}
-.bigcard.r-aegis{--rc:#7cc8ff}.bigcard.r-chrono{--rc:#c3a6ff}.bigcard.r-salvage{--rc:#7dffb0}.bigcard.neutral{--rc:#dfe6ff}.bigcard.fz{--rc:#ffe14d}
+.bigcard.r-aegis{--rc:#7cc8ff}.bigcard.r-chrono{--rc:#c3a6ff}.bigcard.r-salvage{--rc:#ff6ad5}.bigcard.neutral{--rc:#dfe6ff}.bigcard.fz{--rc:#ffe14d}
 .bc-art{position:absolute;inset:0;display:grid;place-items:center;color:var(--rc)}
 .bc-art .cardpic{width:100%;height:100%;object-fit:cover}
 .bc-art .glyph{width:55%;height:55%;filter:drop-shadow(0 0 12px var(--rc))}
@@ -1372,7 +1372,7 @@ details.more > :not(summary){margin-top:6px}
 
 .inspector{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;gap:8px;overflow-y:auto;
   padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(3,4,28,.94);--rc:#5ff0ff;animation:fc-fade .25s ease-out;touch-action:pan-y}
-.inspector.r-aegis{--rc:#7cc8ff}.inspector.r-chrono{--rc:#c3a6ff}.inspector.r-salvage{--rc:#7dffb0}.inspector.neutral{--rc:#dfe6ff}
+.inspector.r-aegis{--rc:#7cc8ff}.inspector.r-chrono{--rc:#c3a6ff}.inspector.r-salvage{--rc:#ff6ad5}.inspector.neutral{--rc:#dfe6ff}
 .in-glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(50% 40% at 50% 38%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%)}
 .in-top{position:relative;width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center}
 .in-stage{position:relative;width:100%;max-width:560px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;perspective:1200px}
@@ -2519,7 +2519,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .bcv{--rc:#5ff0ff;position:fixed;inset:0;z-index:80;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;gap:10px;
   padding:calc(14px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));overflow-y:auto;
   background:radial-gradient(80% 55% at 50% 38%,color-mix(in srgb,var(--rc) 22%,transparent),transparent 70%),rgba(3,5,30,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:bcv-in .22s ease-out both}
-.bcv.r-striker{--rc:#ff5a6e}.bcv.r-aegis{--rc:#7cc8ff}.bcv.r-chrono{--rc:#c3a6ff}.bcv.r-salvage{--rc:#7dffb0}.bcv.neutral{--rc:#5ff0ff}
+.bcv.r-striker{--rc:#ff5a6e}.bcv.r-aegis{--rc:#7cc8ff}.bcv.r-chrono{--rc:#c3a6ff}.bcv.r-salvage{--rc:#ff6ad5}.bcv.neutral{--rc:#5ff0ff}
 @keyframes bcv-in{from{opacity:0}}
 .bcv-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(40% 30% at 50% 40%,color-mix(in srgb,var(--rc) 30%,transparent),transparent)}
 .bcv-top{position:relative;align-self:start}
@@ -2637,23 +2637,23 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 #set-signin{width:100%;margin:6px 0}
 .s-fromgame{margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(61,255,197,.12);border:1px solid rgba(61,255,197,.35)}
 
-/* ── SALVAGE-04: Magnet Purge ── */
-.bot .magfx{opacity:0}
-.bot .salv .magfield{animation:salv-field 1.6s ease-in-out infinite}
-.bot .salv .beacon{animation:salv-beacon 1.4s steps(2) infinite}
-.bot.act-magnet .magnetarm{transform-box:view-box;transform-origin:104px 84px;animation:salv-swing 1.9s cubic-bezier(.3,1.4,.5,1) both}
-.bot.act-magnet .magfx{animation:salv-fx 1.9s linear both}
-.bot.act-magnet .mring{transform-box:fill-box;transform-origin:50% 50%;animation:salv-ring 1.9s ease-out both}
-.bot.act-magnet .mring.m2{animation-delay:.18s}
-.bot.act-magnet .pulled{animation:salv-pull 1.9s ease-in both}
-.bot.act-magnet .bbody{animation:b-recoil 1.9s ease-out both}
-@keyframes salv-field{0%,100%{opacity:.35}50%{opacity:1}}
-@keyframes salv-beacon{0%{opacity:1}100%{opacity:.25}}
-@keyframes salv-swing{0%{rotate:0deg}25%{rotate:-14deg}45%,70%{rotate:4deg}100%{rotate:0deg}}
-@keyframes salv-fx{0%,30%{opacity:0}38%,75%{opacity:1}100%{opacity:0}}
+/* ── SALVAGE-04: Scrap Cannon ── */
+.bot .scrapfx{opacity:0}
+.bot .muzzleglow{transform-box:fill-box;transform-origin:50% 50%;animation:c-compass 1.6s ease-in-out infinite}
+.bot.act-scrap .scrapfx{animation:salv-fx 1.9s linear both}
+.bot.act-scrap .sbeam{stroke-dasharray:60;animation:salv-beam 1.9s ease-out both}
+.bot.act-scrap .sring{transform-box:fill-box;transform-origin:50% 50%;animation:salv-ring 1.9s ease-out both}
+.bot.act-scrap .sring.s2{animation-delay:.18s}
+.bot.act-scrap .sbits{animation:salv-bits 1.9s ease-out both}
+.bot.act-scrap .bbody{animation:b-recoil 1.9s ease-out both}
+.bot.pose-stand.act-scrap .stand{animation:pose-out 1.9s linear both}
+.bot.pose-stand.act-scrap .battlepose{animation:pose-in 1.9s linear both}
+.bot.pose-stand.act-scrap .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
+@keyframes salv-fx{0%,30%{opacity:0}36%,75%{opacity:1}100%{opacity:0}}
+@keyframes salv-beam{0%,30%{stroke-dashoffset:60}45%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
 @keyframes salv-ring{0%,30%{transform:scale(.4);opacity:0}40%{opacity:1}100%{transform:scale(3.2);opacity:0}}
-@keyframes salv-pull{0%,35%{translate:0 0;opacity:1}75%{translate:22px 0;opacity:.2}100%{translate:0 0;opacity:1}}
-@media (prefers-reduced-motion:reduce){.bot .salv .magfield,.bot .salv .beacon{animation:none}}
+@keyframes salv-bits{0%,35%{translate:0 0;opacity:0}45%{opacity:1}100%{translate:26px -4px;opacity:0}}
+@media (prefers-reduced-motion:reduce){.bot .muzzleglow{animation:none}}
 
 /* ── FLUSH / UNINSTALL / Scrap Charges ── */
 .scrapm{display:inline-flex;align-items:center;gap:2px;margin-left:4px;font-size:.7rem;color:#7dffb0;vertical-align:middle}
