@@ -457,7 +457,7 @@ const FAQ: [string, string][] = [
   ['Do I need to download anything?', 'No. It runs in any modern browser on phone, tablet or computer. You can also add it to your home screen to launch it like an app.'],
   ['How long is a match?', 'Six turns, about three minutes. Both players plan in secret, then every card is revealed at once.'],
   ['Do I need an account?', 'No: you can play straight away as a guest and progress saves on that device. Create a free account to keep it safe and play on any device. Guest progress moves to your account the first time you sign in.'],
-  ['Who am I playing against?', 'An AI Rival that adapts to your rank, from beginner bots to ruthless ones near the top of the ladder. Port Direct codes let you and a friend run the exact same match.'],
+  ['Who am I playing against?', 'Your choice. Pulse Ladder and the other modes pit you against an AI Rival that adapts to your rank. Live PvP matches you with real players for PvP Rating, or lets you challenge a friend with a code.'],
   ['Is the game fair?', 'Every frame is tested in tens of thousands of bot-vs-bot matches and tuned so each one wins between 45% and 55% with its recommended deck.'],
 ];
 
@@ -560,7 +560,7 @@ export function Site() {
             {[
               { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
               { n: '02', t: 'Reveal at once', d: 'Both sides flip together. Same tile? The pricier card wins it. Neighbours buff, debuff and destroy.', img: 'glitch-mine' },
-              { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces, straight or bent, and they merge into one fused card with a game-changing effect. Start a chain and your draws bring the missing pieces.', img: 'omni-blade' },
+              { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces and they merge into one fused card with a game-changing effect. Most fuses form in a straight line or an L; SUPERNOVA-DRIVE needs a straight line. Start a chain and your draws bring the missing pieces.', img: 'omni-blade' },
               { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after six turns wins.', img: 'overclock-mod' },
             ].map((s) => (
               <li key={s.n} className="s-step rv">
