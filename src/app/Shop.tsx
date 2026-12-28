@@ -89,6 +89,18 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
 const CAT_LABEL: Record<string, string> = { rig: 'Frame', skin: 'Rig skin', foil: 'Card foil', cardback: 'Card back', board: 'Grid', profile: 'Profile', audio: 'Audio', convenience: 'Extra' };
 const SLOT_LABEL: Record<string, string> = { banner: 'Profile banner', emblem: 'Emblem', frame: 'Portrait frame', sfx: 'Sound pack', haptics: 'Haptics' };
 
+/** The backdrop scene for an item's big views. */
+const sceneOf = (item: ShopItem) => item.rig ? rigScene(item.rig as RigId) : item.category === 'board' ? SCENE.drill : item.category === 'cardback' || item.category === 'foil' ? SCENE.clash : SCENE.breach;
+const kindOf = (item: ShopItem) => (item.slot && SLOT_LABEL[item.slot]) ?? CAT_LABEL[item.category] ?? 'Item';
+function useWideShop(q = '(min-width: 900px)') {
+  const [m, setM] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => { const mq = matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [q]);
+  return m;
+}
+type SortBy = 'shelf' | 'rarity' | 'price' | 'new';
+const SORT_LABEL: Record<SortBy, string> = { shelf: 'Shelf order', rarity: 'By rarity', price: 'By price', new: 'Newest first' };
+const RANK = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
+
 /** The item itself, as big as the screen allows. */
 function ShowArt({ item, botRig }: { item: ShopItem; botRig: RigId }) {
   const rig = item.rig as RigId | undefined;
@@ -121,8 +133,8 @@ function Showcase({ item, ids, botRig, onGo, onClose, action }: { item: ShopItem
   }, [onClose]);
   const x0 = useRef<number | null>(null);
   const rig = item.rig as RigId | undefined;
-  const bg = rig ? rigScene(rig) : item.category === 'board' ? SCENE.drill : item.category === 'cardback' || item.category === 'foil' ? SCENE.clash : SCENE.breach;
-  const kind = (item.slot && SLOT_LABEL[item.slot]) ?? CAT_LABEL[item.category] ?? 'Item';
+  const bg = sceneOf(item);
+  const kind = kindOf(item);
   return (
     <div className={`showcase ra-${item.rarity ?? 'common'} c-${item.category} ${rig ? `r-${rig}` : ''}`} role="dialog" aria-modal="true" aria-labelledby="sc-name"
       onPointerDown={(e) => { x0.current = e.clientX; }}
@@ -137,8 +149,8 @@ function Showcase({ item, ids, botRig, onGo, onClose, action }: { item: ShopItem
         <span className="sc-rar">{RARITY_LABEL[item.rarity ?? 'common']}</span>
         <p>{item.desc}</p>
         <div className="sc-act">{action}</div>
-        {ids.length > 1 && <span className="sc-count">{i + 1} / {ids.length}</span>}
       </div>
+      {ids.length > 1 && <span className="sc-count">{i + 1} / {ids.length}</span>}
       {ids.length > 1 && <>
         <button type="button" className="sc-nav prev" id="sc-prev" aria-label="Previous item" onClick={() => step(-1)}>‹</button>
         <button type="button" className="sc-nav next" id="sc-next" aria-label="Next item" onClick={() => step(1)}>›</button>
@@ -163,6 +175,12 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
     audio.sfx('tap'); setShow({ id, ids: ids.includes(id) ? ids : [id] });
   };
   const tapOpen = (id: string) => (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest('button,a,input,select,summary')) return; openShow(id); };
+  // Wide screens: tap a card to show it in the side panel (tap again for full screen). Phones: straight to full screen.
+  const wide = useWideShop();
+  const [sel, setSel] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortBy>('shelf');
+  useEffect(() => { setSel(null); }, [cat]);
+  const pick = (id: string) => { if (!wide || sel === id) { openShow(id); return; } audio.sfx('tap'); setSel(id); };
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
   useEffect(() => { if (!flash) return; const id = setTimeout(() => setFlash(null), 1400); return () => clearTimeout(id); }, [flash]);
   const w = walletOf(profile);
@@ -218,21 +236,55 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
       </div>
     );
   };
-  const Item = ({ item, tag }: { item: ShopItem; tag?: string }) => {
+
+
+  /** A portrait shop card: type strip, the art, and a price bar. */
+  const Card = ({ item, tag }: { item: ShopItem; tag?: string }) => {
     const st = entitlement(w, item);
+    const cost = priceOf(item, now);
+    const deal = !!item.price && cost < item.price.cred;
+    const owned = st === 'owned' || st === 'equipped';
+    const isNew = NEW_ARRIVALS.includes(item.id);
+    const rig = item.rig as RigId | undefined;
+    const art = item.category === 'rig' ? <img className="scd-img" src={RIG_PORTRAIT[rig!].win} alt="" />
+      : item.category === 'skin' ? <span className="scd-bot"><Bot rig={rig!} mood="idle" size={120} pose="stand" skin={item.look} /></span>
+      : <span className="scd-prev"><Preview item={item} /></span>;
+    const on = wide && sel === item.id;
     return (
-      <article className={`sitem ra-${item.rarity ?? 'common'} ${st} ${item.source === 'event' ? 'ev' : ''} ${flash === item.id ? 'bought' : ''}`} id={`item-${item.id}`} data-show={item.id} onClick={tapOpen(item.id)}>
-        <button type="button" className="si-view" aria-label={`View ${item.name} full screen`} onClick={() => openShow(item.id)}><Preview item={item} /><span className="si-zoom" aria-hidden="true">⤢</span></button>
-        {tag && <span className="si-tag">{tag}</span>}
-        <span className="si-rar">{RARITY_LABEL[item.rarity ?? 'common']}</span>
-        <div className="si-text">
-          <b>{item.name}</b>
-          {item.rig && <span className="dim small"> {RIGS[item.rig as RigId].name}</span>}
+      <button type="button" className={`scard ra-${item.rarity ?? 'common'} ${st} ${on ? 'sel' : ''} ${flash === item.id ? 'bought' : ''}`} id={`item-${item.id}`} data-show={item.id}
+        aria-label={`${item.name}, ${RARITY_LABEL[item.rarity ?? 'common']} ${kindOf(item)}${owned ? ', owned' : st === 'locked' ? ', locked' : `, ${cost} Cred`}`} onClick={() => pick(item.id)}>
+        <span className="scd-strip">{kindOf(item)}</span>
+        <span className="scd-pic">{art}{st === 'locked' && <span className="scd-lock" aria-hidden="true">🔒</span>}</span>
+        {(tag || isNew) && <span className={`scd-tag ${tag && tag.startsWith('−') ? 'deal' : ''}`}>{tag ?? 'New'}</span>}
+        {owned && <span className="scd-check" aria-hidden="true">✓</span>}
+        <span className="scd-price">
+          {st === 'locked' ? (item.price ? 'Locked' : 'Event reward')
+            : owned ? (st === 'equipped' ? 'Equipped' : item.maxOwned ? `Owned ${w.owned[item.id] ?? 0}/${item.maxOwned}` : 'Owned')
+            : <>{deal && <s>{item.price!.cred}</s>}<i aria-hidden="true">◆</i><b>{cost}</b></>}
+        </span>
+        {on && <span className="scd-tip">{item.name}</span>}
+      </button>
+    );
+  };
+  const CardGrid = ({ items, tag }: { items: ShopItem[]; tag?: (i: ShopItem) => string | undefined }) => (
+    <div className="cardgrid">{items.map((i) => <Card key={i.id} item={i} tag={tag?.(i)} />)}</div>
+  );
+  /** Side panel: the selected item, big, with its story and the buy or equip button. */
+  const Detail = ({ item }: { item: ShopItem }) => {
+    const rig = item.rig as RigId | undefined;
+    return (
+      <aside className={`sx-detail ra-${item.rarity ?? 'common'}`} aria-label={`${item.name} details`}>
+        <img className="sx-bg" src={sceneOf(item)} alt="" aria-hidden="true" />
+        <button type="button" className="sx-art" id="sx-full" aria-label={`View ${item.name} full screen`} onClick={() => openShow(item.id)} key={item.id}><ShowArt item={item} botRig={profile.botRig} /></button>
+        <div className="sx-info">
+          <span className="sx-kind">{kindOf(item)}{rig ? ` · ${RIGS[rig].name}` : ''}</span>
+          <h3>{item.name}</h3>
+          <span className="sc-rar">{RARITY_LABEL[item.rarity ?? 'common']}</span>
           <p>{item.desc}</p>
+          <div className="sx-act"><Action item={item} /></div>
+          <button type="button" className="linkbtn sx-fs" onClick={() => openShow(item.id)}>⤢ Full screen</button>
         </div>
-        <Action item={item} />
-        {flash === item.id && <span className="si-burst" aria-hidden="true" />}
-      </article>
+      </aside>
     );
   };
 
@@ -247,6 +299,17 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
   const picks = shelf.filter((i) => i.price && entitlement(w, i) === 'available' && !deals.includes(i) && i !== spot && !fresh.includes(i)).sort((a, b) => a.price!.cred - b.price!.cred).slice(0, 6);
   const list = cat === 'event' ? shelf.filter((i) => i.source === 'event') : shelf.filter((i) => i.category === cat);
   const mReady = masteryReady(profile);
+  const rigItems = CATALOG.filter((i) => i.category === 'rig' && i.rig);
+  const base = cat === 'rig' ? rigItems : list;
+  const sorted = sort === 'shelf' ? base : [...base].sort((a, b) => sort === 'rarity' ? RANK[a.rarity ?? 'common'] - RANK[b.rarity ?? 'common']
+    : sort === 'price' ? (a.price?.cred ?? 1e9) - (b.price?.cred ?? 1e9) : Number(NEW_ARRIVALS.includes(b.id)) - Number(NEW_ARRIVALS.includes(a.id)));
+  const ownedN = base.filter((i) => { const e = entitlement(w, i); return e === 'owned' || e === 'equipped'; }).length;
+  const selItem = CATALOG.find((i) => i.id === sel) ?? (cat === 'featured' ? (spot ?? deals[0]) : sorted[0]);
+  const pct = Math.round(DEAL_OFF * 100);
+  const sold = (d: ShopItem) => { const e = entitlement(w, d); return (e === 'owned' || e === 'equipped') && !d.maxOwned; };
+  const selDeal = deals.find((d) => d.id === sel);
+  const keeperLine = selDeal ? (sold(selDeal) ? 'That one\'s yours already. Fresh scrap comes in at midnight.' : `${selDeal.name}? Good eye. ${pct}% off, today only.`)
+    : deals.every(sold) ? 'Sold out! Fresh scrap comes in at midnight.' : 'Fresh scrap, fair prices. See anything you like?';
 
   const rigOffers = (all: boolean) => {
     const offers = CATALOG.filter((i) => i.category === 'rig' && i.rig && (all || entitlement(w, i) === 'available'));
@@ -345,40 +408,65 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
         </div>
       )}
 
-      {cat === 'featured' && (
-        <>
-          {spot && (
-            <section className={`spotlight ra-${spot.rarity ?? 'common'}`} id="spotlight" data-show={spot.id} onClick={tapOpen(spot.id)}>
-              <span className="spot-shine" aria-hidden="true" />
-              <span className="spot-prev"><Preview item={spot} big /></span>
-              <div className="spot-text">
-                <span className="p-kicker">{spot.source === 'event' ? `Event exclusive · ${EVENTS.find((e) => e.id === spot.event)?.name ?? ev.name}` : 'Spotlight'}</span>
-                <h3>{spot.name}</h3>
-                <span className="si-rar">{RARITY_LABEL[spot.rarity ?? 'common']}</span>
-                <p>{spot.desc}</p>
-                <Action item={spot} />
-              </div>
-            </section>
-          )}
-          {rigOffers(false)}
-          {fresh.length > 0 && (
-            <section aria-labelledby="new-title">
-              <div className="sec-head"><h3 id="new-title">New arrivals</h3><span className="dim small">New looks for CHRONO-07, ZENITH-05 and SALVAGE-04</span></div>
-              <div className="shopgrid">{fresh.map((i) => <Item key={i.id} item={i} tag="New" />)}</div>
-            </section>
-          )}
-          <MasteryPromo />
-          <section className="deals" aria-labelledby="deals-title">
-            <div className="sec-head"><h3 id="deals-title">Daily deals</h3><span className="deal-clock">{Math.round(DEAL_OFF * 100)}% off · new deals in {hoursToMidnight(now)}h</span></div>
-            <div className="shopgrid">{deals.map((d) => <Item key={d.id} item={d} tag={`−${Math.round(DEAL_OFF * 100)}%`} />)}</div>
-          </section>
-          {picks.length > 0 && (
-            <section aria-labelledby="picks-title">
-              <div className="sec-head"><h3 id="picks-title">Within reach</h3><span className="dim small">Cheapest things you can buy next</span></div>
-              <div className="shopgrid">{picks.map((i) => <Item key={i.id} item={i} />)}</div>
-            </section>
-          )}
-        </>
+      {cat !== 'hub' && cat !== 'mastery' && (
+        <div className="shopx">
+          {wide && selItem && <Detail item={selItem} />}
+          <div className="sx-main">
+            {cat === 'featured' && (
+              <>
+                {spot && (
+                  <section className={`spotlight ra-${spot.rarity ?? 'common'}`} id="spotlight" data-show={spot.id} onClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; pick(spot.id); }}>
+                    <span className="spot-shine" aria-hidden="true" />
+                    <span className="spot-prev"><Preview item={spot} big /></span>
+                    <div className="spot-text">
+                      <span className="p-kicker">{spot.source === 'event' ? `Event exclusive · ${EVENTS.find((e) => e.id === spot.event)?.name ?? ev.name}` : 'Spotlight'}</span>
+                      <h3>{spot.name}</h3>
+                      <span className="si-rar">{RARITY_LABEL[spot.rarity ?? 'common']}</span>
+                      <p>{spot.desc}</p>
+                      <Action item={spot} />
+                    </div>
+                  </section>
+                )}
+                <section className="stall" aria-labelledby="deals-title">
+                  <div className="st-bar"><b id="deals-title">Rusty's Scrap Stall</b><span className="deal-clock">{pct}% off · new stock in {hoursToMidnight(now)}h</span><span className="st-owned">Owned: <b>{deals.filter(sold).length}</b></span></div>
+                  <div className="st-row">
+                    {deals.map((d) => sold(d)
+                      ? <div key={d.id} className="scard soldout" aria-label={`${d.name}: sold out`}><span className="scd-strip">{kindOf(d)}</span><span className="scd-pic"><Preview item={d} /></span><span className="so-tag">Sold out</span></div>
+                      : <Card key={d.id} item={d} tag={`−${pct}%`} />)}
+                  </div>
+                  <div className="st-keeper">
+                    <span className="st-bot" aria-hidden="true"><Bot rig="salvage" mood="happy" size={150} pose="hero" /></span>
+                    <div className="st-say" aria-live="polite"><span className="st-name">Rusty · SALVAGE-04 shopkeeper</span><p>{keeperLine}</p></div>
+                  </div>
+                </section>
+                {rigOffers(false)}
+                {fresh.length > 0 && (
+                  <section aria-labelledby="new-title">
+                    <div className="sec-head"><h3 id="new-title">New arrivals</h3><span className="dim small">New looks for CHRONO-07, ZENITH-05 and SALVAGE-04</span></div>
+                    <CardGrid items={fresh} tag={() => 'New'} />
+                  </section>
+                )}
+                <MasteryPromo />
+                {picks.length > 0 && (
+                  <section aria-labelledby="picks-title">
+                    <div className="sec-head"><h3 id="picks-title">Within reach</h3><span className="dim small">Cheapest things you can buy next</span></div>
+                    <CardGrid items={picks} />
+                  </section>
+                )}
+              </>
+            )}
+            {cat !== 'featured' && (
+              <>
+                <div className="sx-head">
+                  <button type="button" className="sx-sort" id="shop-sort" onClick={() => { audio.sfx('tap'); setSort((x) => (x === 'shelf' ? 'rarity' : x === 'rarity' ? 'price' : x === 'price' ? 'new' : 'shelf')); }}>⇅ {SORT_LABEL[sort]}</button>
+                  <span className="sx-owned">Owned: <b>{ownedN}</b> / {base.length}</span>
+                  <span className="sx-cred"><i aria-hidden="true">◆</i>{profile.cred.toLocaleString()}</span>
+                </div>
+                <CardGrid items={sorted} tag={(i) => (deals.includes(i) ? `−${pct}%` : undefined)} />
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {cat === 'mastery' && (
@@ -405,8 +493,6 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
         </section>
       )}
 
-      {cat === 'rig' && rigOffers(true)}
-      {cat !== 'featured' && cat !== 'mastery' && cat !== 'rig' && cat !== 'hub' && <div className="shopgrid">{list.map((item) => <Item key={item.id} item={item} />)}</div>}
       {show && (() => { const it = CATALOG.find((x) => x.id === show.id); return it ? <Showcase item={it} ids={show.ids} botRig={profile.botRig} onGo={(id) => setShow({ ...show, id })} onClose={() => setShow(null)} action={<Action item={it} />} /> : null; })()}
       {msg && <div className="toast" role="status">{msg}</div>}
       {unlocked && (() => {
