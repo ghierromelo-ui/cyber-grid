@@ -8,6 +8,8 @@ import { CardBack } from './CardBack';
 import { CardFace } from './CardView';
 import { EVENTS, activeEvent, featuredEvent } from './missions';
 import { RIG_BANNER } from './Events';
+import { RIG_PORTRAIT } from './rigArt';
+const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { MasteryTrack } from './MasteryTrack';
 import { TRACKS, masteryOf, pendingLevels, progress, trackFor } from './mastery';
 import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from './profile';
@@ -175,14 +177,21 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
     const offers = CATALOG.filter((i) => i.category === 'rig' && i.rig && (all || entitlement(w, i) === 'available'));
     if (!offers.length) return all ? <p className="dim">Every frame is unlocked.</p> : null;
     return (
-      <div className={`rigoffers ${offers.length > 1 ? 'scroller' : ''}`}>
+      <div className="rigoffers big">
         {offers.map((it) => {
           const r = it.rig as RigId; const st = entitlement(w, it); const cost = it.price?.cred ?? 0;
           return (
-            <section key={it.id} className={`rigoffer ${st} r-${r} ${RIG_BANNER[r] ? 'has-art' : ''}`}>
-              {RIG_BANNER[r] && <img className={`ro-art ro-${r}`} src={RIG_BANNER[r]!.still} alt="" aria-hidden="true" />}
-              <span className="ro-bot"><Bot rig={r} mood={st === 'available' ? 'idle' : 'happy'} size={120} pose="hero" /></span>
-              <div>
+            <section key={it.id} className={`rigoffer full ${st} r-${r}`}>
+              {/* The frame's full art, uncropped: its banner, or its full-body portrait when it has none. */}
+              <div className={`ro-full ${RIG_BANNER[r] ? 'ro-wide' : 'ro-tall'}`}>
+                {RIG_BANNER[r]
+                  ? (RIG_BANNER[r]!.loop && !reducedMotion()
+                    ? <video className="ro-img" src={RIG_BANNER[r]!.loop} poster={RIG_BANNER[r]!.still} autoPlay muted loop playsInline aria-hidden="true" />
+                    : <img className="ro-img" src={RIG_BANNER[r]!.still} alt={`${RIGS[r].name} art`} />)
+                  : <img className="ro-img" src={RIG_PORTRAIT[r].win} alt={`${RIGS[r].name} art`} />}
+                {st !== 'available' && <span className="ro-owned">✓ Unlocked</span>}
+              </div>
+              <div className="ro-body">
                 <span className="p-kicker">{fe.rig === r ? '★ Featured event now · ' : ''}{st === 'available' ? 'New frame' : 'Frame'} · {RIGS[r].style}</span>
                 <h3>{RIGS[r].name}</h3>
                 <p>{it.desc}</p>

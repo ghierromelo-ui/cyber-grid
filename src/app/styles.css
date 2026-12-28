@@ -3058,3 +3058,15 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .mr-preview .r-prev.sound{width:84px;height:84px}.mr-preview .r-prev.sound b{font-size:30px}.mr-preview .r-prev.sound small{font-size:12px}
 .r-prev.card.sp-card{width:auto;height:auto;background:none;overflow:visible;border-radius:0}
 .r-prev.card.sp-card .card.mini{width:var(--pw,74px)}
+/* Shop › Frames: each frame's full art, big */
+.rigoffers.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:16px}
+.rigoffer.full{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;overflow:hidden;text-align:left}
+.rigoffer.full .ro-full{position:relative;width:100%;aspect-ratio:16/9;background:radial-gradient(70% 90% at 50% 60%,rgba(195,166,255,.35),transparent 70%),#070a35;border-bottom:1px solid rgba(195,166,255,.4)}
+.rigoffer.full .ro-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.rigoffer.full .ro-full.ro-wide .ro-img{object-fit:cover}
+.rigoffer.r-striker.full .ro-full.ro-wide .ro-img{object-fit:contain}
+.rigoffer.full .ro-full.ro-tall .ro-img{padding:8px 0 0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.6))}
+.rigoffer.full .ro-owned{position:absolute;top:10px;right:10px;padding:5px 11px;border-radius:999px;background:rgba(5,8,40,.85);border:1px solid var(--mint);color:var(--mint);font-weight:800;font-size:13px}
+.rigoffer.full .ro-body{padding:14px 18px 18px}
+.rigoffer.full .ro-body h3{font-size:30px}
+@media(max-width:480px){.rigoffer.full{text-align:left}.rigoffer.full .row{justify-content:flex-start}}
