@@ -6,10 +6,12 @@
 import { adjacent, column, emptyAdjacent, enemyNeighbours, isLocked, mirrorTile, opponent, row, unitAt, unitsOf } from './board';
 import { FUSES, RIGS, fuseDef, moduleDef } from './content';
 import { countPassive, hasPassive } from './passives';
-import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, temporalLinked, tileCounts, unitCost, unitName } from './power';
+import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, temporalLinked, tileCounts, unitCost, unitName,
+  crownHolder, firstToResolve, hiddenFrom, isArmedTrap, isImmovable } from './power';
 import { rollInt } from './rng';
-import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
-import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
+import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, TileStateKind, Unit } from './types';
+import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn,
+  BOUNCE_HAND_LIMIT, CORNERS, TILE_STATE_DELTA } from './types';
 import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
@@ -25,7 +27,9 @@ export function setViewer(p: PlayerId) { VIEW = p; }
 export const viewer = () => VIEW;
 const does = (p: PlayerId, verb: string) => (p === VIEW ? `You ${verb}` : `Rival ${verb}s`);
 const ownerOf = (p: PlayerId) => (p === VIEW ? 'your' : "Rival's");
-const whose = (u: Unit) => `${ownerOf(u.owner)} ${unitName(u)}`;
+/** A face-down card is named only to its owner. */
+const shown = (u: Unit) => (hiddenFrom(u, VIEW) ? 'face-down Module' : unitName(u));
+const whose = (u: Unit) => `${ownerOf(u.owner)} ${shown(u)}`;
 const at = (u: Unit) => `${whose(u)} on tile ${u.tile}`;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const PLAYERS: PlayerId[] = ['p1', 'p2'];
@@ -62,6 +66,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   const events: GameEvent[] = [];
   // The card whose effect is resolving (On-Reveal, On-Fuse, timer), so each hit can name its attacker.
   let actor: TileId | null = null;
+  /** The unit whose effect is resolving, if any (Overclock-Decoy counters it). */
+  let actorUid: string | null = null;
   const lastHitBy = new Map<TileId, TileId>();
   const emit = (e: GameEvent) => {
     if (!e.from && e.tiles.length) {
@@ -96,6 +102,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   // ── 1. Placement & collisions ──
   emit({ kind: 'step', text: 'Reveal', tiles: [] });
   // UNINSTALL first: hidden while planning, it resolves before anything lands, freeing the tile.
+  const purged: { p: PlayerId; tile: TileId }[] = [];
   for (const p of PLAYERS) {
     const tile = opts.purge?.[p];
     if (tile == null || canUninstall(s, p, tile)) continue;
@@ -103,6 +110,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     const free = uninstallCost(s, p) === 0;
     if (free) { s.players[p].freeUninstallUsed = true; countPassive(s, p, 'salvage.freeUninstall'); }
     scrap(s, u);
+    purged.push({ p, tile });
     emit({ kind: 'purge', text: `${does(p, 'uninstall')} ${unitName(u)}`, tiles: [tile], owner: p,
       detail: `${does(p, 'uninstall')} ${unitName(u)} from tile ${tile}: it goes to the scrap heap for good and the tile is free.` });
     cycle(p, 'uninstall', [tile], free);
@@ -131,7 +139,17 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     if (moduleDef(card.defId).ongoing === 'hourglass') {
       s.queue!.push({ id: `q${uid}`, kind: 'mine', owner: p, tile: play.tile, unit: uid, ticks: 2, power: 4 });
     }
+    // Overclock-Decoy lands face-down and stays armed until next turn's Chain-Fuse step.
+    if (moduleDef(card.defId).ongoing === 'decoy') { u.faceDown = true; u.trapUntil = t + 1; }
+    // Tile states: the next Module placed on a Scorched (-1) or Overcharged (+1) tile takes the mark.
+    const st = s.depth ? s.tiles[play.tile].state : undefined;
+    if (st) {
+      u.permMods.push({ amount: TILE_STATE_DELTA[st.kind], source: st.kind === 'scorched' ? 'Scorched tile' : 'Overcharged tile', turn: t });
+      delete s.tiles[play.tile].state;
+      marked.push([u, st.kind]);
+    }
   };
+  const marked: [Unit, TileStateKind][] = [];
   const bounce = (p: PlayerId, card: Card) => {
     s.players[p].hand.push(card);
     s.players[p].bonusBandwidthNext += moduleDef(card.defId).cost;
@@ -141,8 +159,11 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     if (list.length === 1) {
       place(list[0].p, list[0].play, list[0].card);
       const d = moduleDef(list[0].card.defId);
-      emit({ kind: 'place', text: `${does(list[0].p, 'play')} ${d.name} on tile ${tile}`, tiles: [tile], owner: list[0].p,
-        detail: `${does(list[0].p, 'play')} ${d.name} on tile ${tile} (${d.power} Power).${d.onReveal ? ' Its On-Reveal fires below.' : d.ongoing ? ' Its Ongoing effect works for as long as it stays.' : ''}` });
+      if (d.ongoing === 'decoy' && list[0].p !== VIEW) {
+        emit({ kind: 'place', text: `Rival plays a face-down Module on tile ${tile}`, tiles: [tile], owner: list[0].p,
+          detail: `Rival plays a card face-down on tile ${tile}. You will see what it is when it flips.` });
+      } else emit({ kind: 'place', text: `${does(list[0].p, 'play')} ${d.name} on tile ${tile}`, tiles: [tile], owner: list[0].p,
+        detail: `${does(list[0].p, 'play')} ${d.name} on tile ${tile} (${d.power} Power).${d.onReveal ? ' Its On-Reveal fires below.' : d.ongoing === 'decoy' ? ' It stays face-down to the Rival.' : d.ongoing ? ' Its Ongoing effect works for as long as it stays.' : ''}` });
       continue;
     }
     const [a, b] = list;
@@ -161,6 +182,29 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     }
   }
 
+  for (const [u, kind] of marked) {
+    emit({ kind: kind === 'scorched' ? 'debuff' : 'buff', text: `${kind === 'scorched' ? 'Scorched' : 'Overcharged'} tile ${u.tile}: ${shown(u)} ${kind === 'scorched' ? '-1' : '+1'}`, tiles: [u.tile], owner: u.owner,
+      detail: `Tile ${u.tile} was ${kind === 'scorched' ? 'Scorched' : 'Overcharged'}, so ${at(u)} lands with ${kind === 'scorched' ? '-1' : '+1'} Power. The mark is used up.` });
+  }
+
+  // ── Phase-Shifter: a friendly play or UNINSTALL in its row slides it 1 tile toward it (if empty), +1 Power ──
+  for (const ph of Object.values(s.units).filter((x) => ongoingOf(x, s) === 'shifter' && x.placedTurn < t).sort((a, b) => a.tile - b.tile)) {
+    if (ph.shiftTurn === t) continue;
+    const near = [...placed.filter((x) => x.owner === ph.owner && x.uid !== ph.uid).map((x) => x.tile), ...purged.filter((x) => x.p === ph.owner).map((x) => x.tile)]
+      .filter((x) => row(x) === row(ph.tile) && x !== ph.tile)
+      .sort((a, b) => Math.abs(column(a) - column(ph.tile)) - Math.abs(column(b) - column(ph.tile)) || a - b)[0];
+    if (near == null) continue;
+    ph.shiftTurn = t;
+    const dest = (ph.tile + Math.sign(column(near) - column(ph.tile))) as TileId;
+    const from = ph.tile;
+    const slid = !s.tiles[dest].unit && s.tiles[dest].lockedOnTurn !== t && !isImmovable(s, ph);
+    if (slid) moveUnit(s, ph, dest);
+    const bonus = ph.permMods.filter((m) => m.source === 'Phase-Shifter').reduce((a, m) => a + m.amount, 0);
+    if (bonus < 3) ph.permMods.push({ amount: 1, source: 'Phase-Shifter', turn: t });
+    emit({ kind: 'move', text: `Phase-Shifter ${slid ? `slides ${from} → ${dest}` : 'holds'}${bonus < 3 ? ', +1' : ''}`, tiles: slid ? [from, dest] : [from], owner: ph.owner,
+      detail: `${cap(ownerOf(ph.owner))} move on tile ${near} is in Phase-Shifter's row, so it ${slid ? `slides from tile ${from} to ${dest}` : `stays on tile ${from} (the way is blocked)`}${bonus < 3 ? ' and gets +1 Power' : '; its bonus is already +3'}.` });
+  }
+
   // ── Debuffs and statuses all pass through here (shields, Hardened Kernel) ──
   const fired = (p: PlayerId, clause: string) => countPassive(s, p, clause);
   const kernelBlocks = (target: Unit, source: string) => {
@@ -172,14 +216,64 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       detail: `AEGIS-09's passive cancels the first enemy debuff or Stasis each match: ${at(target)} is untouched.` });
     return true;
   };
-  /** pierce: ignores shields and Hardened Kernel (Overload-Burst). */
-  const applyDelta = (target: Unit, amount: number, source: string, pierce = false): boolean => {
+  /** Shield-Capacitor: one of your Shields broke. +1 Charge for a Charge Rig (ZENITH-05), else +1 Power on the Capacitor. At most 3 a match. */
+  const capReward = (p: PlayerId) => {
+    const ps = s.players[p];
+    const capU = unitsOf(s, p).filter((x) => x.defId === 'shield-capacitor' && !inStasis(s, x)).sort((a, b) => a.tile - b.tile)[0];
+    if (!capU || (ps.capTriggers ?? 0) >= 3) return;
+    if (ps.rig === 'zenith') {
+      if ((ps.charge ?? 0) >= MAX_CHARGE) return;
+      ps.charge = (ps.charge ?? 0) + 1;
+      ps.capTriggers = (ps.capTriggers ?? 0) + 1;
+      emit({ kind: 'info', text: `Shield-Capacitor: +1 Charge (${ps.charge}/${MAX_CHARGE})`, tiles: [capU.tile], owner: p,
+        detail: `A Shield broke, so ${whose(capU)} stores it as a Charge: ${mine(p, 'you hold', 'Rival holds')} ${ps.charge} of ${MAX_CHARGE}.` });
+    } else {
+      ps.capTriggers = (ps.capTriggers ?? 0) + 1;
+      capU.permMods.push({ amount: 1, source: 'Shield-Capacitor', turn: t });
+      emit({ kind: 'buff', text: `Shield-Capacitor +1`, tiles: [capU.tile], owner: p, detail: `A Shield broke, so ${at(capU)} gets +1 Power (${ps.capTriggers} of 3 this match).` });
+    }
+  };
+  /** A Shield blocks the hit and breaks. */
+  const breakShield = (target: Unit, source: string) => {
+    if (!(target.shield ?? 0)) return false;
+    target.shield = target.shield! - 1;
+    emit({ kind: 'shield', text: `Shield breaks: ${source} blocked`, tiles: [target.tile], owner: target.owner,
+      detail: `${cap(at(target))} had a Shield, so ${source} does nothing. The Shield breaks.` });
+    capReward(target.owner);
+    return true;
+  };
+  /**
+   * Overclock-Decoy: an enemy hit on one of its owner's Modules in the Decoy's row or column springs it.
+   * The attacker gets -3, and the Decoy is spent. Returns true when the hit was aimed at the Decoy itself (cancelled).
+   */
+  const springTrap = (target: Unit): boolean => {
+    const attacker = actorUid ? s.units[actorUid] : undefined;
+    if (!attacker || attacker.owner === target.owner) return false;
+    const d = unitsOf(s, target.owner).filter((x) => isArmedTrap(x) && (row(x.tile) === row(target.tile) || column(x.tile) === column(target.tile)))
+      .sort((a, b) => a.tile - b.tile)[0];
+    if (!d) return false;
+    d.faceDown = false;
+    emit({ kind: 'reveal', text: `Overclock-Decoy springs!`, tiles: [d.tile, attacker.tile], owner: d.owner, from: d.tile,
+      detail: `${cap(ownerOf(d.owner))} face-down card on tile ${d.tile} was an Overclock-Decoy. ${cap(whose(attacker))} attacked its line, so it takes -3 Power${d.uid === target.uid ? ' and the hit on the Decoy is cancelled' : ''}.` });
+    const [a0, u0] = [actor, actorUid];
+    actor = d.tile; actorUid = d.uid;
+    applyDelta(attacker, -3, 'Overclock-Decoy', false, true);
+    actor = a0; actorUid = u0;
+    removeUnit(s, d, null);
+    emit({ kind: 'info', text: 'Overclock-Decoy is spent', tiles: [d.tile], owner: d.owner, detail: `The Decoy leaves tile ${d.tile} for the discard pile.` });
+    return d.uid === target.uid;
+  };
+  /** pierce: ignores shields and Hardened Kernel (Overload-Burst). counter: a trap's own hit, which springs no traps. */
+  const applyDelta = (target: Unit, amount: number, source: string, pierce = false, counter = false): boolean => {
+    if (!s.units[target.uid]) return false;
+    if (amount < 0 && !counter && springTrap(target)) return false;
     if (amount < 0 && !pierce) {
       if (isUndebuffable(s, target)) {
         emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner,
           detail: `${cap(at(target))} is protected (shield icon), so ${source} does nothing to it.` });
         return false;
       }
+      if (breakShield(target, source)) return false;
       if (kernelBlocks(target, source)) return false;
     }
     const before = power(s, target);
@@ -194,6 +288,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner, detail: `${cap(at(target))} is protected, so Stasis does nothing to it.` });
       return false;
     }
+    if (springTrap(target) || !s.units[target.uid]) return false;
+    if (breakShield(target, 'Stasis')) return false;
     if (kernelBlocks(target, 'Stasis')) return false;
     const victim = s.players[target.owner];
     target.stasisUntil = t + 1;
@@ -230,6 +326,56 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     tel.chargeSpent ??= { p1: 0, p2: 0 }; tel.chargeSpent[p] += c;
     return c;
   };
+
+  /** Depth Engine tile states: stamp a 1-turn mark (it lasts until the end of next turn). */
+  const stamp = (tiles: TileId[], kind: TileStateKind, by: string, owner: PlayerId) => {
+    if (!s.depth || !tiles.length) return;
+    for (const x of tiles) s.tiles[x].state = { kind, until: t + 1, by };
+    emit({ kind: 'tile', text: `${by}: tile${tiles.length > 1 ? 's' : ''} ${tiles.join(', ')} ${kind === 'scorched' ? 'Scorched' : 'Overcharged'}`, tiles, owner,
+      detail: `${by} ${kind === 'scorched' ? 'scorches' : 'overcharges'} tile${tiles.length > 1 ? 's' : ''} ${tiles.join(', ')}. The next Module placed there by the end of next turn gets ${kind === 'scorched' ? '-1' : '+1'} Power.` });
+  };
+  /** Prism-Splitter: a Beam sweeping `path` splits at each friendly Prism into the line at 90° through it (half damage, at least 1). */
+  type Dir = 'row' | 'col' | 'd1' | 'd2';
+  const lineOf = (x: TileId, d: Dir): TileId[] | null => {
+    if (d === 'row') return TILES.filter((y) => row(y) === row(x));
+    if (d === 'col') return TILES.filter((y) => column(y) === column(x));
+    const diag: TileId[] = d === 'd1' ? [1, 5, 9] : [3, 5, 7];
+    return diag.includes(x) ? diag : null;
+  };
+  const PERP: Record<Dir, Dir> = { row: 'col', col: 'row', d1: 'd2', d2: 'd1' };
+  const split = (owner: PlayerId, path: TileId[], dir: Dir, dmg: number, mode: 'all' | 'strongest', name: string, pierce: boolean, bent: Set<TileId>) => {
+    for (const pt of path) {
+      const pr = unitAt(s, pt);
+      if (bent.has(pt) || !pr || pr.owner !== owner || ongoingOf(pr, s) !== 'prism') continue;
+      bent.add(pt);
+      const nd = PERP[dir];
+      const line = lineOf(pt, nd)?.filter((x) => x !== pt);
+      if (!line) continue;
+      const d2 = Math.max(1, Math.floor(dmg / 2));
+      const foes = line.map((x) => unitAt(s, x)).filter((e): e is Unit => !!e && e.owner !== owner).sort((a, b) => power(s, b) - power(s, a) || a.tile - b.tile);
+      emit({ kind: 'info', text: `Prism-Splitter splits ${name}: -${d2}`, tiles: [pt, ...line], owner, from: pt,
+        detail: `${cap(ownerOf(owner))} ${name} crosses the Prism-Splitter on tile ${pt} and splits along tiles ${line.join(', ')} at half damage (-${d2}).` });
+      for (const h of mode === 'all' ? foes : foes.slice(0, 1)) applyDelta(h, -d2, `${name} (split)`, pierce);
+      split(owner, line, nd, d2, mode, name, pierce, bent);
+    }
+  };
+  /** Corner-Node: hold all 4 corners with a live Corner-Node among them → Cross-Grid Surge, +1 to all your Modules (once per match). */
+  const crossSurge = () => {
+    for (const p of PLAYERS) {
+      const ps = s.players[p];
+      if (ps.crossSurgeUsed) continue;
+      const cs = CORNERS.map((x) => unitAt(s, x));
+      if (!cs.every((x) => x && x.owner === p) || !cs.some((x) => x!.defId === 'corner-node' && !inStasis(s, x!))) continue;
+      ps.crossSurgeUsed = true;
+      const all = unitsOf(s, p).sort((a, b) => a.tile - b.tile);
+      for (const x of all) x.permMods.push({ amount: 1, source: 'Cross-Grid Surge', turn: t });
+      emit({ kind: 'buff', text: 'Cross-Grid Surge! +1 to all', tiles: all.map((x) => x.tile), owner: p,
+        detail: `${p === VIEW ? 'You hold' : 'Rival holds'} all four corners with a Corner-Node, so every ${mine(p, 'one of your', "one of Rival's")} Modules gets +1 Power. Once per match.` });
+    }
+  };
+  const sweep = (u: Unit, dir: Dir) => lineOf(u.tile, dir)!.filter((x) => x !== u.tile);
+  /** Remove a unit from the grid without sending it anywhere (it goes back to hand). */
+  const lift = (x: Unit) => { s.tiles[x.tile].unit = null; delete s.units[x.uid]; if (s.queue) s.queue = s.queue.filter((q) => q.unit !== x.uid); };
 
   // ── 2. On-Reveal ──
   const fire = (effect: RevealEffect, u: Unit, depth = 0) => {
@@ -279,6 +425,10 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const mt = mirrorTile(u.tile);
         const target = mt ? unitAt(s, mt) : null;
         if (target && target.owner !== u.owner) applyDelta(target, -2, name);
+        if (mt) {
+          const dir: Dir = row(mt) === row(u.tile) ? 'row' : column(mt) === column(u.tile) ? 'col' : [1, 9].includes(u.tile) ? 'd1' : 'd2';
+          split(u.owner, [5, mt], dir, 2, 'strongest', name, false, new Set([u.tile]));
+        }
         break;
       }
       case 'ticklock': {
@@ -341,6 +491,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         p.hand.push(got);
         emit({ kind: 'info', text: `${name} cycles a card`, tiles: [u.tile], owner: u.owner,
           detail: u.owner === VIEW ? `Hot-Patch sends your ${moduleDef(out.defId).name} to the bottom of your deck and draws ${moduleDef(got.defId).name}.` : 'Rival Hot-Patches a card in hand for a new one.' });
+        (p.scrapHeap ??= []).push({ uid: `f${out.uid}`, defId: out.defId, via: 'flush', turn: t });
         cycle(u.owner, 'flush', [u.tile]);
         break;
       }
@@ -363,7 +514,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         break;
       }
       case 'ghost': {
-        const v = weakestOther(u);
+        const v0 = weakestOther(u);
+        const v = v0 && !isImmovable(s, v0) ? v0 : undefined;
         const into = v && p.hand.filter((c) => !moduleDef(c.defId).token && moduleDef(c.defId).cost <= unitCost(v) + 1)
           .sort((a, b) => moduleDef(b.defId).power - moduleDef(a.defId).power || moduleDef(a.defId).cost - moduleDef(b.defId).cost)[0];
         if (!v || !into || moduleDef(into.defId).power <= printedPower(v)) { emit({ kind: 'info', text: `${name}: nothing worth swapping`, tiles: [u.tile], owner: u.owner }); break; }
@@ -381,12 +533,15 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const v = crosshair(s, u.tile, u.owner, 'row')[0];
         if (v) applyDelta(v, -1, name);
         else emit({ kind: 'info', text: `${name}: no enemy in its row`, tiles: [u.tile], owner: u.owner });
+        split(u.owner, sweep(u, 'row'), 'row', 1, 'strongest', name, false, new Set([u.tile]));
         break;
       }
       case 'crimson': {
         const hits = crosshair(s, u.tile, u.owner, 'column');
-        if (!hits.length) { emit({ kind: 'info', text: `${name}: no enemy in its column`, tiles: [u.tile], owner: u.owner }); break; }
+        if (!hits.length) emit({ kind: 'info', text: `${name}: no enemy in its column`, tiles: [u.tile], owner: u.owner });
         for (const v of hits) applyDelta(v, -2, name);
+        split(u.owner, sweep(u, 'col'), 'col', 2, 'all', name, false, new Set([u.tile]));
+        stamp(sweep(u, 'col'), 'scorched', name, u.owner);
         break;
       }
       case 'capacitor': {
@@ -394,8 +549,69 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         p.charge = Math.min(MAX_CHARGE, before + 1);
         emit({ kind: 'info', text: before < MAX_CHARGE ? `${name}: +1 Charge (${p.charge}/${MAX_CHARGE})` : `${name}: Charges already full`, tiles: [u.tile], owner: u.owner,
           detail: `${cap(whose(u))} stores power: ${mine(u.owner, 'you hold', 'Rival holds')} ${p.charge} of ${MAX_CHARGE} Charges.` });
+        const want = targets.get(u.uid);
+        const empty = emptyAdjacent(s, u.tile);
+        const tile = want && empty.includes(want) ? want : empty[0];
+        if (tile) stamp([tile], 'overcharged', name, u.owner);
         break;
       }
+      case 'gbuffer': {
+        const want = targets.get(u.uid);
+        const pool = unitsOf(s, u.owner).filter((x) => x.uid !== u.uid && x.kind === 'module' && column(x.tile) === column(u.tile) && !inStasis(s, x) && !isImmovable(s, x) && !x.faceDown)
+          .sort((a, b) => Number(!!moduleDef(b.defId).onReveal) - Number(!!moduleDef(a.defId).onReveal) || unitCost(b) - unitCost(a) || a.tile - b.tile);
+        const x = pool.find((y) => y.tile === want) ?? pool[0];
+        if (!x) { emit({ kind: 'info', text: `${name}: nothing in its column to return`, tiles: [u.tile], owner: u.owner }); break; }
+        if (p.hand.length >= Math.min(BOUNCE_HAND_LIMIT, handLimit(s, u.owner))) {
+          emit({ kind: 'info', text: `${name} fizzles: hand is full`, tiles: [u.tile, x.tile], owner: u.owner, detail: `${cap(ownerOf(u.owner))} hand already holds ${p.hand.length} cards, so nothing returns.` });
+          break;
+        }
+        lift(x);
+        p.hand.push({ uid: `b${x.uid}`, defId: x.defId, discountTurn: t + 1, ...(x.echoed ? { echoed: true } : {}) });
+        emit({ kind: 'bounce', text: `${name} returns ${unitName(x)} to hand`, tiles: [x.tile, u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} pulls ${unitName(x)} off tile ${x.tile} back to ${mine(u.owner, 'your', "Rival's")} hand. Next turn it costs ${Math.max(1, moduleDef(x.defId).cost - 1)}.` });
+        break;
+      }
+      case 'packet': {
+        const mt = mirrorTile(u.tile);
+        const open = mt != null && !s.tiles[mt].unit && (s.tiles[mt].lockedOnTurn == null || s.tiles[mt].lockedOnTurn! < t);
+        if (open) {
+          const from = u.tile;
+          moveUnit(s, u, mt!);
+          emit({ kind: 'move', text: `${name} jumps ${from} → ${mt}`, tiles: [from, mt!], owner: u.owner,
+            detail: `${cap(whose(u))} jumps from tile ${from} to the mirrored tile ${mt} and clogs it.` });
+        } else {
+          u.permMods.push({ amount: 1, source: 'Blocked: holds at 0', turn: t });
+          emit({ kind: 'info', text: `${name} is blocked: stays at 0 Power`, tiles: [u.tile], owner: u.owner,
+            detail: mt == null ? `${cap(at(u))} has no mirrored tile (the centre), so it stays at 0 Power.` : `Tile ${mt} is taken or frozen, so ${at(u)} stays put at 0 Power.` });
+        }
+        break;
+      }
+      case 'siphon': {
+        if (depth > 0) { emit({ kind: 'info', text: `${name}: cannot copy itself`, tiles: [u.tile], owner: u.owner }); break; }
+        if (p.siphonUsed) { emit({ kind: 'info', text: `${name}: already used this match`, tiles: [u.tile], owner: u.owner }); break; }
+        const src = (p.scrapHeap ?? []).slice().reverse().find((c) => {
+          const d = moduleDef(c.defId);
+          return !d.token && c.defId !== 'scrap-siphon' && !!d.onReveal && d.onReveal !== 'echo' && d.onReveal !== 'siphon';
+        });
+        if (!src) { emit({ kind: 'info', text: `${name}: no On-Reveal in the Scrap Heap`, tiles: [u.tile], owner: u.owner }); break; }
+        p.siphonUsed = true;
+        emit({ kind: 'echo', text: `${name} copies ${moduleDef(src.defId).name}`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} reads the Scrap Heap and fires the On-Reveal of ${moduleDef(src.defId).name}, the newest one there. Once per match.` });
+        fire(moduleDef(src.defId).onReveal!, u, 1);
+        break;
+      }
+      case 'shieldcap': {
+        const fr = adjacent(u.tile).map((x) => unitAt(s, x)).filter((x): x is Unit => !!x && x.owner === u.owner);
+        if (!fr.length) { emit({ kind: 'info', text: `${name}: no neighbour to shield`, tiles: [u.tile], owner: u.owner }); break; }
+        for (const x of fr) x.shield = (x.shield ?? 0) + 1;
+        emit({ kind: 'shield', text: `${name}: +1 Shield to ${fr.length} neighbour${fr.length > 1 ? 's' : ''}`, tiles: [u.tile, ...fr.map((x) => x.tile)], owner: u.owner,
+          detail: `${cap(whose(u))} shields ${fr.map((x) => `${shown(x)} (tile ${x.tile})`).join(', ')}. Each Shield blocks the next enemy debuff or Stasis.` });
+        break;
+      }
+      case 'corner':
+        if (CORNERS.includes(u.tile)) applyDelta(u, 2, name);
+        else emit({ kind: 'info', text: `${name}: not on a corner`, tiles: [u.tile], owner: u.owner });
+        break;
       case 'overload': {
         const v = crosshair(s, u.tile, u.owner)[0];
         if (!v) { emit({ kind: 'info', text: `${name}: no enemy in its row or column`, tiles: [u.tile], owner: u.owner }); break; }
@@ -404,28 +620,60 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         emit({ kind: 'info', text: `${name} spends ${c} Charge${c === 1 ? '' : 's'}: -${dmg}`, tiles: [u.tile, v.tile], owner: u.owner,
           detail: `${cap(whose(u))} dumps ${c} Charge${c === 1 ? '' : 's'} into one shot (2 + 2 per Charge, at most 8) at the strongest enemy in its row or column.` });
         applyDelta(v, -dmg, name, true);
+        const bent = new Set([u.tile]);
+        split(u.owner, sweep(u, 'row'), 'row', dmg, 'strongest', name, true, bent);
+        split(u.owner, sweep(u, 'col'), 'col', dmg, 'strongest', name, true, bent);
         break;
       }
     }
   };
   const quick = new Set(placed.filter((u) => isQuick(s, u)).map((u) => u.uid));
   const slow = (u: Unit) => (s.players[u.owner].slowNext ? 1 : 0);
+  // Depth Engine v2: within each timing step the priority player resolves first (Clock-Anchor can force its owner second).
+  const order = s.depth ? firstToResolve(s) : null;
+  const rank = (u: Unit) => (order && u.owner !== order.first ? 1 : 0);
   const reveals = placed
     .filter((u) => moduleDef(u.defId).onReveal)
-    .sort((a, b) => Number(quick.has(b.uid)) - Number(quick.has(a.uid)) || slow(a) - slow(b) || unitCost(a) - unitCost(b) || a.tile - b.tile);
+    .sort((a, b) => Number(quick.has(b.uid)) - Number(quick.has(a.uid)) || slow(a) - slow(b) || rank(a) - rank(b) || unitCost(a) - unitCost(b) || a.tile - b.tile);
   for (const p of PLAYERS) s.players[p].slowNext = false;
   if (reveals.length) emit({ kind: 'step', text: 'On-Reveal', tiles: [] });
+  if (order && PLAYERS.every((p) => reveals.some((u) => u.owner === p))) {
+    const f = order.first;
+    emit({ kind: 'priority', text: `Priority: ${f === VIEW ? 'you resolve' : 'Rival resolves'} first`, tiles: [], owner: f,
+      detail: order.why === 'anchor' ? `${cap(ownerOf(f === 'p1' ? 'p2' : 'p1'))} Clock-Anchor makes ${f === VIEW ? 'Rival' : 'you'} resolve second.`
+        : `${f === VIEW ? 'You hold' : 'Rival holds'} the Priority Crown (more Power on the board${t === 1 || scores(input).p1 === scores(input).p2 ? ', or the coin toss on a tie' : ''}), so ${f === VIEW ? 'your' : 'their'} On-Reveals go first in each step. Quick cards still beat standard ones.` });
+  }
+  const resolvedBy = new Set<PlayerId>();
   for (const u of reveals) {
     if (!s.units[u.uid]) continue;
     if (inStasis(s, u)) {
       emit({ kind: 'blocked', text: `${unitName(u)} is in Stasis: On-Reveal skipped`, tiles: [u.tile], owner: u.owner });
       continue;
     }
-    actor = u.tile;
+    actor = u.tile; actorUid = u.uid;
     fire(moduleDef(u.defId).onReveal!, u);
-    actor = null;
+    actor = null; actorUid = null;
+    // Clock-Anchor: an enemy On-Reveal in its column resolved before any of yours: +2 (at most +4).
+    for (const a of unitsOf(s, opponent(u.owner)).filter((x) => ongoingOf(x, s) === 'anchor' && s.units[u.uid] && column(x.tile) === column(u.tile)).sort((x, y) => x.tile - y.tile)) {
+      if (resolvedBy.has(a.owner)) continue;
+      const got = a.permMods.filter((m) => m.source === 'Clock-Anchor').reduce((n, m) => n + m.amount, 0);
+      if (got >= 4) continue;
+      a.permMods.push({ amount: 2, source: 'Clock-Anchor', turn: t });
+      emit({ kind: 'buff', text: `Clock-Anchor +2`, tiles: [a.tile, u.tile], owner: a.owner,
+        detail: `${cap(whose(u))} resolved in ${at(a)}'s column before ${mine(a.owner, 'yours', "Rival's")}, so the Anchor gets +2 Power (${got + 2} of +4).` });
+    }
+    resolvedBy.add(u.owner);
   }
   destroyCheck(s, emit, gone);
+  crossSurge();
+
+  // ── Overclock-Decoy: unsprung traps flip at the Chain-Fuse beat of the turn after they land, and are spent ──
+  for (const d of Object.values(s.units).filter((x) => isArmedTrap(x) && x.trapUntil! <= t).sort((a, b) => a.tile - b.tile)) {
+    d.faceDown = false;
+    emit({ kind: 'reveal', text: `Overclock-Decoy flips: no attack came`, tiles: [d.tile], owner: d.owner,
+      detail: `${cap(ownerOf(d.owner))} face-down card on tile ${d.tile} was an Overclock-Decoy. Nothing attacked its row or column, so it flips and is spent.` });
+    removeUnit(s, d, null);
+  }
 
   // ── 3. Chain-Fuses (snapshot: find all, place all, then fire all) ──
   const fusions: { p: PlayerId; fuseId: string; line: [TileId, TileId, TileId] }[] = [];
@@ -498,6 +746,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         emit({ kind: 'info', text: `ZERO-WASTE spends ${c} Scrap Charge${c === 1 ? '' : 's'}: -${dmg} to the row`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
           detail: `ZERO-WASTE turns ${c} Scrap Charge${c === 1 ? '' : 's'} into a -${dmg} Power wave (4 + 2 per Charge, at most 10) through every enemy in row ${row(fu.tile) + 1}.` });
         for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'ZERO-WASTE');
+        stamp(TILES.filter((x) => row(x) === row(fu.tile) && x !== fu.tile), 'scorched', 'ZERO-WASTE', fu.owner);
       });
     } else if (fd.onFuse === 'zenith') {
       fuseActions.push(() => {
@@ -507,6 +756,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         emit({ kind: 'info', text: `ZENITH-RAY spends ${c} Charge${c === 1 ? '' : 's'}: -${dmg} along row and column`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
           detail: `ZENITH-RAY fires along row ${row(fu.tile) + 1} and column ${column(fu.tile) + 1}: every enemy there gets -${dmg} Power (3 + 1 per Charge).` });
         for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'ZENITH-RAY');
+        const bent = new Set([fu.tile]);
+        split(fu.owner, sweep(fu, 'row'), 'row', dmg, 'all', 'ZENITH-RAY', false, bent);
+        split(fu.owner, sweep(fu, 'col'), 'col', dmg, 'all', 'ZENITH-RAY', false, bent);
       });
     } else if (fd.onFuse === 'paradox') {
       fuseActions.push(() => {
@@ -517,8 +769,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       });
     }
   }
-  for (const [tile, f] of fuseActs) { actor = tile; f(); }
-  actor = null;
+  for (const [tile, f] of fuseActs) { actor = tile; actorUid = s.tiles[tile].unit; f(); }
+  actor = null; actorUid = null;
   if (fused.length) destroyCheck(s, emit, gone);
   announceTemporal(s, emit, fired);
 
@@ -545,7 +797,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       }
       const buffered = fast.has(q);
       q.ticks -= buffered ? 2 : 1;
-      actor = q.tile;
+      actor = q.tile; actorUid = q.unit ?? null;
       if (buffered) fired(q.owner, 'chrono.timeLink');
       if (q.ticks > 0) { keep.push(q); continue; }
       tel.detonations[q.owner]++;
@@ -568,7 +820,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         if (v) applyDelta(v, -q.power, 'Afterimage');
       }
     }
-    actor = null;
+    actor = null; actorUid = null;
     s.queue = keep.filter((q) => !q.unit || s.units[q.unit]);
     destroyCheck(s, emit, gone);
   }
@@ -589,7 +841,22 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     }
   }
 
+  // ── Idle-Dynamo: end of turn with 1+ Bandwidth unspent → +2 Power (at most +4 in all) ──
+  for (const p of PLAYERS) {
+    if (unspent[p] < 1) continue;
+    for (const d of unitsOf(s, p).filter((x) => ongoingOf(x, s) === 'dynamo').sort((a, b) => a.tile - b.tile)) {
+      const got = d.permMods.filter((m) => m.source === 'Idle-Dynamo').reduce((n, m) => n + m.amount, 0);
+      const add = Math.min(2, 4 - got);
+      if (add <= 0) continue;
+      d.permMods.push({ amount: add, source: 'Idle-Dynamo', turn: t });
+      emit({ kind: 'buff', text: `Idle-Dynamo +${add}`, tiles: [d.tile], owner: p,
+        detail: `${p === VIEW ? 'You' : 'Rival'} left ${unspent[p]} Bandwidth unspent, so ${at(d)} spins up: +${add} Power (${got + add} of +4).` });
+    }
+  }
+  crossSurge();
+
   // ── 5. Cleanup ──
+  for (const tile of Object.values(s.tiles)) if (tile.state && tile.state.until <= t) delete tile.state;
   for (const p of PLAYERS) s.players[p].lastPlaced = placed.filter((u) => u.owner === p).sort((a, b) => a.tile - b.tile).map((u) => u.defId);
   for (const tile of Object.values(s.tiles)) if (tile.lockedOnTurn !== null && tile.lockedOnTurn <= t) tile.lockedOnTurn = null;
   if (t >= lastTurn(s)) {
@@ -660,6 +927,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ps.bandwidth = Math.max(s.turn, RIGS[ps.rig].baseBandwidth) + ps.bonusBandwidthNext + bandwidthBonus(s);
       ps.bonusBandwidthNext = 0;
     }
+    if (s.depth) s.priority = crownHolder(s);
   }
   return { state: s, events };
 }
@@ -742,7 +1010,17 @@ function removeUnit(s: MatchState, u: Unit, gone: Unit[] | null) {
   delete s.units[u.uid];
   if (s.queue) s.queue = s.queue.filter((q) => q.unit !== u.uid);
   if (u.kind === 'module') s.players[u.owner].discard.push({ uid: `d${u.uid}`, defId: u.defId });
+  // Relay-Anchor destroyed: its tile becomes Overcharged until the end of next turn.
+  if (gone && s.depth && u.defId === 'relay-anchor') s.tiles[u.tile].state = { kind: 'overcharged', until: s.turn + 1, by: 'Relay-Anchor' };
   gone?.push(u);
+}
+
+/** Slide or jump a unit to an empty tile (its timers follow it). */
+function moveUnit(s: MatchState, u: Unit, to: TileId) {
+  s.tiles[u.tile].unit = null;
+  for (const q of s.queue ?? []) if (q.unit === u.uid) q.tile = to;
+  u.tile = to;
+  s.tiles[to].unit = u.uid;
 }
 
 /** UNINSTALL: off the grid for good, into the owner's scrap heap. */
@@ -750,19 +1028,21 @@ function scrap(s: MatchState, u: Unit) {
   s.tiles[u.tile].unit = null;
   delete s.units[u.uid];
   if (s.queue) s.queue = s.queue.filter((q) => q.unit !== u.uid);
-  (s.players[u.owner].scrapHeap ??= []).push({ uid: `s${u.uid}`, defId: u.defId });
+  (s.players[u.owner].scrapHeap ??= []).push({ uid: `s${u.uid}`, defId: u.defId, via: 'uninstall', turn: s.turn });
 }
 
 /** Units at ≤0 power (ignoring ongoing debuffs) are destroyed unless protected. Armed Hourglass-Mines are Traps and stay. */
 function destroyCheck(s: MatchState, emit: (e: GameEvent) => void, gone: Unit[]) {
   const doomed = Object.values(s.units)
     .filter((u) => !(u.defId === 'hourglass-mine' && !u.ongoingDisabled))
+    // Armed traps and Dead-Packet (junk data) are never destroyed for low Power.
+    .filter((u) => !isArmedTrap(u) && u.defId !== 'dead-packet')
     .filter((u) => powerBreakdown(s, u, { ignoreOngoingNegatives: true }).total <= 0)
     .sort((a, b) => a.tile - b.tile);
   for (const u of doomed) {
     if (isIndestructible(s, u)) continue;
     removeUnit(s, u, gone);
-    emit({ kind: 'destroy', text: `${cap(whose(u))} is destroyed`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} fell to 0 Power or below and is removed from the grid.` });
+    emit({ kind: 'destroy', text: `${cap(whose(u))} is destroyed`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} fell to 0 Power or below and is removed from the grid.${s.tiles[u.tile].state?.by === 'Relay-Anchor' ? ` Its tile is now Overcharged: the next Module placed there gets +1.` : ''}` });
   }
 }
 

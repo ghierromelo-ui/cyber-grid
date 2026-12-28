@@ -62,6 +62,18 @@ const G: Record<string, ReactElement> = {
   'i-stasis': <><circle cx="16" cy="16" r="12" />{P('M16 9 V16 L21 19')}</>,
   'i-quick': <>{P('M19 2 L8 18 H15 L13 30 L25 13 H17.5 Z')}</>,
   'i-echo': <>{P('M8 9 A10 10 0 1 1 6 18 M3 6 L8 9 L5 14')}</>,
+  'prism-splitter': <>{P('M16 4 L28 26 H4 Z')}{P('M2 15 H12 M17 18 L30 10 M17 20 L30 26')}</>,
+  'ghost-buffer': <>{P('M9 28 V13 A7 7 0 0 1 23 13 V28 L20 25 L16 28 L12 25 Z')}{P('M26 6 A6 6 0 1 0 22 16 M26 2 V6 H22')}</>,
+  'dead-packet': <>{P('M5 9 H27 V25 H5 Z')}{P('M9 13 L13 17 M13 13 L9 17 M19 13 L23 17 M23 13 L19 17 M10 22 H22')}</>,
+  'idle-dynamo': <><circle cx="16" cy="16" r="11" />{P('M16 5 V9 M16 23 V27 M5 16 H9 M23 16 H27')}{P('M17 10 L12 17 H16 L15 22 L20 15 H16 Z')}</>,
+  'phase-shifter': <>{P('M4 11 H20 L16 7 M20 11 L16 15')}{P('M28 21 H12 L16 17 M12 21 L16 25')}<circle cx="26" cy="11" r="2" fill="currentColor" /></>,
+  'scrap-siphon': <>{P('M6 27 H26 L23 18 H9 Z')}{P('M16 18 V4 M12 8 L16 4 L20 8')}{P('M11 23 H21')}</>,
+  'overclock-decoy': <>{P('M6 6 H26 V26 H6 Z')}{P('M12 13 A4 4 0 1 1 16 17 V20')}<circle cx="16" cy="23.5" r="1.2" fill="currentColor" /></>,
+  'clock-anchor': <><circle cx="16" cy="9" r="5" />{P('M16 7 V9 L18 10')}{P('M16 14 V28 M8 22 A8 8 0 0 0 24 22 M11 18 H21')}</>,
+  'shield-capacitor': <>{P('M16 3 L27 7 V15 C27 22 22 27 16 29 C10 27 5 22 5 15 V7 Z')}{P('M12 12 V20 M16 10 V22 M20 12 V20')}</>,
+  'relay-anchor': <>{P('M16 3 V29 M3 16 H29')}<circle cx="16" cy="16" r="5" />{P('M16 3 L13 6 M16 3 L19 6 M29 16 L26 13 M29 16 L26 19')}</>,
+  'parity-core': <>{P('M6 22 V12 M12 22 V8 M18 22 V8 M24 22 V14')}{P('M9 5 L12 2 L15 5 M15 5 L18 2 L21 5')}{P('M4 27 H28')}</>,
+  'corner-node': <>{P('M4 11 V4 H11 M21 4 H28 V11 M28 21 V28 H21 M11 28 H4 V21')}<circle cx="16" cy="16" r="4" fill="currentColor" /></>,
   'rail-beam': <>{P('M3 11 H29 M3 16 H29 M3 21 H29')}{P('M24 6 L29 11 M24 26 L29 21')}<circle cx="6" cy="16" r="3" fill="currentColor" /></>,
 };
 

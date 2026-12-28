@@ -32,8 +32,9 @@
     },
     "power": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 20
+      "minimum": -1,
+      "maximum": 20,
+      "description": "Printed Power. Dead-Packet is the one card below 0."
     },
     "rig": {
       "description": "rigAffinity: the Rig whose deck locks this card in, or null for neutral",
@@ -85,7 +86,17 @@
           "random",
           "token",
           "beam",
-          "charge"
+          "charge",
+          "geometry",
+          "bounce",
+          "clog",
+          "economy",
+          "move",
+          "scrap",
+          "timing",
+          "fortify",
+          "ongoing",
+          "swarm"
         ]
       },
       "uniqueItems": true
@@ -114,7 +125,12 @@
         "visor",
         "crimson",
         "capacitor",
-        "overload"
+        "overload",
+        "gbuffer",
+        "packet",
+        "siphon",
+        "shieldcap",
+        "corner"
       ]
     },
     "ongoing": {
@@ -134,7 +150,14 @@
         "flux",
         "cadence",
         "recycle",
-        "cannon"
+        "cannon",
+        "prism",
+        "dynamo",
+        "shifter",
+        "decoy",
+        "anchor",
+        "relay",
+        "parity"
       ]
     },
     "timing": {

@@ -1,4 +1,5 @@
-import { fuseDef, inStasis, isFuseId, isIndestructible, isQuick, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
+import { fuseDef, hiddenFrom, inStasis, isFuseId, isIndestructible, isQuick, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
+import { CardBack, DEFAULT_BACK } from './CardBack';
 import { CardPic, Glyph, hasCardArt } from './Art';
 import { TickNum } from './TickNum';
 
@@ -15,7 +16,17 @@ export function CardFace({ defId, className = '' }: { defId: string; className?:
   );
 }
 
-export function UnitFace({ s, u, hold }: { s: MatchState; u: Unit; hold?: number }) {
+/** The screen always shows its own player as p1: a face-down Rival card (Overclock-Decoy) shows only its back. */
+export function UnitFace({ s, u, hold, back }: { s: MatchState; u: Unit; hold?: number; back?: string }) {
+  if (hiddenFrom(u, 'p1')) {
+    return (
+      <>
+        <span className="uglyph facedown-u"><CardBack id={back ?? DEFAULT_BACK} className="tiny" /></span>
+        <span className="uname">Face-down</span>
+        <span className="upow">?</span>
+      </>
+    );
+  }
   const p = hold ?? power(s, u);
   const base = printedPower(u);
   const shielded = isIndestructible(s, u) || isUndebuffable(s, u);
@@ -35,6 +46,8 @@ export function UnitFace({ s, u, hold }: { s: MatchState; u: Unit; hold?: number
         {stasis && <span className="b-stasis" title={`Stasis until the end of turn ${u.stasisUntil}`}><Glyph id="i-stasis" size={14} /></span>}
         {(u.echoed || u.echoOf) && <span className="b-echo" title={u.echoOf ? `Echo of ${moduleDef(u.echoOf).name}` : 'Echoed: cannot Chain-Fuse'}><Glyph id="i-echo" size={14} /></span>}
         {quick && <span className="b-quick" title="Quick: its On-Reveal goes first"><Glyph id="i-quick" size={14} /></span>}
+        {!!u.shield && <span className="b-shieldcap" title={`${u.shield} Shield${u.shield > 1 ? 's' : ''}: blocks the next enemy debuff or Stasis`}>⛨{u.shield > 1 ? u.shield : ''}</span>}
+        {u.faceDown && <span className="b-trap" title="Face-down to the Rival: an armed trap">◐</span>}
       </span>
       {timer && <span className={`timer-badge ${timer.ticks <= 1 ? 'hot' : ''}`} title={`${timer.kind === 'mine' ? 'Detonates' : 'Afterimage strikes'} in ${timer.ticks} tick${timer.ticks > 1 ? 's' : ''}`}>⧗{timer.ticks}</span>}
       {u.kind === 'fuse' && <span className="fusetag">FUSE</span>}

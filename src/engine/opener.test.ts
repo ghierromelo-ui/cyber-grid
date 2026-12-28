@@ -24,7 +24,7 @@ describe('playable opening hand', () => {
   it('old v4 replays still deal the old way, new ones the new way', () => {
     const lo = { rig: 'striker' as RigId, neutrals: NEUTRALS };
     const v5 = newReplayLog(11, lo, lo);
-    expect(v5.v).toBe(6);
+    expect(v5.v).toBe(7);
     expect(buildReplay(v5)[0].state.players.p1.hand).toEqual(createMatch(11, lo, lo, undefined, undefined, true).players.p1.hand);
     expect(buildReplay({ ...v5, v: 4 })[0].state.players.p1.hand).toEqual(createMatch(11, lo, lo).players.p1.hand);
   });

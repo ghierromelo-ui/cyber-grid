@@ -14,7 +14,9 @@ export type Tag =
   // SALVAGE-04: Purge (uninstall), Cycle (hand churn), Glitch (the only random effects), plus roles
   | 'purge' | 'cycle' | 'glitch' | 'utility' | 'scaling' | 'random' | 'token'
   // ZENITH-05: Beam (line damage; Laser counts too) and Charge (stored Bandwidth)
-  | 'beam' | 'charge';
+  | 'beam' | 'charge'
+  // Neutral Modules v2 (geometry, bounce, clog, timing…). 'timing' is not CHRONO-07's 'time'.
+  | 'geometry' | 'bounce' | 'clog' | 'economy' | 'move' | 'scrap' | 'timing' | 'fortify' | 'ongoing' | 'swarm';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
@@ -22,10 +24,12 @@ export type Timing = 'quick' | 'standard' | 'delayed';
 export type RevealEffect =
   | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind'
   | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost'
-  | 'visor' | 'crimson' | 'capacitor' | 'overload';
+  | 'visor' | 'crimson' | 'capacitor' | 'overload'
+  | 'gbuffer' | 'packet' | 'siphon' | 'shieldcap' | 'corner';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
-  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon';
+  | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon'
+  | 'prism' | 'dynamo' | 'shifter' | 'decoy' | 'anchor' | 'relay' | 'parity';
 export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith';
 
 export interface ModuleDef {
@@ -40,7 +44,7 @@ export interface ModuleDef {
   ongoing?: OngoingEffect;
   /** When the effect resolves (default 'standard'). */
   timing: Timing;
-  /** Deckbuilding copy cap for neutral slots: 2, or 1 for high-impact tempo cards. */
+  /** Deckbuilding copy cap. Every card is 1 since unrestricted deckbuilding (MAX_COPIES_PER_DECK). */
   copyCap: 1 | 2;
   /** What answers this card, shown in the Library (balance + teaching aid). */
   counterTag?: string;
@@ -86,6 +90,14 @@ export interface Card {
   defId: string;
   /** Returned by Epoch-Rewind: cannot be part of a Chain-Fuse again. */
   echoed?: boolean;
+  /** Bounced by Ghost-Buffer: on this turn it costs 1 less (at least MIN_BOUNCE_COST). */
+  discountTurn?: number;
+}
+
+/** A Scrap Heap entry: a FLUSHed or UNINSTALLed card, oldest first. */
+export interface ScrapCard extends Card {
+  via?: 'flush' | 'uninstall';
+  turn?: number;
 }
 
 export interface PowerMod {
@@ -113,6 +125,14 @@ export interface Unit {
   echoOf?: string;
   /** CHRONO-07 Temporal Buffer: its +1 counts once announced on the board (set and cleared by resolve). */
   tbLinked?: boolean;
+  /** Shield-Capacitor Shields: each one blocks the next enemy debuff or Stasis. */
+  shield?: number;
+  /** Overclock-Decoy: face-down (a card back to the Rival) and armed while set. */
+  faceDown?: boolean;
+  /** Overclock-Decoy: flips and is spent at the Chain-Fuse beat of this turn. */
+  trapUntil?: number;
+  /** Phase-Shifter: turn it last triggered (once per turn). */
+  shiftTurn?: number;
 }
 
 /** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
@@ -144,10 +164,15 @@ export interface Telemetry {
   chargeSpent?: Record<PlayerId, number>;
 }
 
+export type TileStateKind = 'scorched' | 'overcharged';
+/** A 1-turn terrain mark: the next Module placed here gets the delta, then it is gone. */
+export interface TileState { kind: TileStateKind; until: number; by: string }
 export interface Tile {
   id: TileId;
   unit: string | null; // Unit uid
   lockedOnTurn: number | null; // Cryo-Spike lock (turn during which nobody may play here)
+  /** Depth Engine: SCORCHED (-1) or OVERCHARGED (+1) until the end of turn `until`. */
+  state?: TileState;
 }
 
 export interface Play {
@@ -188,8 +213,14 @@ export interface PlayerState {
   /** FLUSH and UNINSTALL actions this match (both count Module effects that do the same). */
   flushCount?: number;
   uninstallCount?: number;
-  /** Uninstalled Modules: out of the match for good. */
-  scrapHeap?: Card[];
+  /** Scrap Heap (open information): every FLUSHed and UNINSTALLed card, oldest first. Uninstalled ones are out for good. */
+  scrapHeap?: ScrapCard[];
+  /** Scrap-Siphon has copied an On-Reveal (once per match). */
+  siphonUsed?: boolean;
+  /** Corner-Node's Cross-Grid Surge has fired (once per match). */
+  crossSurgeUsed?: boolean;
+  /** Shield-Capacitor break rewards given this match (at most 3). */
+  capTriggers?: number;
   // ── SALVAGE-04 (Buffer Recycle) ──
   freeUninstallUsed?: boolean;
   scrapCharges?: number;
@@ -250,6 +281,10 @@ export interface MatchState {
   result: MatchResult | null;
   /** Delayed effects (Hourglass-Mine, Paradox-Edge afterimage). */
   queue?: QueueEntry[];
+  /** Depth Engine v2 rules (priority order, tile states). Set on new matches; unset in older replays. */
+  depth?: 2;
+  /** Who holds the Priority Crown this turn: the higher board Power (seeded coin on Turn 1 and ties). */
+  priority?: PlayerId;
   telemetry?: Telemetry;
 }
 
@@ -260,7 +295,9 @@ export interface GameEvent {
     | 'blocked' | 'lock' | 'disable' | 'fuse' | 'destroy' | 'info'
     | 'stasis' | 'timer' | 'detonate' | 'echo' | 'rewind' | 'passive'
     /** UNINSTALL / Purge / swap: a Module leaves the grid by its owner's choice. */
-    | 'purge';
+    | 'purge'
+    /** Depth Engine v2: a Module slides or jumps tiles; a Shield is granted or breaks; a tile gets a state; the Priority Crown. */
+    | 'move' | 'shield' | 'tile' | 'priority';
   /** Short headline (on-board banner). */
   text: string;
   /** Full sentence for the live feed: who did what, where, and the result. */
@@ -321,3 +358,14 @@ export const HAND_LIMIT = 8;
 /** Temporal Buffer rewinds a final-scan loss on Power of at most this many points. */
 export const REWIND_MARGIN = 3;
 export const DECK_SIZE = 12;
+// ── Unrestricted deckbuilding + Depth Engine v2 ──
+/** Copies of any one card a deck may hold. */
+export const MAX_COPIES_PER_DECK = 1;
+/** Bounced cards fizzle when the hand already holds this many (or the Rig's own limit, if lower). */
+export const BOUNCE_HAND_LIMIT = 6;
+/** A discounted card never costs less than this. */
+export const MIN_BOUNCE_COST = 1;
+export const CORNERS: TileId[] = [1, 3, 7, 9];
+export const CENTER: TileId = 5;
+/** Tile-state Power deltas for the next Module placed. */
+export const TILE_STATE_DELTA: Record<TileStateKind, number> = { scorched: -1, overcharged: 1 };

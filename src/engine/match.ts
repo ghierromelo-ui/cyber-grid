@@ -5,11 +5,21 @@ import { RIGS, moduleDef, NEUTRAL_IDS, neutralSlots } from './content';
 import { shuffle } from './rng';
 import { overclockStakes, scores, tileCounts } from './power';
 import type { Card, MatchRules, MatchState, Play, PlayerId, RigId, Stakes, Tile, TileId } from './types';
-import { FLUSH_COST, HAND_LIMIT, LEGACY_TURNS, MAX_SCRAP_CHARGES, MAX_STAKES, MAX_TURNS, TILES, UNINSTALL_COST } from './types';
-import { inStasis, ongoingOf } from './power';
+import { FLUSH_COST, HAND_LIMIT, LEGACY_TURNS, MAX_COPIES_PER_DECK, MAX_SCRAP_CHARGES, MAX_STAKES, MAX_TURNS, TILES, UNINSTALL_COST } from './types';
+import { cardCost, crownHolder, inStasis, ongoingOf } from './power';
 import { unitAt } from './board';
 
-export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, copies allowed up to each card's copyCap
+export interface Loadout { rig: RigId; neutrals: string[] } // neutral ids, one copy each (MAX_COPIES_PER_DECK)
+
+/** Copies of a card a deck may hold. */
+export const copyLimit = (id: string) => Math.min(moduleDef(id).copyCap, MAX_COPIES_PER_DECK);
+/** Old saves allowed 2 copies: keep the first copy of each, then fill the open slots from the Rig's preset. */
+export function normalizeNeutrals(rig: RigId, neutrals: string[], preset: string[]): string[] {
+  const out: string[] = [];
+  for (const id of neutrals) if (NEUTRAL_IDS.includes(id) && out.filter((x) => x === id).length < copyLimit(id)) out.push(id);
+  for (const id of preset) if (out.length < neutralSlots(rig) && !out.includes(id)) out.push(id);
+  return out.slice(0, neutralSlots(rig));
+}
 
 export function validateLoadout(l: Loadout): string | null {
   const slots = neutralSlots(l.rig);
@@ -18,7 +28,7 @@ export function validateLoadout(l: Loadout): string | null {
   const counts = new Map<string, number>();
   for (const id of l.neutrals) counts.set(id, (counts.get(id) ?? 0) + 1);
   for (const [id, n] of counts) {
-    const cap = moduleDef(id).copyCap;
+    const cap = copyLimit(id);
     if (n > cap) return `${moduleDef(id).name}: at most ${cap} ${cap === 1 ? 'copy' : 'copies'}.`;
   }
   return null;
@@ -36,12 +46,14 @@ export function deckList(l: Loadout): string[] {
 export interface MatchOptions {
   /** Turns in the match (default MAX_TURNS). Replays before v6 and the tutorial use 5. */
   turns?: number;
+  /** Depth Engine v2 rules: priority order and tile states (default on; replays before v7 turn it off). */
+  depth?: boolean;
 }
 export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?: Record<PlayerId, string[]>, rules?: MatchRules, playableOpener = false, opts: MatchOptions = {}): MatchState {
   const tiles = Object.fromEntries(TILES.map((id) => [id, { id, unit: null, lockedOnTurn: null } as Tile])) as Record<TileId, Tile>;
   const s: MatchState = {
     rng: seed >>> 0, uidCounter: 0, turn: 1, ...((opts.turns ?? MAX_TURNS) !== LEGACY_TURNS ? { maxTurns: opts.turns ?? MAX_TURNS } : {}), phase: 'planning', stakes: 1, lastRaiser: null, pendingRaiseBy: null,
-    tiles, units: {}, result: null, queue: [], ...(rules && Object.keys(rules).length ? { rules: { ...rules } } : {}),
+    tiles, units: {}, result: null, queue: [], ...(rules && Object.keys(rules).length ? { rules: { ...rules } } : {}), ...(opts.depth !== false ? { depth: 2 as const } : {}),
     telemetry: { fuses: { p1: 0, p2: 0 }, rewinds: { p1: 0, p2: 0 }, stasis: { p1: 0, p2: 0 }, detonations: { p1: 0, p2: 0 } },
     players: {
       p1: { id: 'p1', rig: p1.rig, deck: [], hand: [], discard: [], bandwidth: 1, bonusBandwidthNext: 0, extraDrawNext: 0, lastPlaced: [] },
@@ -58,6 +70,7 @@ export function createMatch(seed: number, p1: Loadout, p2: Loadout, fixedOrder?:
     drawCards(s, p, handN);
     s.players[p].bandwidth = bw;
   }
+  if (s.depth) s.priority = crownHolder(s);
   return s;
 }
 
@@ -121,12 +134,14 @@ export function flushCard(input: MatchState, p: PlayerId, cardUid: string, spent
   if (cost === 0) ps.freeFlushUsed = true;
   ps.bandwidth -= cost;
   ps.flushTurn = s.turn;
-  noteCycle(s, p, 'flush');
+  noteCycle(s, p, 'flush', card);
   return s;
 }
 /** Shared by FLUSH, UNINSTALL and the Modules that do the same: counters and SALVAGE-04's Scrap Charges. */
-export function noteCycle(s: MatchState, p: PlayerId, kind: 'flush' | 'uninstall') {
+export function noteCycle(s: MatchState, p: PlayerId, kind: 'flush' | 'uninstall', flushed?: Card) {
   const ps = s.players[p];
+  // The Scrap Heap is open information: FLUSHed cards are logged too (UNINSTALLs are added where they leave the grid).
+  if (flushed) (ps.scrapHeap ??= []).push({ uid: `f${flushed.uid}`, defId: flushed.defId, via: 'flush', turn: s.turn });
   if (kind === 'flush') ps.flushCount = (ps.flushCount ?? 0) + 1; else ps.uninstallCount = (ps.uninstallCount ?? 0) + 1;
   const tel = s.telemetry;
   if (tel) { tel[kind] ??= { p1: 0, p2: 0 }; tel[kind]![p]++; }
@@ -168,7 +183,7 @@ export function validatePlays(s: MatchState, p: PlayerId, plays: Play[], purge?:
     if (isLocked(s, pl.tile)) return `Tile ${pl.tile} is frozen.`;
     if (tiles.has(pl.tile)) return `You already queued a Module on tile ${pl.tile}.`;
     tiles.add(pl.tile);
-    cost += moduleDef(c.defId).cost;
+    cost += cardCost(s, c);
   }
   if (new Set(plays.map((x) => x.cardUid)).size !== plays.length) return 'Duplicate card.';
   if (cost > ps.bandwidth) return 'Not enough Bandwidth.';
@@ -176,7 +191,7 @@ export function validatePlays(s: MatchState, p: PlayerId, plays: Play[], purge?:
 }
 
 export function playCost(s: MatchState, p: PlayerId, plays: Play[]) {
-  return plays.reduce((a, pl) => a + moduleDef(s.players[p].hand.find((h) => h.uid === pl.cardUid)!.defId).cost, 0);
+  return plays.reduce((a, pl) => a + cardCost(s, s.players[p].hand.find((h) => h.uid === pl.cardUid)!), 0);
 }
 
 // ── Overclock: doubling-cube rules ──

@@ -73,7 +73,7 @@ function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; o
         {RIGS[l.rig].signature.map((s) => <button key={s} className="card locked" onClick={() => setPeek(s)}><CardFace defId={s} /></button>)}
       </div>
       <div className="ed-pickhead">
-        <h3>Your picks <span className={l.neutrals.length === slots ? 'okc' : 'badc'}>{l.neutrals.length}/{slots}</span> <span className="dim small">Up to 2 copies; high-impact cards 1.</span></h3>
+        <h3>Your picks <span className={l.neutrals.length === slots ? 'okc' : 'badc'}>{l.neutrals.length}/{slots}</span> <span className="dim small">One copy of each card. Any Rig can use any neutral.</span></h3>
         <div className="row">
           <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: PRESETS[l.rig] })}>Recommended</button>
           <button className="ghostbtn" onClick={() => setL({ ...l, neutrals: [] })}>Clear</button>
@@ -86,7 +86,6 @@ function Editor({ initial, owned, onSave, onCancel }: { initial: SavedLoadout; o
             <button className={`card ${copies(m.id) ? 'picked' : 'unpicked'}`} aria-pressed={copies(m.id) > 0} onClick={() => toggle(m.id)} aria-label={`Toggle ${m.name}, ${copies(m.id)} of ${m.copyCap}`}>
               <CardFace defId={m.id} />
               {copies(m.id) > 0 && <span className="copies">×{copies(m.id)}</span>}
-              {m.copyCap === 1 && <span className="cap1" title="Max 1 copy">1</span>}
             </button>
             <button className="info" onClick={() => setPeek(m.id)} aria-label={`${m.name} details`}>i</button>
           </div>

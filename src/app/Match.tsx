@@ -3,7 +3,7 @@ import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
-  abortStakes, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  abortStakes, cardCost, firstToResolve, hiddenFrom, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   frameState, type Card, type GameEvent, type Loadout, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
@@ -78,6 +78,18 @@ function Meter({ n, fx, kind }: { n: number; fx?: MeterFx; kind: 'scrap' | 'char
 }
 const ScrapMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="scrap" />;
 const ChargeMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="charge" />;
+const TILE_TIP = {
+  scorched: (by: string) => `Scorched by ${by}: the next Module placed here gets -1 Power. Fades at the end of next turn.`,
+  overcharged: (by: string) => `Overcharged by ${by}: the next Module placed here gets +1 Power. Fades at the end of next turn.`,
+} as const;
+/** Priority Crown: who resolves first this turn. */
+function Crown({ on, why }: { on: boolean; why: string }) {
+  return on ? <span className="pcrown" role="img" aria-label={`Priority Crown: ${why}`} title={why}>♛</span> : null;
+}
+/** Scrap Heap counter: tap to open the drawer (open information for both players). */
+function HeapBtn({ n, onOpen, who }: { n: number; onOpen: () => void; who: string }) {
+  return <button className="heapbtn" onClick={onOpen} aria-label={`${who} Scrap Heap: ${n} card${n === 1 ? '' : 's'}`} title={`${who} Scrap Heap: every FLUSHed and UNINSTALLed card`}>♻ {n}</button>;
+}
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Plain words for who is ahead. */
 function leadText(p1: number, p2: number, opening = false, last = MAX_TURNS) {
@@ -175,7 +187,7 @@ export function MatchScreen(props: MatchProps) {
   const ranked = props.mode === 'ladder';
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [toast, setToast] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed' | 'menu'>(null);
+  const [sheet, setSheet] = useState<null | 'quit' | 'deck' | 'help' | 'feed' | 'menu' | 'heap-p1' | 'heap-p2'>(null);
   const [drag, setDrag] = useState<{ uid: string; x: number; y: number } | null>(null);
   const [hoverTile, setHoverTile] = useState<TileId | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
@@ -569,8 +581,8 @@ export function MatchScreen(props: MatchProps) {
     }
     if (!tileFree(tile)) return flash(isLocked(match, tile) ? 'That tile is frozen this turn.' : 'Tile occupied.');
     const others = plan.filter((p) => p.cardUid !== cardUid && p.tile !== tile);
-    const cost = playCost(match, 'p1', others) + purgeCost + moduleDef(card.defId).cost;
-    if (cost > me.bandwidth) return flash(`Not enough Bandwidth (${moduleDef(card.defId).cost} needed, ${me.bandwidth - playCost(match, 'p1', others) - purgeCost} left).`);
+    const cost = playCost(match, 'p1', others) + purgeCost + cardCost(match, card);
+    if (cost > me.bandwidth) return flash(`Not enough Bandwidth (${cardCost(match, card)} needed, ${me.bandwidth - playCost(match, 'p1', others) - purgeCost} left).`);
     const next = [...others, { cardUid, tile }];
     setPlan(next);
     audio.sfx('place');
@@ -595,6 +607,7 @@ export function MatchScreen(props: MatchProps) {
       return;
     }
     const u = unitAt(match, t);
+    if (u && hiddenFrom(u, 'p1')) { setInspect(null); flash('A face-down card: you will see it when it flips.'); return; }
     setInspect(u ? { kind: 'unit', uid: u.uid } : null);
   }
 
@@ -840,6 +853,12 @@ export function MatchScreen(props: MatchProps) {
   }, [inspect, view]);
 
   const myBack = props.looks?.cardback ?? DEFAULT_BACK;
+  // Priority Crown (Depth Engine v2): who resolves first this turn, shown while planning.
+  const prio = match.depth && !result ? firstToResolve(match) : null;
+  const crownWhy = (p: PlayerId) => prio?.why === 'anchor'
+    ? `${p === 'p1' ? 'You resolve' : 'Rival resolves'} first: the other side has a Clock-Anchor.`
+    : `${p === 'p1' ? 'You hold' : 'Rival holds'} the Priority Crown: more Power on the board (a seeded coin on Turn 1 and ties), so ${p === 'p1' ? 'your' : 'their'} On-Reveals go first in each step.`;
+  const heapN = (p: PlayerId) => view.players[p].scrapHeap?.length ?? 0;
   const rivalBack = RIG_BACK[rival.rig] ?? DEFAULT_BACK;
   const backOf = (p: PlayerId) => (p === 'p1' ? myBack : rivalBack);
   // Cards that land face down at the reveal and flip one by one: tiles still to be placed this turn.
@@ -857,7 +876,7 @@ export function MatchScreen(props: MatchProps) {
   }, [playback]);
   const byCost = (a: Card, b: Card) => moduleDef(a.defId).cost - moduleDef(b.defId).cost;
   const plannedPower = plan.reduce((n, p) => n + moduleDef(handCardDef(p.cardUid) ?? 'pulse-1').power, 0);
-  const canAfford = me.hand.some((c) => !plannedCards.has(c.uid) && moduleDef(c.defId).cost <= bwLeft);
+  const canAfford = me.hand.some((c) => !plannedCards.has(c.uid) && cardCost(match, c) <= bwLeft);
   const total = sc.p1 + sc.p2;
   const lead = leadText(sc.p1, sc.p2, match.turn === 1 && !total, lastTurn(match));
   const pickedDef = selected ? handCard(selected)?.defId : undefined;
@@ -890,7 +909,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}</span>
+              <span className="sb-num"><small>{props.bot.name}</small><span className="sb-tags"><Crown on={prio?.first === 'p1'} why={crownWhy('p1')} /><HeapBtn n={heapN('p1')} who="Your" onOpen={() => setSheet('heap-p1')} /></span><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}</span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -898,7 +917,7 @@ export function MatchScreen(props: MatchProps) {
               <span className={`sb-lead ${sc.p1 > sc.p2 ? 'p1' : sc.p2 > sc.p1 ? 'p2' : ''}`}>{lead}</span>
             </div>
             <div className="sb-side p2">
-              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
+              <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><span className="sb-tags"><Crown on={prio?.first === 'p2'} why={crownWhy('p2')} /><HeapBtn n={heapN('p2')} who="Rival's" onOpen={() => setSheet('heap-p2')} /></span><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
                 <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={meterN('p2', 'scrapCharges')} fx={meterFx('p2', 'scrapCharges')} />}{rival.rig === 'zenith' && <ChargeMeter n={meterN('p2', 'charge')} fx={meterFx('p2', 'charge')} />}</span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
@@ -915,7 +934,7 @@ export function MatchScreen(props: MatchProps) {
                 const locked = view.tiles[t].lockedOnTurn !== null;
                 const target = plan.some((p) => p.target === t);
                 const cls = [
-                  'tile', u ? `has ${u.owner}` : '', u?.kind === 'fuse' ? 'fused' : '', q ? 'queued' : '', !playback && purge === t ? 'purging' : '',
+                  'tile', u ? `has ${u.owner}` : '', u?.kind === 'fuse' ? 'fused' : '', view.tiles[t].state ? `ts-${view.tiles[t].state!.kind}` : '', q ? 'queued' : '', !playback && purge === t ? 'purging' : '',
                   locked ? 'locked' : '', lit ? `lit ${ev?.kind}` : '', hoverTile === t ? 'hover' : '',
                   legalFor.includes(t) ? 'legal' : '', cryoOpts.includes(t) ? 'cryo-opt' : '', target ? 'cryo-target' : '',
                   inspect?.kind === 'unit' && u?.uid === inspect.uid ? 'inspected' : '',
@@ -926,9 +945,11 @@ export function MatchScreen(props: MatchProps) {
                 const tagOwner = spotTiles.includes(t) || (ev?.payoff && lit) ? (ev?.kind === 'collide' ? undefined : ownerOfTile(t) ?? (prevView ? unitAt(prevView, t)?.owner : undefined) ?? ev?.owner) : undefined;
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
-                    aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}`}
+                    aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${hiddenFrom(u, 'p1') ? 'face-down card' : describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}${view.tiles[t].state ? `, ${view.tiles[t].state!.kind}` : ''}`}
+                    title={view.tiles[t].state ? TILE_TIP[view.tiles[t].state!.kind](view.tiles[t].state!.by) : undefined}
 >
                     <span className="tnum">{t}</span>
+                    {view.tiles[t].state && <span className={`tstate ${view.tiles[t].state!.kind}`} aria-hidden="true">{view.tiles[t].state!.kind === 'scorched' ? '🔥 −1' : '⚡ +1'}</span>}
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
                     {ev?.kind === 'passive' && !ev.payoff && lit && ev.badge && <span key={`pb${playback?.idx}`} className={`passtag ${ev.owner ?? ''}`}>★ {ev.badge}</span>}
                     {ev?.kind === 'passive' && !ev.payoff && lit && u && !ev.badge && (() => {
@@ -938,7 +959,7 @@ export function MatchScreen(props: MatchProps) {
                     })()}
                     {sourceTiles.includes(t) && !ev?.tiles.includes(t) && unitAt(view, t) && <span key={`st${playback?.idx}`} className={`whotag src ${unitAt(view, t)!.owner}`}>⚡ Caused it</span>}
                     {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)} ${ownerAt(t) ?? ''}`} aria-hidden="true"><b className={`ret ${ownerAt(atkTile!) ?? ''}`} /><i /><i /><i /></span>}
-                    {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
+                    {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''} ${hiddenFrom(u, 'p1') ? 'fd' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} back={backOf(u.owner)} /></span>}
                     {!u && duel && combat?.kind === 'destroy' && targets.includes(t) && prevView && unitAt(prevView, t) && (
                       <span className="unit doomed" key={`dm${playback?.idx}`}><UnitFace s={prevView} u={unitAt(prevView, t)!} /></span>
                     )}
@@ -1076,14 +1097,15 @@ export function MatchScreen(props: MatchProps) {
 
           <section className="hand" aria-label="Your hand">
             {me.hand.map((c, i) => (
-              <button key={c.uid} style={{ ['--i' as string]: i }} className={`card ${selected === c.uid ? 'sel' : ''} ${plannedCards.has(c.uid) ? 'used' : ''} ${moduleDef(c.defId).cost > bwLeft && !plannedCards.has(c.uid) ? 'pricey' : ''} ${coachCards.includes(c.defId) && !plannedCards.has(c.uid) ? 'coach' : ''}`}
+              <button key={c.uid} style={{ ['--i' as string]: i }} className={`card ${selected === c.uid ? 'sel' : ''} ${plannedCards.has(c.uid) ? 'used' : ''} ${cardCost(match, c) > bwLeft && !plannedCards.has(c.uid) ? 'pricey' : ''} ${cardCost(match, c) < moduleDef(c.defId).cost ? 'discount' : ''} ${coachCards.includes(c.defId) && !plannedCards.has(c.uid) ? 'coach' : ''}`}
                 data-def={c.defId} onPointerDown={(e) => onCardDown(e, c.uid)} onPointerMove={onCardMove} onPointerUp={onCardUp}
                 onPointerCancel={() => { dragRef.current = null; setDrag(null); setHoverTile(null); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCard(c.uid); } }}
-                disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${moduleDef(c.defId).cost}, power ${moduleDef(c.defId).power}`}>
+                disabled={plannedCards.has(c.uid)} aria-label={`${moduleDef(c.defId).name}, cost ${cardCost(match, c)}, power ${moduleDef(c.defId).power}`}>
                 <CardFace defId={c.defId} />
+                {cardCost(match, c) < moduleDef(c.defId).cost && <span className="disc-tag" title="Bounced by Ghost-Buffer: 1 cheaper this turn">◆{cardCost(match, c)} now</span>}
                 {c.echoed && <span className="echoed" title="Echoed: cannot Chain-Fuse">Echo</span>}
-                {planning && moduleDef(c.defId).cost > bwLeft && !plannedCards.has(c.uid) && <span className="need" aria-hidden="true">Needs ◆{moduleDef(c.defId).cost}</span>}
+                {planning && cardCost(match, c) > bwLeft && !plannedCards.has(c.uid) && <span className="need" aria-hidden="true">Needs ◆{cardCost(match, c)}</span>}
               </button>
             ))}
             {!me.hand.length && <span className="dim">Hand empty</span>}
@@ -1124,7 +1146,7 @@ export function MatchScreen(props: MatchProps) {
 
       {inspect && inspectInfo && (() => {
         const hc = inspect.kind === 'card' && inspect.uid ? handCard(inspect.uid) : undefined;
-        const cost = hc ? moduleDef(hc.defId).cost : 0;
+        const cost = hc ? cardCost(match, hc) : 0;
         const left = bwLeft + (hc && plannedCards.has(hc.uid) ? cost : 0);
         const close = () => { if (hc && selected === hc.uid) setSelected(null); setInspect(null); };
         const defId = inspect.kind === 'card' ? inspect.defId : view.units[inspect.uid]?.defId;
@@ -1223,6 +1245,30 @@ export function MatchScreen(props: MatchProps) {
           </div>
         </div>
       )}
+
+      {(sheet === 'heap-p1' || sheet === 'heap-p2') && (() => {
+        const p: PlayerId = sheet === 'heap-p1' ? 'p1' : 'p2';
+        const heap = (view.players[p].scrapHeap ?? []).slice().reverse();
+        return (
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hp-title" onClick={() => setSheet(null)}>
+            <div className="sheet wide scrolly heapsheet" onClick={(e) => e.stopPropagation()}>
+              <h2 id="hp-title">{p === 'p1' ? 'Your' : "Rival's"} Scrap Heap <span className="dim">{heap.length}</span></h2>
+              <p className="dim small">Every FLUSHed and UNINSTALLed card, newest first. Open to both players. Scrap-Siphon copies the newest one with an On-Reveal.</p>
+              {heap.length ? (
+                <ol className="heaplist">
+                  {heap.map((c, i) => (
+                    <li key={`${c.uid}${i}`}>
+                      <span className="card mini"><CardFace defId={c.defId} /></span>
+                      <span><b>{moduleDef(c.defId).name}</b><small>{c.via === 'flush' ? 'FLUSHed' : 'UNINSTALLed'}{c.turn ? ` · turn ${c.turn}` : ''}{i === 0 ? ' · newest' : ''}</small></span>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="dim">Empty so far.</p>}
+              <div className="row stick"><button className="primary" onClick={() => setSheet(null)} autoFocus>Back to the match</button></div>
+            </div>
+          </div>
+        );
+      })()}
 
       {sheet === 'feed' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="fd-title" onClick={() => setSheet(null)}>

@@ -4,7 +4,7 @@ import type { FuseDef, ModuleDef, RigDef, RigId } from './types';
 
 type Opt = 'tags' | 'fusePiece' | 'timing' | 'copyCap';
 const M = (m: Omit<ModuleDef, Opt> & Partial<Pick<ModuleDef, Opt>>): ModuleDef => ({
-  tags: [], fusePiece: false, timing: 'standard', copyCap: m.rig ? 1 : 2, ...m,
+  tags: [], fusePiece: false, timing: 'standard', copyCap: 1, ...m,
 });
 
 export const MODULES: ModuleDef[] = [
@@ -109,6 +109,31 @@ export const MODULES: ModuleDef[] = [
   M({ id: 'overload-burst', name: 'Overload-Burst', cost: 4, power: 5, rig: 'zenith', tags: ['beam', 'risk'], onReveal: 'overload',
     counterTag: 'Tick-Lock',
     text: 'On-Reveal: spend all your Charges. The strongest enemy in its row or column gets -(2 + 2 per Charge) Power, at most -8. Burns through shields.' }),
+  // Neutral Modules v2: geometry, bounce, clog, timing and scaling. Any Rig can run them.
+  M({ id: 'prism-splitter', name: 'Prism-Splitter', cost: 2, power: 1, rig: null, tags: ['beam', 'geometry'], ongoing: 'prism', counterTag: 'EMP-Pulse',
+    text: 'Ongoing: your Beams that cross this tile split into the line at 90° through it, hitting there for half damage (at least 1). Once per Prism per beam.' }),
+  M({ id: 'ghost-buffer', name: 'Ghost-Buffer', cost: 2, power: 2, rig: null, tags: ['cycle', 'bounce'], onReveal: 'gbuffer', counterTag: 'Tick-Lock',
+    text: 'On-Reveal: return another of your Modules in this column (not in Stasis) to your hand. Next turn it costs 1 less (at least 1). Fizzles if your hand holds 6 cards.' }),
+  M({ id: 'dead-packet', name: 'Dead-Packet', cost: 1, power: -1, rig: null, tags: ['glitch', 'clog'], onReveal: 'packet', counterTag: 'RAIL-BEAM',
+    text: 'On-Reveal: jumps to the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6) if it is empty, clogging it. If not, it stays here at 0 Power. Low Power never destroys it.' }),
+  M({ id: 'idle-dynamo', name: 'Idle-Dynamo', cost: 2, power: 1, rig: null, tags: ['charge', 'economy'], ongoing: 'dynamo', counterTag: 'Virus-Bug',
+    text: 'End of turn: if you left 1 or more Bandwidth unspent, +2 Power (at most +4).' }),
+  M({ id: 'phase-shifter', name: 'Phase-Shifter', cost: 1, power: 2, rig: null, tags: ['move', 'tempo'], ongoing: 'shifter', counterTag: 'Cryo-Spike',
+    text: 'When you play or UNINSTALL another Module in its row, it slides 1 tile toward it (if empty) and gets +1 Power. Once per turn, at most +3.' }),
+  M({ id: 'scrap-siphon', name: 'Scrap-Siphon', cost: 2, power: 2, rig: null, tags: ['purge', 'scrap'], onReveal: 'siphon', counterTag: 'Tick-Lock',
+    text: 'On-Reveal: copies the On-Reveal of the newest card in your Scrap Heap (FLUSHed or UNINSTALLed) that has one, except Scrap-Siphon and Phase-Echo. Once per match.' }),
+  M({ id: 'overclock-decoy', name: 'Overclock-Decoy', cost: 1, power: 0, rig: null, tags: ['timing', 'trap'], ongoing: 'decoy', counterTag: 'Tick-Lock',
+    text: 'Trap, face-down to the Rival. The first enemy hit on one of your Modules in its row or column springs it: a hit on the Decoy is cancelled and the attacker gets -3 Power. Unsprung, it flips at next turn\'s Chain-Fuse step and is spent.' }),
+  M({ id: 'clock-anchor', name: 'Clock-Anchor', cost: 2, power: 2, rig: null, tags: ['timing', 'control'], ongoing: 'anchor', counterTag: 'EMP-Pulse',
+    text: 'Ongoing: you resolve second (if both players have one, normal priority). +2 Power each time an enemy On-Reveal in this column resolves before yours (at most +4).' }),
+  M({ id: 'shield-capacitor', name: 'Shield-Capacitor', cost: 2, power: 1, rig: null, tags: ['fortify', 'charge'], onReveal: 'shieldcap', counterTag: 'Overload-Burst',
+    text: 'On-Reveal: adjacent friendly Modules get a Shield (blocks the next enemy debuff or Stasis). When one of your Shields breaks: +1 Charge for ZENITH-05, otherwise +1 Power here. At most 3 times a match.' }),
+  M({ id: 'relay-anchor', name: 'Relay-Anchor', cost: 1, power: 1, rig: null, tags: ['geometry', 'ongoing'], ongoing: 'relay', counterTag: 'Arc-Blade',
+    text: 'Ongoing: adjacent friendly Modules +1 Power. On the centre tile it cannot be moved or debuffed. When destroyed, its tile becomes Overcharged.' }),
+  M({ id: 'parity-core', name: 'Parity-Core', cost: 3, power: 2, rig: null, tags: ['ongoing', 'scaling'], ongoing: 'parity', counterTag: 'Virus-Bug',
+    text: 'Ongoing: your Modules tied for your highest Power get +2. Worked out once, after every other effect.' }),
+  M({ id: 'corner-node', name: 'Corner-Node', cost: 1, power: 1, rig: null, tags: ['geometry', 'swarm'], onReveal: 'corner', counterTag: 'Cryo-Spike',
+    text: 'On-Reveal: +2 Power on a corner tile. Hold all 4 corners with a Corner-Node among them: Cross-Grid Surge, +1 Power to all your Modules (once per match).' }),
   // Token: made by Corrupt-Cache, never in a deck.
   M({ id: 'dead-sector', name: 'DEAD-SECTOR', cost: 1, power: 0, rig: null, tags: ['token'], token: true, copyCap: 1,
     text: 'Corrupted data. 0 Power. FLUSH it (always 1 Bandwidth) to delete it.' }),
@@ -183,12 +208,12 @@ export function isFuseId(id: string) {
   return FUSE_INDEX.has(id);
 }
 
-/** Suggested 8-card neutral loadouts per rig (used as defaults and by the AI). */
+/** Suggested neutral loadouts per rig, one copy of each card (used as defaults and by the AI). */
 export const PRESETS: Record<RigId, string[]> = {
-  striker: ['pulse-1', 'pulse-2', 'pulse-2', 'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'],
-  aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'pulse-3', 'hydro-node', 'firewall-wall', 'emp-pulse', 'giga-core'],
+  striker: ['pulse-1', 'pulse-2', 'clock-anchor', 'hydro-node', 'packet-scout', 'virus-bug', 'laser-turret', 'giga-core'],
+  aegis: ['pulse-1', 'pulse-2', 'pulse-3', 'relay-anchor', 'hydro-node', 'firewall-wall', 'emp-pulse', 'giga-core'],
   chrono: ['pulse-2', 'pulse-3', 'cadence-blade', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
-  salvage: ['pulse-2', 'pulse-3', 'pulse-3', 'firewall-wall', 'laser-turret', 'giga-core'],
+  salvage: ['pulse-2', 'pulse-3', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
   zenith: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
 };
 

@@ -4,7 +4,7 @@
 // Otherwise: a guest profile in this browser's localStorage.
 // Phase 2 swaps this module for real accounts + a public Net-Hub profile.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PRESETS, type ReplayLog, type RigId } from '../engine';
+import { PRESETS, normalizeNeutrals, type ReplayLog, type RigId } from '../engine';
 import type { CredLine, MatchSummary } from './economy';
 import { applyMatch, type MissionDef, type MissionState } from './missions';
 import { looksOf, unlockedRigs, type EquipSlot, type Looks, type Wallet } from './shop';
@@ -191,6 +191,10 @@ export function migrateProfile(raw: Profile): Profile {
     const unlock = slot === 'visor' ? 'visor.solar-flare-amber' : 'master.ascendant-solar-prime';
     out.paint = paint;
     out.wear = { ...(out.wear ?? {}), rig: { ...(out.wear?.rig ?? {}), [rig]: { ...(out.wear?.rig?.[rig] ?? {}), [slot]: unlock } } };
+  }
+  // Unrestricted deckbuilding: one copy of each card. Older decks with doubles are cut and refilled from the preset.
+  if (out.loadouts?.some((l) => new Set(l.neutrals).size !== l.neutrals.length)) {
+    out.loadouts = out.loadouts.map((l) => ({ ...l, neutrals: normalizeNeutrals(l.rig, l.neutrals, PRESETS[l.rig]) }));
   }
   return out;
 }

@@ -31,6 +31,7 @@ export function mirrorState(s: MatchState): MatchState {
     players: { p1: { ...s.players.p2, id: 'p1' }, p2: { ...s.players.p1, id: 'p2' } },
     result: s.result && mirrorResult(s.result),
     ...(s.queue ? { queue: s.queue.map((q) => ({ ...q, owner: swapSeat(q.owner) })) } : {}),
+    ...(s.priority ? { priority: swapSeat(s.priority) } : {}),
     ...(s.telemetry ? { telemetry: mirrorTelemetry(s.telemetry) } : {}),
   };
 }

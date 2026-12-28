@@ -21,10 +21,10 @@ export type ReplayAction =
   | { t: 'dc'; p: PlayerId };
 
 /** v2: rules with CHRONO-07 and the time mechanics. v1 logs were recorded under older rules and are not replayable. */
-export const REPLAY_VERSION = 6; // 3: reworked Rig passives and opening hands. 4: final-turn double, 8x stakes, custom rules. 5: playable opening hand. 6: 6 turns, FLUSH, UNINSTALL, SALVAGE-04
+export const REPLAY_VERSION = 7; // 7: Depth Engine v2 (priority order, tile states). 3: reworked Rig passives and opening hands. 4: final-turn double, 8x stakes, custom rules. 5: playable opening hand. 6: 6 turns, FLUSH, UNINSTALL, SALVAGE-04
 /** Oldest log version that still replays under today's rules. */
 export const REPLAY_MIN_VERSION = 4;
-export interface ReplayLog { v: 1 | 2 | 3 | 4 | 5 | 6; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[]; rules?: MatchRules }
+export interface ReplayLog { v: 1 | 2 | 3 | 4 | 5 | 6 | 7; seed: number; p1: Loadout; p2: Loadout; actions: ReplayAction[]; rules?: MatchRules }
 
 export interface PlayedCard { defId: string; tile: TileId }
 export interface ReplayStep {
@@ -47,7 +47,7 @@ const who = (p: PlayerId) => (p === 'p1' ? 'You' : 'Rival');
 
 /** Re-run a logged match and return its timeline. Throws if the log is unusable. */
 export function buildReplay(log: ReplayLog): ReplayStep[] {
-  let s = createMatch(log.seed, log.p1, log.p2, undefined, log.rules, log.v >= 5, { turns: log.v >= 6 ? 6 : 5 });
+  let s = createMatch(log.seed, log.p1, log.p2, undefined, log.rules, log.v >= 5, { turns: log.v >= 6 ? 6 : 5, depth: log.v >= 7 });
   const steps: ReplayStep[] = [{ kind: 'start', turn: 1, text: `Match start: an empty grid, ${lastTurn(s)} turns to fill it.`, state: s }];
   for (const a of log.actions) {
     if (s.phase === 'ended') break;

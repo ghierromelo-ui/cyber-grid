@@ -5,7 +5,7 @@
 import { emptyAdjacent, isLocked, opponent, unitAt, unitsOf } from './board';
 import { FUSES, moduleDef } from './content';
 import { canFlush, canOverclock, canUninstall, flushCost, uninstallCost } from './match';
-import { power, scores } from './power';
+import { cardCost, power, scores } from './power';
 import { resolveTurn } from './resolve';
 import { rollInt } from './rng';
 import type { MatchState, Play, PlayerId, TileId } from './types';
@@ -91,7 +91,7 @@ function randomPlan(s: MatchState, p: PlayerId, r: { rng: number }, purge?: Tile
   // shuffle hand
   for (let i = hand.length - 1; i > 0; i--) { const j = rollInt(r, i + 1); [hand[i], hand[j]] = [hand[j], hand[i]]; }
   for (const c of hand) {
-    const cost = moduleDef(c.defId).cost;
+    const cost = cardCost(s, c);
     if (cost > bw || !tiles.length) continue;
     if (rollInt(r, 10) < 2) continue; // sometimes hold a card
     const t = tiles.splice(rollInt(r, tiles.length), 1)[0];
@@ -117,7 +117,7 @@ function greedyPlan(s: MatchState, p: PlayerId, oppGuess: Play[], purge?: TileId
     const used = new Set(plan.map((x) => x.tile));
     const usedCards = new Set(plan.map((x) => x.cardUid));
     for (const c of s.players[p].hand) {
-      const cost = moduleDef(c.defId).cost;
+      const cost = cardCost(s, c);
       if (usedCards.has(c.uid) || cost > bw) continue;
       for (const t of openTiles(s, purge)) {
         if (used.has(t)) continue;
@@ -129,7 +129,7 @@ function greedyPlan(s: MatchState, p: PlayerId, oppGuess: Play[], purge?: TileId
     const base = simulate(s, p, plan, oppGuess, purge);
     if (!best || best.v <= base) return plan;
     plan.push(best.play);
-    bw -= moduleDef(s.players[p].hand.find((h) => h.uid === best!.play.cardUid)!.defId).cost;
+    bw -= cardCost(s, s.players[p].hand.find((h) => h.uid === best!.play.cardUid)!);
   }
 }
 

@@ -8,6 +8,7 @@ import { RIVAL_COLOR, SIG_ACTION } from './rigInfo';
 export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
   step: 750, place: 1000, collide: 2700, buff: 2100, debuff: 2300, blocked: 2000, lock: 1600, disable: 1800,
   destroy: 2400, purge: 2000, info: 1400, stasis: 2000, timer: 1800, detonate: 3000, echo: 2200, passive: 3200, rewind: 4000, fuse: 4600,
+  move: 2000, shield: 2000, tile: 1800, priority: 1800, bounce: 2000, reveal: 2400,
 };
 
 /** Full-screen Chain-Fuse: the three pieces fly together, flash, and the fuse slams in. */
@@ -63,6 +64,7 @@ const PHASE: Record<string, string> = { Reveal: 'Placement', 'On-Reveal': 'On-Re
 const ICON: Partial<Record<GameEvent['kind'], string>> = {
   place: '▣', collide: '⚔', buff: '▲', debuff: '▼', blocked: '⛨', lock: '❄', disable: '⏻', fuse: '✦', destroy: '✖',
   info: 'ⓘ', purge: '♻', stasis: '⧖', timer: '⧗', detonate: '✸', echo: '↺', rewind: '↺', passive: '★',
+  move: '⇄', shield: '⛨', tile: '▦', priority: '♛', bounce: '↩', reveal: '◐',
 };
 
 /** Turn-by-turn log in plain sentences, newest turn first. */

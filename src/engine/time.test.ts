@@ -178,11 +178,11 @@ describe('PARADOX-EDGE and rewind', () => {
 });
 
 describe('deckbuilding + limits', () => {
-  it('copy caps: 2 of most neutrals, 1 of high-impact tempo cards; CHRONO has 7 open slots', () => {
+  it('copy caps: one copy of every card (unrestricted deckbuilding); CHRONO has 7 open slots', () => {
     expect(validateLoadout({ rig: 'chrono', neutrals: PRESETS.chrono })).toBeNull();
-    expect(validateLoadout({ rig: 'striker', neutrals: ['pulse-1', 'pulse-1', 'pulse-2', 'pulse-2', 'pulse-3', 'pulse-3', 'hydro-node', 'mirror-node'] })).toBeNull();
-    expect(validateLoadout({ rig: 'striker', neutrals: ['pulse-1', 'pulse-1', 'pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'mirror-node', 'sync-relay'] })).toMatch(/at most 2/);
-    expect(validateLoadout({ rig: 'striker', neutrals: ['giga-core', 'giga-core', 'pulse-2', 'pulse-2', 'pulse-3', 'hydro-node', 'mirror-node', 'sync-relay'] })).toMatch(/at most 1/);
+    expect(validateLoadout({ rig: 'striker', neutrals: ['pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'mirror-node', 'prism-splitter', 'corner-node', 'parity-core'] })).toBeNull();
+    expect(validateLoadout({ rig: 'striker', neutrals: ['pulse-1', 'pulse-1', 'pulse-2', 'pulse-3', 'hydro-node', 'mirror-node', 'sync-relay', 'corner-node'] })).toMatch(/at most 1/);
+    expect(validateLoadout({ rig: 'striker', neutrals: ['giga-core', 'giga-core', 'pulse-2', 'pulse-1', 'pulse-3', 'hydro-node', 'mirror-node', 'sync-relay'] })).toMatch(/at most 1/);
     expect(validateLoadout({ rig: 'chrono', neutrals: PRESETS.striker })).toMatch(/exactly 7/);
   });
   it('the hand limit is a global safety rule', () => {

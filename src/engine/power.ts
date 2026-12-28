@@ -10,7 +10,8 @@ import { hasPassive } from './passives';
 export const overclockStakes = (s: MatchState) => (s.finalDoubled ? s.stakes / 2 : s.stakes);
 /** At least one Overclock was accepted this match. */
 export const isOverclocked = (s: MatchState) => overclockStakes(s) > 1;
-import type { MatchState, ModuleDef, Tag, TileId, Unit } from './types';
+import type { Card, MatchState, ModuleDef, PlayerId, Tag, TileId, Unit } from './types';
+import { CENTER, MIN_BOUNCE_COST } from './types';
 
 export function unitName(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).name;
@@ -49,9 +50,52 @@ function barrierAdjacent(s: MatchState, u: Unit) {
   return friendlyNeighbours(s, u).some((n) => ongoingOf(n, s) === 'barrier');
 }
 
+/** Relay-Anchor on the centre tile: cannot be moved or debuffed. */
+export const centreRelay = (s: MatchState, u: Unit) => u.tile === CENTER && ongoingOf(u, s) === 'relay';
+
 export function isUndebuffable(s: MatchState, u: Unit) {
   if (u.kind === 'fuse' && fuseDef(u.defId).keywords.includes('undebuffable')) return true;
+  if (centreRelay(s, u)) return true;
   return barrierAdjacent(s, u);
+}
+
+/** Cannot be bounced, slid or swapped off its tile: Firewall-Wall, a centre Relay-Anchor, a Chain-Fuse. */
+export function isImmovable(s: MatchState, u: Unit) {
+  return u.kind === 'fuse' || ongoingOf(u, s) === 'wall' || centreRelay(s, u);
+}
+
+/** Bandwidth a card in hand costs now: Ghost-Buffer's bounce makes it 1 cheaper next turn (at least MIN_BOUNCE_COST). */
+export function cardCost(s: Pick<MatchState, 'turn'>, c: Card) {
+  const cost = moduleDef(c.defId).cost;
+  return c.discountTurn === s.turn ? Math.max(MIN_BOUNCE_COST, cost - 1) : cost;
+}
+
+/** Armed Overclock-Decoy: face-down until it springs or flips. */
+export const isArmedTrap = (u: Unit) => !!u.faceDown && u.defId === 'overclock-decoy';
+/** Shown to `viewer`: a face-down card hides from the Rival. */
+export const hiddenFrom = (u: Unit, viewer: PlayerId) => !!u.faceDown && u.owner !== viewer;
+
+// ── Priority (Depth Engine v2) ──
+/** Seeded coin for Turn 1 and ties: read from the RNG state without advancing it. */
+export function priorityCoin(s: MatchState): PlayerId {
+  return (Math.imul((s.rng ^ Math.imul(s.turn + 1, 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 31) === 0 ? 'p1' : 'p2';
+}
+/** Priority Crown for the coming turn: the higher total board Power; Turn 1 and ties go to the seeded coin. */
+export function crownHolder(s: MatchState): PlayerId {
+  const sc = scores(s);
+  if (s.turn <= 1 || sc.p1 === sc.p2) return priorityCoin(s);
+  return sc.p1 > sc.p2 ? 'p1' : 'p2';
+}
+/** Players with a live Clock-Anchor on the grid (they resolve second). */
+export const anchorsOf = (s: MatchState) => (['p1', 'p2'] as PlayerId[]).filter((p) => unitsOf(s, p).some((u) => ongoingOf(u, s) === 'anchor'));
+/**
+ * Who resolves first this turn among standard On-Reveals. One Clock-Anchor forces its owner second;
+ * two cancel out and the Priority Crown decides.
+ */
+export function firstToResolve(s: MatchState): { first: PlayerId; why: 'crown' | 'anchor' } {
+  const a = anchorsOf(s);
+  if (a.length === 1) return { first: a[0] === 'p1' ? 'p2' : 'p1', why: 'anchor' };
+  return { first: s.priority ?? crownHolder(s), why: 'crown' };
 }
 
 /** Why a unit cannot be destroyed, if it cannot. */
@@ -98,7 +142,7 @@ export function temporalLinked(s: MatchState, u: Unit): boolean {
   return hasPassive(s, u.owner, 'chrono.timeLink') && s.turn >= 3 && tagsOf(u).includes('time') && friendlyNeighbours(s, u).length > 0;
 }
 
-export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNegatives?: boolean } = {}): PowerBreakdown {
+export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNegatives?: boolean; noParity?: boolean } = {}): PowerBreakdown {
   const lines: PowerLine[] = [];
   const og = ongoingOf(u, s);
   const base = printedPower(u);
@@ -130,6 +174,8 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
     const buses = fr.filter((n) => ongoingOf(n, s) === 'haste').length;
     if (buses) lines.push({ label: `Haste-Bus${buses > 1 ? ` ×${buses}` : ''}`, amount: buses });
   }
+  const anchors = fr.filter((n) => ongoingOf(n, s) === 'relay').length;
+  if (anchors) lines.push({ label: `Relay-Anchor${anchors > 1 ? ` ×${anchors}` : ''}`, amount: anchors });
   const relays = fr.filter((n) => ongoingOf(n, s) === 'sync' && syncPartner(s, n)?.uid === u.uid).length;
   if (relays) lines.push({ label: `Sync link${relays > 1 ? ` ×${relays}` : ''}`, amount: 2 * relays });
 
@@ -161,6 +207,17 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
       if (empty) lines.push({ label: `${empty} empty neighbour${empty > 1 ? 's' : ''}`, amount: -2 * empty });
     }
     if (inStasis(s, u)) hit('Stasis', -1);
+  }
+  // PARITY-CORE: one final pass. Each friendly Module's Power is worked out without Parity, and the
+  // ones tied for the highest get +2 per live Parity-Core. Nothing is re-evaluated after it.
+  if (!opts.noParity && u.kind === 'module') {
+    const cores = unitsOf(s, u.owner).filter((x) => ongoingOf(x, s) === 'parity').length;
+    if (cores) {
+      const sub = { ignoreOngoingNegatives: opts.ignoreOngoingNegatives, noParity: true };
+      const mine = lines.reduce((a, l) => a + l.amount, 0);
+      const top = Math.max(...unitsOf(s, u.owner).filter((x) => x.kind === 'module').map((x) => (x.uid === u.uid ? mine : powerBreakdown(s, x, sub).total)));
+      if (mine === top) lines.push({ label: `Parity-Core${cores > 1 ? ` ×${cores}` : ''}`, amount: 2 * cores });
+    }
   }
   const total = lines.reduce((a, l) => a + l.amount, 0);
   return { total, lines };

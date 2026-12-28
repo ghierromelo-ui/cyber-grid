@@ -1,0 +1,333 @@
+{
+  "$comment": "Generated from src/engine/content.ts by npm run neutral-json. Do not edit by hand.",
+  "schemaVersion": "2.0.0",
+  "deckbuildingRules": {
+    "neutralRigRestrictions": false,
+    "maxCopiesPerDeck": 1,
+    "globalBonusEnergyCapPerTurn": 1,
+    "minBounceCost": 1
+  },
+  "tileStates": {
+    "SCORCHED": {
+      "durationTurns": 1,
+      "onModulePlaced": {
+        "powerDelta": -1
+      },
+      "appliedBy": [
+        "crimson-beam",
+        "zero-waste"
+      ]
+    },
+    "OVERCHARGED": {
+      "durationTurns": 1,
+      "onModulePlaced": {
+        "powerDelta": 1
+      },
+      "appliedBy": [
+        "capacitor-belt",
+        "relay-anchor (destroyed)"
+      ]
+    }
+  },
+  "prioritySystem": {
+    "defaultRule": "HIGHEST_TOTAL_POWER",
+    "tieBreaker": "RANDOM_SEEDED",
+    "overrides": {
+      "CARD_FIRST": [
+        "visor-shot"
+      ],
+      "PLAYER_SECOND": [
+        "clock-anchor"
+      ]
+    }
+  },
+  "neutralModules": [
+    {
+      "id": "prism-splitter",
+      "name": "Prism-Splitter",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 1,
+      "tags": [
+        "beam",
+        "geometry"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "REDIRECT_BEAM_PERPENDICULAR",
+        "damageMultiplier": 0.5,
+        "minDamage": 1,
+        "maxBendsPerBeamInstance": 1,
+        "scope": "OWN_BEAMS",
+        "beams": [
+          "visor-shot",
+          "crimson-beam",
+          "overload-burst",
+          "laser-turret",
+          "zenith-ray"
+        ]
+      },
+      "text": "Ongoing: your Beams that cross this tile split into the line at 90° through it, hitting there for half damage (at least 1). Once per Prism per beam."
+    },
+    {
+      "id": "ghost-buffer",
+      "name": "Ghost-Buffer",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "cycle",
+        "bounce"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "RETURN_TO_HAND",
+        "targetScope": "FRIENDLY_SAME_COLUMN_OTHER",
+        "excludeStatuses": [
+          "STASIS"
+        ],
+        "nextTurnCostDelta": -1,
+        "minCost": 1,
+        "handLimit": 6
+      },
+      "text": "On-Reveal: return another of your Modules in this column (not in Stasis) to your hand. Next turn it costs 1 less (at least 1). Fizzles if your hand holds 6 cards."
+    },
+    {
+      "id": "dead-packet",
+      "name": "Dead-Packet",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": -1,
+      "tags": [
+        "glitch",
+        "clog"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "TRANSFER_MIRROR_TILE",
+        "requireEmptyDestination": true,
+        "blockedFallbackPower": 0,
+        "destroyedByLowPower": false
+      },
+      "text": "On-Reveal: jumps to the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6) if it is empty, clogging it. If not, it stays here at 0 Power. Low Power never destroys it."
+    },
+    {
+      "id": "idle-dynamo",
+      "name": "Idle-Dynamo",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 1,
+      "tags": [
+        "charge",
+        "economy"
+      ],
+      "timing": "END_OF_TURN",
+      "effect": {
+        "type": "GAIN_POWER_IF_UNSPENT_BANDWIDTH",
+        "minUnspentBandwidth": 1,
+        "powerGain": 2,
+        "maxTotalBonusPower": 4
+      },
+      "text": "End of turn: if you left 1 or more Bandwidth unspent, +2 Power (at most +4)."
+    },
+    {
+      "id": "phase-shifter",
+      "name": "Phase-Shifter",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "move",
+        "tempo"
+      ],
+      "timing": "TRIGGERED",
+      "effect": {
+        "type": "SLIDE_TOWARD_TRIGGER_IN_ROW",
+        "triggers": [
+          "FRIENDLY_PLAY_IN_ROW",
+          "FRIENDLY_UNINSTALL_IN_ROW"
+        ],
+        "slideDistance": 1,
+        "powerGain": 1,
+        "maxTriggersPerTurn": 1,
+        "maxTotalBonusPower": 3
+      },
+      "text": "When you play or UNINSTALL another Module in its row, it slides 1 tile toward it (if empty) and gets +1 Power. Once per turn, at most +3."
+    },
+    {
+      "id": "scrap-siphon",
+      "name": "Scrap-Siphon",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "purge",
+        "scrap"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "COPY_LAST_SCRAP_ON_REVEAL",
+        "excludeTags": [
+          "Fuse",
+          "Ultimate"
+        ],
+        "excludeIds": [
+          "scrap-siphon",
+          "phase-echo"
+        ],
+        "maxUsesPerMatch": 1
+      },
+      "text": "On-Reveal: copies the On-Reveal of the newest card in your Scrap Heap (FLUSHed or UNINSTALLed) that has one, except Scrap-Siphon and Phase-Echo. Once per match."
+    },
+    {
+      "id": "overclock-decoy",
+      "name": "Overclock-Decoy",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 0,
+      "tags": [
+        "timing",
+        "trap"
+      ],
+      "timing": "FACE_DOWN_TRAP",
+      "effect": {
+        "type": "NEGATE_AND_COUNTER_ATTACK",
+        "triggerScope": "ENEMY_ATTACK_OR_BEAM_SAME_ROW_OR_COL",
+        "negateDamageToSelf": true,
+        "counterDamageToAttacker": 3,
+        "flipsAt": "CHAIN_FUSE_STEP_OF_NEXT_TURN"
+      },
+      "text": "Trap, face-down to the Rival. The first enemy hit on one of your Modules in its row or column springs it: a hit on the Decoy is cancelled and the attacker gets -3 Power. Unsprung, it flips at next turn's Chain-Fuse step and is spent."
+    },
+    {
+      "id": "clock-anchor",
+      "name": "Clock-Anchor",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "timing",
+        "control"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "FORCE_RESOLVE_SECOND_AND_SCALE",
+        "priorityOverride": "SECOND",
+        "onEnemyResolvesFirstInColumnPowerGain": 2,
+        "maxTotalBonusPower": 4
+      },
+      "text": "Ongoing: you resolve second (if both players have one, normal priority). +2 Power each time an enemy On-Reveal in this column resolves before yours (at most +4)."
+    },
+    {
+      "id": "shield-capacitor",
+      "name": "Shield-Capacitor",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 1,
+      "tags": [
+        "fortify",
+        "charge"
+      ],
+      "timing": "ON_REVEAL_AND_TRIGGERED",
+      "effect": {
+        "onReveal": {
+          "type": "GRANT_SHIELD_ADJACENT",
+          "direction": "ORTHOGONAL",
+          "shieldAmount": 1
+        },
+        "onFriendlyShieldBreak": {
+          "type": "GRANT_CHARGE_OR_SELF_POWER",
+          "chargeGainIfSupported": 1,
+          "maxCharges": 3,
+          "fallbackSelfPowerGain": 1,
+          "maxTriggersPerMatch": 3
+        }
+      },
+      "text": "On-Reveal: adjacent friendly Modules get a Shield (blocks the next enemy debuff or Stasis). When one of your Shields breaks: +1 Charge for ZENITH-05, otherwise +1 Power here. At most 3 times a match."
+    },
+    {
+      "id": "relay-anchor",
+      "name": "Relay-Anchor",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 1,
+      "tags": [
+        "geometry",
+        "ongoing"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "BUFF_ADJACENT_AND_CENTER_IMMUNITY",
+        "direction": "ORTHOGONAL",
+        "powerBonus": 1,
+        "centerCoord": [
+          1,
+          1
+        ],
+        "centerImmunities": [
+          "MOVE",
+          "POWER_DEBUFF"
+        ],
+        "onDestroyedTileState": "OVERCHARGED"
+      },
+      "text": "Ongoing: adjacent friendly Modules +1 Power. On the centre tile it cannot be moved or debuffed. When destroyed, its tile becomes Overcharged."
+    },
+    {
+      "id": "parity-core",
+      "name": "Parity-Core",
+      "rigId": "NEUTRAL",
+      "cost": 3,
+      "basePower": 2,
+      "tags": [
+        "ongoing",
+        "scaling"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "BUFF_HIGHEST_POWER_TIE_GROUP",
+        "powerBonus": 2,
+        "evaluationPass": "FINAL_SINGLE_PASS"
+      },
+      "text": "Ongoing: your Modules tied for your highest Power get +2. Worked out once, after every other effect."
+    },
+    {
+      "id": "corner-node",
+      "name": "Corner-Node",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 1,
+      "tags": [
+        "geometry",
+        "swarm"
+      ],
+      "timing": "ON_REVEAL_AND_STATE_CHECK",
+      "effect": {
+        "cornerCoords": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "cornerPlacementPowerBonus": 2,
+        "allFourCornersTrigger": {
+          "name": "Cross-Grid Surge",
+          "boardWidePowerBonus": 1,
+          "maxTriggersPerMatch": 1
+        }
+      },
+      "text": "On-Reveal: +2 Power on a corner tile. Hold all 4 corners with a Corner-Node among them: Cross-Grid Surge, +1 Power to all your Modules (once per match)."
+    }
+  ]
+}
