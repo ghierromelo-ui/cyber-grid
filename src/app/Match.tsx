@@ -479,12 +479,16 @@ export function MatchScreen(props: MatchProps) {
   }
 
   // ── Turn timer (off in the tutorial) ──
+  // Every turn gets a full clock, whoever the Rival is (PvP has no bot turn to reset it).
+  // clockTurn says which turn timeLeft belongs to, so a clock that ran out last turn can't lock this one.
+  const [clockTurn, setClockTurn] = useState(match.turn);
+  useEffect(() => { setTimeLeft(TURN_SECONDS); setClockTurn(match.turn); }, [match.turn]);
   useEffect(() => {
     if (!planning || tutorial) return;
     const id = setInterval(() => setTimeLeft((t) => t - 1), 1000);
     return () => clearInterval(id);
   }, [planning, tutorial]);
-  useEffect(() => { if (planning && !tutorial && timeLeft <= 0) lockIn(); }, [timeLeft, planning, lockIn, tutorial]);
+  useEffect(() => { if (planning && !tutorial && clockTurn === match.turn && timeLeft <= 0) lockIn(); }, [timeLeft, planning, lockIn, tutorial, clockTurn, match.turn]);
   useEffect(() => { if (planning && !tutorial && timeLeft > 0 && timeLeft <= 5) audio.sfx('tick'); }, [timeLeft, planning, tutorial]);
   useEffect(() => { if (!revealFx) return; const id = setTimeout(() => setRevealFx(0), 1300); return () => clearTimeout(id); }, [revealFx]);
 
