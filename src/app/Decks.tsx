@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { rigScene } from './scenes';
 import { COLLECTIBLE, FUSES, PRESETS, RIGS, deckList, moduleDef, neutralSlots, validateLoadout, type RigId } from '../engine';
 import { Glyph } from './Art';
 import { Bot } from './Bot';
@@ -125,9 +126,10 @@ export function Decks({ profile, save }: { profile: Profile; save: (p: Profile) 
         {profile.loadouts.map((l) => {
           const active = l.id === profile.active;
           return (
-            <article key={l.id} className={`deck ${active ? 'active' : ''}`}>
+            <article key={l.id} className={`deck r-${l.rig} ${active ? 'active' : ''}`}>
+              <img className="deck-art" src={rigScene(l.rig)} alt="" aria-hidden="true" loading="lazy" />
               <header>
-                <Bot rig={l.rig} mood={active ? 'happy' : 'idle'} size={54} pose="stand" />
+                <Bot rig={l.rig} mood={active ? 'happy' : 'idle'} size={72} pose="stand" />
                 <div><h3>{l.name}</h3><span className="dim">{RIGS[l.rig].name} · {RIGS[l.rig].style}</span></div>
                 {active ? <span className="pill">Active</span> : <button className="ghostbtn" onClick={() => save({ ...profile, active: l.id, botRig: l.rig })}>Use</button>}
               </header>

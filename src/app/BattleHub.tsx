@@ -11,6 +11,7 @@ import { RankBadge, ShardBar } from './Rewards';
 import { RIVAL_COLOR } from './rigInfo';
 import type { PlayRequest } from './App';
 import { PvpLobby, PvpPanel, usePvpAccount } from './Pvp';
+import { MODE_ART } from './scenes';
 
 /** Wide layouts show the mode list inline; phones open it as a sheet. */
 function useWide(q = '(min-width: 900px)') {
@@ -75,7 +76,8 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
     <>
             <div className="bh-modes" role="radiogroup" aria-label="Mode">
               {MODES.map((m) => (
-                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)}>
+                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); setMode(m.id); }}>
+                  <img className="bh-art" src={MODE_ART[m.id]} alt="" aria-hidden="true" loading="lazy" />
                   <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
                   <span><small>{m.kicker}</small><b>{m.name}</b><em>{status[m.id]}</em></span>
                 </button>
@@ -138,6 +140,7 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
     <section className="battlehub" aria-label="Battle Hub">
       {wide && <div className="bh-inline">{picker}</div>}
       {!wide && <button className={`modebtn m-${mode}`} id="mode-pick" onClick={() => { audio.sfx('tap'); setSheet(true); }} aria-label={`Mode: ${cur.name}. Change mode`}>
+        <img className="bh-art" src={MODE_ART[mode]} alt="" aria-hidden="true" />
         <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[mode]}</svg>
         <span><small>{cur.kicker}</small><b>{cur.name}</b></span>
         <em>{playSub}</em>

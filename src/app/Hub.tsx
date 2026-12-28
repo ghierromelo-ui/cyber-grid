@@ -24,6 +24,7 @@ import { EventArt, FeaturedHead, FeaturedReveal } from './Events';
 import { TAGLINE_MAX, TUTORIAL_REWARD, looksFor, newProfile, rigsOf, walletOf, withWallet, type HistoryEntry, type LinkMode, type Profile } from './profile';
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
+import { MODE_ART, rigScene } from './scenes';
 import { Shop, masteryReady, type ShopCat } from './Shop';
 import { PaintSheet } from './Customize';
 import { EditProfileSheet, StyleView } from './ProfileStyle';
@@ -129,7 +130,8 @@ function MissionCard({ m, profile, save, onShop, onMode }: { m: MissionDef; prof
   const ready = prog >= m.goal && !claimed;
   const item = m.item ? itemById(m.item) : null;
   return (
-    <li className={`mcard ${claimed ? 'claimed' : ready ? 'ready' : locked ? 'locked' : ''}`}>
+    <li className={`mcard ${claimed ? 'claimed' : ready ? 'ready' : locked ? 'locked' : ''} ${m.mode ? `has-art mm-${m.mode}` : ''}`}>
+      {m.mode && <img className="mc-art" src={MODE_ART[m.mode]} alt="" aria-hidden="true" loading="lazy" />}
       <div className="mc-main">
         {m.mode && <span className={`m-mode mm-${m.mode}`}>{MODE_CHIP[m.mode]}</span>}
         <span className="m-text">{m.text}</span>
@@ -250,6 +252,7 @@ export function Onboard({ mode, onCreate, onBack }: { mode: LinkMode; onCreate: 
       <div className="ob-card">
         <div className="ob-steps" aria-label={`Step ${step} of 2`}><i className="on" /><i className={step === 2 ? 'on' : ''} /></div>
         <button type="button" className={`ob-bot r-${rig}`} aria-label="Show signature move" onClick={() => { setShot((n) => n + 1); audio.sfx(SIG_SFX[rig]); }}>
+          <img className="scene-bg" src={rigScene(rig)} alt="" aria-hidden="true" key={rig} />
           <Bot key={`${rig}-${shot}`} rig={rig} mood={booting ? 'hype' : ok ? 'happy' : 'idle'} size={170} action={SIG_ACTION[rig]} />
           {bot.trim() && <span className="ob-name">{bot.trim()}</span>}
           {booting && <span className="boot-msg">{RIGS[rig].name} online!</span>}
@@ -388,6 +391,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
       </div>
 
       <section className={`stagehero r-${rig} ${looks.banner ?? ''}`}>
+        <img className="scene-bg" src={rigScene(rig)} alt="" aria-hidden="true" />
         <div className="bubble big" id="home-bubble">
           <span>{line}</span>
           {!profile.tutorialDone
@@ -499,6 +503,7 @@ function BotView({ profile, save, onEdit, onStyle }: { profile: Profile; save: (
   return (
     <>
       <section className={`dossier r-${rig} ${looks.banner ?? ''}`}>
+        <img className="scene-bg" src={rigScene(rig)} alt="" aria-hidden="true" />
         <button type="button" className="stage" aria-label={`${profile.botName}: play signature move`} onClick={move}>
           <span className="st-ring" /><span className="st-ring r2" /><span className="st-floor" />
           <span className={`portrait ${looks.frame ?? ''}`}><Bot key={`${rig}${shot}`} rig={rig} mood="idle" size={260} pose="stand" action={acting ? SIG_ACTION[rig] : null} skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>

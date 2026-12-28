@@ -5,6 +5,7 @@ import { Bot } from './Bot';
 import { LOGO_EMBLEM, LOGO_WORD } from './brand';
 import { audio } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
+import { SCENE } from './scenes';
 import type { LinkMode, LinkStatus, Profile } from './profile';
 
 export interface StartLink {
@@ -83,6 +84,7 @@ export function Start({ link, onEnter }: { link: StartLink; onEnter: () => void 
   return (
     <main className="start">
       <Backdrop />
+      <img className="st-scene" src={SCENE.clash} alt="" aria-hidden="true" />
       <div className="st-top"><SoundToggles compact /></div>
       <div className="st-show">
         <div className="st-bots" aria-hidden="true">
