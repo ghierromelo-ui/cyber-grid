@@ -1041,3 +1041,18 @@ body.noscroll{overflow:hidden}
   .opl-bot{height:205%;left:42%;top:3%}
   .opl.r-aegis .opl-bot{top:9%}.opl.r-torch .opl-bot{top:6%}.opl.r-salvage .opl-bot{top:5%}
 }
+/* Performance: the avatar is a very large SVG. Glow filters and its inner idle animations made the
+   browser redraw it every frame (7 fps on a slow phone). Keep it still inside, float it as one
+   composited layer, and paint the glow as a static gradient behind it. */
+.opl-bot{will-change:transform}
+.opl-bot svg{filter:none!important}
+.opl-bot svg *{animation:none!important}
+.opl-avatar::before{content:"";position:absolute;left:8%;right:8%;top:6%;height:80%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(79,227,255,.35),rgba(79,227,255,.12) 60%,transparent)}
+.opl-bg i{will-change:transform;box-shadow:none}
+.opl-holo{backdrop-filter:none}
+/* The rings used to sit inside the blurred layer, so every frame re-blurred the whole picture.
+   Blur only the still picture (drawn once), and spin the rings on top of it. */
+.opl-bg{filter:none;background:none;transform:none}
+.opl-bg::before{content:"";position:absolute;inset:-4%;background:linear-gradient(90deg,rgba(4,10,40,.2),rgba(4,10,40,.55)),var(--scene) center/cover;filter:blur(7px) saturate(1.2) brightness(.7)}
+.opl-bg i{z-index:1}

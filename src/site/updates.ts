@@ -18,6 +18,17 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-8-1', version: '1.8.1', date: '2026-12-28', title: 'Smooth main menu', tags: ['Patch'],
+    image: './media/still-striker-dash.webp',
+    summary: 'Fixed the main menu lagging and slowing the game down, especially on phones.',
+    sections: [
+      { heading: 'Fixes', items: [
+        'The OP-LINK main menu runs smoothly again: on a slow phone it went from about 7 frames a second to about 57. It looks the same.',
+        'Your bot still floats gently on the main menu; its glow is now painted behind it instead of being redrawn every frame.',
+      ] },
+    ],
+  },
+  {
     id: '1-8-0', version: '1.8.0', date: '2026-12-28', title: 'OP-LINK main menu', tags: ['Feature'],
     image: './media/still-striker-dash.webp',
     summary: 'The game opens on a new main menu built like a handheld Operator device: your bot takes the stage from the waist up, and every section turns on a compact scroll wheel beside it.',
