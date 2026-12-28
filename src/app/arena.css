@@ -768,3 +768,24 @@ body.noscroll{overflow:hidden}
 .match .sb-tags .pcrown, .match .sb-tags .heapbtn { margin-left: 0; }
 .match .sb-side.p2 .sb-tags { flex-direction: row-reverse; }
 @media (max-width: 600px) { .match .sb-tags .pcrown { width: 15px; height: 15px; font-size: 10px; } .match .sb-tags .heapbtn { font-size: 9px; padding: 0 5px; } }
+
+/* ── Full card artwork (frame, title and pop-out effects are in the picture) ── */
+.fullpic{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.bigcard.fullart{background:#000;box-shadow:0 10px 24px rgba(0,0,0,.55);border-radius:14px}
+.bigcard.fullart::after{display:none}
+.bigcard.fullart .bc-art{inset:0}
+.bigcard.fullart .bc-cost{top:3.5%;left:6%}
+.bigcard.fullart .bc-pow{right:4%;bottom:2.5%}
+.bigcard.fullart .bc-chain{top:3.5%;right:6%}
+.card:has(.art.full){background:#000;color:#fff;overflow:visible}
+.card .art.full{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:0;display:block;width:auto;height:auto;margin:0}
+.card:has(.art.full) .cost,.card:has(.art.full) .pow,.card:has(.art.full) .chain{z-index:2}
+.card:has(.art.full) .chain{color:#fff;filter:drop-shadow(0 1px 2px #000)}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
+/* Full art has its title painted at the bottom: keep the badges in the top corners. */
+.bigcard.fullart .bc-pow{top:2.5%;right:4%;bottom:auto;min-width:clamp(30px,20%,46px)}
+.bigcard.fullart .bc-chain{top:auto;bottom:3%;right:auto;left:50%;transform:translateX(-50%);display:none}
+.card:has(.art.full) .pow{top:2px;right:-4px;bottom:auto}
+.card:has(.art.full) .chain{top:auto;bottom:4px;right:4px;display:none}
+.bigcard.fullart .bc-chain{display:grid;top:calc(3.5% + clamp(34px,24%,50px));left:6%;right:auto;bottom:auto;transform:none;width:22px;height:22px}
+.card:has(.art.full) .chain{display:block;top:30px;left:6px;right:auto;bottom:auto}

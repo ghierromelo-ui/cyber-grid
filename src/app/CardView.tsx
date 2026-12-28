@@ -1,10 +1,19 @@
 import { fuseDef, hiddenFrom, inStasis, isFuseId, isIndestructible, isQuick, isUndebuffable, moduleDef, power, printedPower, unitName, type MatchState, type Unit } from '../engine';
 import { CardBack, DEFAULT_BACK } from './CardBack';
-import { CardPic, Glyph, hasCardArt } from './Art';
+import { CardPic, FullPic, Glyph, hasCardArt, hasFullArt } from './Art';
 import { TickNum } from './TickNum';
 
 export function CardFace({ defId, className = '' }: { defId: string; className?: string }) {
   const d = moduleDef(defId);
+  if (hasFullArt(defId)) return (
+    <>
+      <span className={`art full ${className}`}><FullPic id={defId} sizes="(max-width: 600px) 120px, 180px" /></span>
+      <span className="cost" aria-label={`Cost ${d.cost}`}>{d.cost}</span>
+      {d.fusePiece && <span className="chain" title="Chain-Fuse piece"><Glyph id="i-chain" size={14} /></span>}
+      <span className="cname sr-only">{d.name}</span>
+      <span className="pow" aria-label={`Power ${d.power}`}>{d.power}</span>
+    </>
+  );
   return (
     <>
       <span className="cost" aria-label={`Cost ${d.cost}`}>{d.cost}</span>

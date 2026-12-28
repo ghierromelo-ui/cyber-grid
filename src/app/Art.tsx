@@ -9,6 +9,20 @@ const ART = import.meta.glob('./assets/cards/*.webp', { eager: true, import: 'de
 const CARD_ART: Record<string, string> = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k.replace(/^.*\/|\.webp$/g, ''), v]));
 export const hasCardArt = (id: string) => id in CARD_ART;
 
+// Full card artwork (frame, title and pop-out effects drawn in), 3:4, in a large and a small size.
+const FULL = import.meta.glob('./assets/cards-full/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+const FULL_ART: Record<string, { lg: string; sm: string }> = {};
+for (const [k, v] of Object.entries(FULL)) {
+  const m = /\/([^/]+?)(\.sm)?\.webp$/.exec(k)!;
+  (FULL_ART[m[1]] ??= { lg: v, sm: v })[m[2] ? 'sm' : 'lg'] = v;
+}
+export const hasFullArt = (id: string) => id in FULL_ART;
+/** The full card picture; the browser picks the size it needs for the screen. */
+export function FullPic({ id, sizes = '200px' }: { id: string; sizes?: string }) {
+  const a = FULL_ART[id];
+  return <img className={`fullpic id-${id}`} src={a.sm} srcSet={`${a.sm} 600w, ${a.lg} 1296w`} sizes={sizes} alt="" draggable={false} decoding="async" />;
+}
+
 const P = (d: string) => <path d={d} />;
 const pulse = (n: number) => (
   <>

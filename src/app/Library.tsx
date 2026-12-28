@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import { COLLECTIBLE, FUSES, RIGS, deckList, fuseDef, isFuseId, moduleDef, type Loadout, type RigId } from '../engine';
-import { CardPic, Glyph } from './Art';
+import { CardPic, FullPic, Glyph, hasFullArt } from './Art';
 import { audio } from './audio';
 import { Portal } from './Fx';
 import { TIPS } from './tips';
@@ -67,13 +67,14 @@ export function BigCard({ id, pr }: { id: string; pr?: ModuleProgress }) {
   const rig = (fuse ?? m)!.rig;
   // Holographic shine only for Chain-Fuses and legendary or special-edition Modules.
   const holo = !!fuse || !!m?.edition;
+  const full = hasFullArt(id);
   return (
-    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''} ${holo ? 'holo' : ''} ${m?.edition ? `ed-${m.edition}` : ''} ${m ? finishClass(pr) : ''}`}>
-      <div className="bc-art"><CardPic id={id} size={120} /></div>
+    <div className={`bigcard ${rig ? `r-${rig}` : 'neutral'} ${fuse ? 'fz' : ''} ${holo ? 'holo' : ''} ${full ? 'fullart' : ''} ${m?.edition ? `ed-${m.edition}` : ''} ${m ? finishClass(pr) : ''}`}>
+      <div className="bc-art">{full ? <FullPic id={id} sizes="(max-width: 600px) 80vw, 360px" /> : <CardPic id={id} size={120} />}</div>
       {m && <span className="bc-cost">{m.cost}</span>}
       <span className="bc-pow">{(fuse ?? m)!.power}</span>
       {m?.fusePiece && <span className="bc-chain" title="Chain-Fuse piece"><Glyph id="i-chain" size={16} /></span>}
-      <div className="bc-name"><b>{(fuse ?? m)!.name}</b><small>{fuse ? 'Chain-Fuse' : rig ? RIGS[rig].name : 'Neutral'}</small></div>
+      <div className={`bc-name ${full ? 'sr-only' : ''}`}><b>{(fuse ?? m)!.name}</b><small>{fuse ? 'Chain-Fuse' : rig ? RIGS[rig].name : 'Neutral'}</small></div>
       {holo && <><div className="bc-holo" /><div className="bc-glare" /></>}
       {m?.edition && <span className="bc-ed">{m.edition === 'legendary' ? 'Legendary' : 'Special edition'}</span>}
       {m && pr && pr.tier > 0 && <span className="bc-tier" aria-label={`${FINISHES[pr.tier].name} finish`}>{'◆'.repeat(pr.tier)}</span>}
