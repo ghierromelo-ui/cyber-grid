@@ -12,7 +12,7 @@ const EFFECTS: Record<string, { timing: string; effect: Record<string, unknown> 
   'cinder-vent': { timing: 'ON_REVEAL', effect: { type: 'APPLY_TILE_STATE', tileState: 'IGNITED', targetScope: 'OPPONENT_MIRROR_TILE', durationTurns: IGNITE_TURNS } },
   'ember-cloak': { timing: 'END_OF_TURN', effect: { type: 'CONDITIONAL_SPREAD_TILE_STATE_AND_BUFF', condition: 'SELF_OR_ORTHOGONAL_ADJACENT_HAS_IGNITED',
     spreadTileState: 'IGNITED', spreadTargetScope: 'ORTHOGONAL_ADJACENT_ENEMY_TILE', priority: 'NON_IGNITED_OCCUPIED_FIRST', selfPowerGain: 1, maxTotalBonusPower: 3 } },
-  'flare-knuckle': { timing: 'ON_REVEAL', effect: { type: 'STRIKE_ACROSS_WITH_IGNITED_CASHOUT', targetScope: 'ENEMY_DIRECTLY_ACROSS', baseDamage: 2,
+  'flare-knuckle': { timing: 'ON_REVEAL', effect: { type: 'STRIKE_ACROSS_WITH_IGNITED_CASHOUT', targetScope: 'ENEMY_DIRECTLY_ACROSS', baseDamage: 3,
     ifTargetTileState: 'IGNITED', enhancedDamage: 3, extinguishTargetTile: true, nextTurnBandwidthGain: 1, respectGlobalBandwidthCap: true } },
   'backdraft-valve': { timing: 'ON_REVEAL', effect: { type: 'PULL_ENEMY_TOWARD_TILE_STATE', targetScope: 'ENEMY_SAME_ROW', excludeStatuses: ['STASIS', 'IMMUNE_MOVE'],
     pullDirectionTargetState: 'IGNITED', pullDistance: 1, requireEmptyDestination: true, onForcedOntoIgnitedDamage: 2, maxCollisionDamagePerTargetPerTurn: 1 } },

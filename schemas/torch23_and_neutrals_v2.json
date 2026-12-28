@@ -50,7 +50,7 @@
       "name": "Cinder-Vent",
       "rigId": "TORCH-23",
       "cost": 1,
-      "basePower": 2,
+      "basePower": 3,
       "tags": [
         "Pyro",
         "Terrain"
@@ -100,14 +100,14 @@
       "effect": {
         "type": "STRIKE_ACROSS_WITH_IGNITED_CASHOUT",
         "targetScope": "ENEMY_DIRECTLY_ACROSS",
-        "baseDamage": 2,
+        "baseDamage": 3,
         "ifTargetTileState": "IGNITED",
         "enhancedDamage": 3,
         "extinguishTargetTile": true,
         "nextTurnBandwidthGain": 1,
         "respectGlobalBandwidthCap": true
       },
-      "text": "On-Reveal: -2 Power to the enemy on the mirrored tile. If that tile is IGNITED: -3 instead, put the fire out and get +1 Bandwidth next turn."
+      "text": "On-Reveal: -3 Power to the enemy on the mirrored tile. If that tile is IGNITED: also put the fire out and get +1 Bandwidth next turn."
     },
     {
       "id": "BACKDRAFT-VALVE",

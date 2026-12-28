@@ -135,7 +135,7 @@ export const MODULES: ModuleDef[] = [
   M({ id: 'corner-node', name: 'Corner-Node', cost: 1, power: 1, rig: null, tags: ['geometry', 'swarm'], onReveal: 'corner', counterTag: 'Cryo-Spike',
     text: 'On-Reveal: +2 Power on a corner tile. Hold all 4 corners with a Corner-Node among them: Cross-Grid Surge, +1 Power to all your Modules (once per match).' }),
   // TORCH-23: Pyro. IGNITED tiles burn the enemy on them for -1 at the end of each turn, for 2 turns (4 on the grid at most).
-  M({ id: 'cinder-vent', name: 'Cinder-Vent', cost: 1, power: 2, rig: 'torch', tags: ['pyro', 'terrain'], fusePiece: true, onReveal: 'cinder',
+  M({ id: 'cinder-vent', name: 'Cinder-Vent', cost: 1, power: 3, rig: 'torch', tags: ['pyro', 'terrain'], fusePiece: true, onReveal: 'cinder',
     counterTag: 'Cryo-Scrubber',
     text: 'On-Reveal: IGNITE the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6) for 2 turns.' }),
   M({ id: 'ember-cloak', name: 'Ember-Cloak', cost: 2, power: 2, rig: 'torch', tags: ['pyro', 'spread'], fusePiece: true, ongoing: 'ember',
@@ -143,7 +143,7 @@ export const MODULES: ModuleDef[] = [
     text: 'End of turn: if this tile or a tile next to it is IGNITED, spread IGNITED to 1 neighbouring tile (an enemy\'s first) and get +1 Power (at most +3).' }),
   M({ id: 'flare-knuckle', name: 'Flare-Knuckle', cost: 2, power: 3, rig: 'torch', tags: ['pyro', 'strike'], fusePiece: true, onReveal: 'flare',
     counterTag: 'Shield-Capacitor',
-    text: 'On-Reveal: -2 Power to the enemy on the mirrored tile. If that tile is IGNITED: -3 instead, put the fire out and get +1 Bandwidth next turn.' }),
+    text: 'On-Reveal: -3 Power to the enemy on the mirrored tile. If that tile is IGNITED: also put the fire out and get +1 Bandwidth next turn.' }),
   M({ id: 'backdraft-valve', name: 'Backdraft-Valve', cost: 3, power: 3, rig: 'torch', tags: ['pyro', 'control'], onReveal: 'backdraft',
     counterTag: 'Tick-Lock',
     text: 'On-Reveal: pull 1 enemy in this row 1 tile toward an IGNITED tile (if the way is empty). Pulled onto the fire: -2 Power.' }),

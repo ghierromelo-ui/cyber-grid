@@ -39,7 +39,7 @@ describe('content', () => {
     const r = RIGS.torch;
     expect([r.name, r.handLimit, r.baseBandwidth]).toEqual(['TORCH-23', 6, 3]);
     expect(r.signature).toEqual(SIGNATURE);
-    expect(SIGNATURE.map((id) => [moduleDef(id).cost, moduleDef(id).power])).toEqual([[1, 2], [2, 2], [2, 3], [3, 3], [4, 4]]);
+    expect(SIGNATURE.map((id) => [moduleDef(id).cost, moduleDef(id).power])).toEqual([[1, 3], [2, 2], [2, 3], [3, 3], [4, 4]]);
     const f = FUSES.find((x) => x.id === 'supernova-drive')!;
     expect([f.power, f.rig, f.shape, [...f.pieces]]).toEqual([9, 'torch', 'line', ['cinder-vent', 'ember-cloak', 'flare-knuckle']]);
     expect(validateLoadout({ rig: 'torch', neutrals: PRESETS.torch })).toBeNull();
@@ -116,14 +116,14 @@ describe('IGNITED', () => {
 });
 
 describe('TORCH-23 Modules', () => {
-  it('Flare-Knuckle: -3 on a burning tile, puts it out and gives +1 Bandwidth next turn (else -2)', () => {
+  it('Flare-Knuckle: -3 across; on a burning tile it also puts it out and gives +1 Bandwidth next turn', () => {
     const s = fresh();
     put(s, 'p2', 'pulse-3', 9); put(s, 'p2', 'pulse-3', 8);
     const g = moduleDef('pulse-3').power;
     lightTile(s, 9, 'Cinder-Vent', 'p1');
     const { state } = run(s, [['flare-knuckle', 1], ['flare-knuckle', 2]]);
     expect(pw(state, 9)).toBe(g - 3);
-    expect(pw(state, 8)).toBe(g - 2);
+    expect(pw(state, 8)).toBe(g - 3);
     expect(isIgnited(state, 9)).toBe(false);
     expect(state.players.p1.bandwidth).toBe(Math.max(state.turn, RIGS.torch.baseBandwidth) + 1);
   });

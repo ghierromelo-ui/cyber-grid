@@ -684,7 +684,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const v = mt != null ? unitAt(s, mt) : null;
         if (!v || v.owner === u.owner) { emit({ kind: 'info', text: `${name}: no enemy across`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} has ${mt == null ? 'no mirrored tile (the centre)' : `no enemy on the mirrored tile ${mt}`} to hit.` }); break; }
         const hot = isIgnited(s, mt!);
-        applyDelta(v, hot ? -3 : -2, name);
+        applyDelta(v, -3, name);
         if (hot) {
           douse([mt!], name, u.owner);
           if (p.effectBonusTurn !== t) {
