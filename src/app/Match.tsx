@@ -24,7 +24,7 @@ import { TUTORIAL_REWARD } from './profile';
 import { RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
 import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
-import { Matchmaking } from './Matchmaking';
+import { Matchmaking, VsSplash } from './Matchmaking';
 import { BattleCardView } from './BattleCard';
 import { TickCtx, TickNum, type TickTiming } from './TickNum';
 import { withPayoffs, type PEvent } from './payoffs';
@@ -190,7 +190,9 @@ export function MatchScreen(props: MatchProps) {
   // ── Presentation state (VFX, intro, banners) ──
   // Matchmaking screen first (not in the tutorial), then straight into the match.
   const [searching, setSearching] = useState(!tutorial && !props.pvp); // PvP: the lobby already found the Rival
-  const intro = searching;
+  // Then the full-art VS split screen (PvP too: its lobby already found the Rival).
+  const [vsUp, setVsUp] = useState(!tutorial);
+  const intro = searching || vsUp;
   const [turnFx, setTurnFx] = useState<number | null>(null);
   /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
   const holdMs = (k: GameEvent['kind']) => (HOLD[k] ?? 1100) * SPEED_X[speed];
@@ -1178,6 +1180,9 @@ export function MatchScreen(props: MatchProps) {
       )}
       {ocFx && (
         <div className={`ocfx ${ocFx.by}`} aria-hidden="true"><span>Overclock</span><b>{ocFx.stakes}x</b></div>
+      )}
+      {!searching && vsUp && (
+        <VsSplash name={props.bot.name} rig={props.bot.rig} looks={props.looks} rivalName={pvp?.rivalName ?? 'Rival'} rivalRig={rival.rig} modeLabel={props.rivalLabel ?? props.modeLabel} onDone={() => setVsUp(false)} />
       )}
       {searching && (
         <Matchmaking name={props.bot.name} rig={props.bot.rig} looks={props.looks} modeLabel={props.rivalLabel ?? props.modeLabel} rivalRig={rival.rig} rivalBack={rivalBack} onDone={() => setSearching(false)} />

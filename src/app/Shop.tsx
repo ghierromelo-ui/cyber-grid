@@ -20,12 +20,18 @@ import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type S
 const NEW_ARRIVALS = ['banner-chrono-barrage', 'board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
   'frame-visor', 'frame-rail', 'skin-striker-midnight', 'skin-aegis-cobalt', 'banner-skyline', 'emblem-z', 'emblem-target'];
 
-export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event';
+export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event' | 'hub';
 const CATS: { id: ShopCat; label: string }[] = [
   { id: 'featured', label: 'Featured' }, { id: 'mastery', label: 'Mastery' }, { id: 'rig', label: 'Frames' }, { id: 'skin', label: 'Rig skins' },
   { id: 'foil', label: 'Card foils' }, { id: 'cardback', label: 'Card backs' }, { id: 'board', label: 'Grids' }, { id: 'profile', label: 'Profile' }, { id: 'audio', label: 'Audio' },
   { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
+export const SHOP_CAT_LABEL = Object.fromEntries([...CATS.map((c) => [c.id, c.label]), ['hub', 'Shop']]) as Record<ShopCat, string>;
+const CAT_SUB: Partial<Record<ShopCat, string>> = {
+  featured: 'Spotlight, new arrivals, daily deals', mastery: 'Free 30-level pass per frame', rig: 'New frames to play', skin: 'New looks for your bot',
+  foil: 'Shiny card finishes', cardback: 'The back of your cards', board: 'Your side of the grid', profile: 'Banners, frames, emblems',
+  audio: 'Sound packs', convenience: 'Deck slots and more', event: 'Event exclusives',
+};
 const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
 
 /** Mastery rewards waiting to be claimed, across every Rig with a track. */
@@ -301,23 +307,43 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
 
   return (
     <div className="shop">
-      <header className="shop-hero">
-        <div>
-          <h2>Shop</h2>
-          <p>Earned in matches, never bought with money. Looks only: nothing here changes Power.</p>
-        </div>
-        <button type="button" className="sh-cred" id="shop-cred" onClick={() => onCurrency?.('cred')} aria-label={`${profile.cred} Cred. What is Cred?`}>
-          <small>Your Cred</small><b><i aria-hidden="true">◆</i>{profile.cred.toLocaleString()}</b>
-        </button>
-      </header>
-
-      <div className="filters scroller shop-cats" role="tablist">
-        {CATS.map((c) => (
-          <button key={c.id} role="tab" id={`shop-${c.id}`} aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>
-            {c.label}{c.id === 'mastery' && mReady > 0 && <em className="dot">{mReady}</em>}
+      {cat === 'hub' && (<>
+        <header className="shop-hero">
+          <div>
+            <h2>Shop</h2>
+            <p>Earned in matches, never bought with money. Looks only: nothing here changes Power.</p>
+          </div>
+          <button type="button" className="sh-cred" id="shop-cred" onClick={() => onCurrency?.('cred')} aria-label={`${profile.cred} Cred. What is Cred?`}>
+            <small>Your Cred</small><b><i aria-hidden="true">◆</i>{profile.cred.toLocaleString()}</b>
           </button>
-        ))}
-      </div>
+        </header>
+        <div className="vault" role="list">
+          {CATS.map((c) => {
+            const first = c.id === 'event' ? shelf.find((i) => i.source === 'event') : CATALOG.find((i) => i.category === c.id);
+            const art = c.id === 'featured' ? <img className="vt-img" src={RIG_BANNER.chrono!.still} alt="" />
+              : c.id === 'rig' ? <img className="vt-img" src={RIG_BANNER.salvage!.still} alt="" />
+              : c.id === 'mastery' ? <span className="vt-bot"><Bot rig={mrig} mood="happy" size={150} pose="hero" /></span>
+              : c.id === 'skin' && first ? <span className="vt-bot"><Bot rig={first.rig as RigId} mood="idle" size={120} pose="stand" skin={first.look} /></span>
+              : first ? <span className="vt-prev"><Preview item={first} big /></span> : null;
+            return (
+              <button key={c.id} type="button" role="listitem" id={`shop-${c.id}`} className={`vt v-${c.id}`} onClick={() => { audio.sfx('tap'); setCat(c.id); }}>
+                <span className="vt-art" aria-hidden="true">{art}</span>
+                <b>{c.label}</b><small>{CAT_SUB[c.id]}</small>
+                {c.id === 'mastery' && mReady > 0 && <em className="tm-badge">{mReady}</em>}
+              </button>
+            );
+          })}
+        </div>
+      </>)}
+      {cat !== 'hub' && (
+        <div className="filters scroller shop-cats" role="tablist">
+          {CATS.map((c) => (
+            <button key={c.id} role="tab" id={`shop-${c.id}`} aria-selected={cat === c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>
+              {c.label}{c.id === 'mastery' && mReady > 0 && <em className="dot">{mReady}</em>}
+            </button>
+          ))}
+        </div>
+      )}
 
       {cat === 'featured' && (
         <>
@@ -380,7 +406,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
       )}
 
       {cat === 'rig' && rigOffers(true)}
-      {cat !== 'featured' && cat !== 'mastery' && cat !== 'rig' && <div className="shopgrid">{list.map((item) => <Item key={item.id} item={item} />)}</div>}
+      {cat !== 'featured' && cat !== 'mastery' && cat !== 'rig' && cat !== 'hub' && <div className="shopgrid">{list.map((item) => <Item key={item.id} item={item} />)}</div>}
       {show && (() => { const it = CATALOG.find((x) => x.id === show.id); return it ? <Showcase item={it} ids={show.ids} botRig={profile.botRig} onGo={(id) => setShow({ ...show, id })} onClose={() => setShow(null)} action={<Action item={it} />} /> : null; })()}
       {msg && <div className="toast" role="status">{msg}</div>}
       {unlocked && (() => {

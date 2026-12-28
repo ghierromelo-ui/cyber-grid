@@ -67,3 +67,40 @@ export function Matchmaking({ name, rig, looks, modeLabel, rivalRig, rivalBack, 
     </div>
   );
 }
+
+const VS_MS = reduced ? 900 : 2600;
+
+/** Full-art split screen right before turn 1: your frame on the left, the Rival on the right. Tap to skip. */
+export function VsSplash({ name, rig, looks, rivalName, rivalRig, modeLabel, onDone }: {
+  name: string; rig: RigId; looks?: Looks; rivalName: string; rivalRig: RigId; modeLabel: string; onDone: () => void;
+}) {
+  useEffect(() => {
+    audio.sfx('fuse');
+    const a = setTimeout(() => audio.sfx('reveal'), 350);
+    const b = setTimeout(onDone, VS_MS);
+    return () => { clearTimeout(a); clearTimeout(b); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const l = looks ?? {};
+  return (
+    <div className="vsx" role="dialog" aria-label={`${name} versus ${rivalName}`} onClick={onDone}>
+      <div className={`vsx-half p1 r-${rig}`}>
+        <span className="vsx-embers" aria-hidden="true" />
+        <span className="vsx-tag">You</span>
+        <b className="vsx-name">{name}</b>
+        <small className="vsx-rig">{RIGS[rig].name}</small>
+        <span className="vsx-art"><Bot rig={rig} skin={l.skin} palette={l.palette} visor={l.visor} aura={l.aura} mood="hype" size={420} pose="win" /></span>
+      </div>
+      <div className={`vsx-half p2 r-${rivalRig}`}>
+        <span className="vsx-embers" aria-hidden="true" />
+        <span className="vsx-tag">Rival</span>
+        <b className="vsx-name">{rivalName}</b>
+        <small className="vsx-rig">{RIGS[rivalRig].name}</small>
+        <span className="vsx-art"><Bot rig={rivalRig} color={RIVAL_COLOR} mood="idle" size={420} pose="win" flip /></span>
+      </div>
+      <span className="vsx-vs" aria-hidden="true">VS</span>
+      <span className="vsx-mode">{modeLabel}</span>
+      <span className="vsx-skip">Tap to skip</span>
+    </div>
+  );
+}

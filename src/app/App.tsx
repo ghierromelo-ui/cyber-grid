@@ -116,7 +116,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   }, [looks.foil, looks.sfx, looks.haptics]);
 
   if (!started || (!profile && link.status !== 'new')) return <Start link={link} onEnter={() => setStarted(true)} />;
-  if (!profile) return <Onboard mode={link.mode} onBack={() => setStarted(false)} onCreate={(p) => { save(p); setTab('home'); }} />;
+  if (!profile) return <Onboard mode={link.mode} onBack={() => setStarted(false)} onCreate={(p) => { save(p); setTab('top'); }} />;
 
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
   const play = (req: PlayRequest) => {
@@ -166,7 +166,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   }
   return (
     <Hub profile={profile} save={save} mode={link.mode} saving={link.saving} status={link.status}
-      tab={tab} setTab={setTab} onPlay={play} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('home'); }}
+      tab={tab} setTab={setTab} onPlay={play} onTutorial={startTutorial} onLogout={() => { setStarted(false); setTab('top'); }}
       link={{ provider: link.provider, cloudAvailable: link.cloudAvailable, accountName: link.accountName, goCloud: link.goCloud, account: link.account }}
       note={seasonNote} clearNote={() => setSeasonNote(null)} jump={jump} clearJump={() => setJump(null)} />
   );

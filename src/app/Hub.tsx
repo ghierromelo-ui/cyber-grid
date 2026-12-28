@@ -10,7 +10,7 @@ import type { PlayRequest } from './App';
 import { kernelLevel } from './kernel';
 import { daysLeft, newLadder, rankLabel, seasonAt } from './ladder';
 import { RankBadge, ShardBar } from './Rewards';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fuseDef, REPLAY_MIN_VERSION, RIGS, type RigId } from '../engine';
 import { Bot, botLine } from './Bot';
 import { audio, useAudioSettings } from './audio';
@@ -25,26 +25,19 @@ import { TAGLINE_MAX, TUTORIAL_REWARD, looksFor, newProfile, rigsOf, walletOf, w
 import { ReplayViewer } from './Replay';
 import { RIG_INFO, SIG_ACTION, SIG_SFX, rigFuse } from './rigInfo';
 import { MODE_ART, rigScene } from './scenes';
-import { Shop, masteryReady, type ShopCat } from './Shop';
+import { SHOP_CAT_LABEL, Shop, masteryReady, type ShopCat } from './Shop';
+import { HintBar, Rail, SECTION_HINT, SubHead, TopMenu, type Section } from './TopMenu';
 import { PaintSheet } from './Customize';
 import { EditProfileSheet, StyleView } from './ProfileStyle';
 import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs } from './battlePrefs';
 import { freeRigs, itemById, shopReduce } from './shop';
 import { watchStatus } from './fuseWatch';
 
-export type Tab = 'home' | 'missions' | 'collection' | 'shop' | 'profile';
+export type Tab = 'top' | 'home' | 'missions' | 'collection' | 'shop' | 'profile';
 /** Older saves stored other tab names. */
 export const normTab = (t: string | undefined): Tab =>
-  t === 'decks' || t === 'library' ? 'collection' : t === 'missions' || t === 'collection' || t === 'shop' || t === 'profile' ? t : 'home';
+  t === 'decks' || t === 'library' ? 'collection' : t === 'home' || t === 'missions' || t === 'collection' || t === 'shop' || t === 'profile' ? t : 'top';
 
-const ICONS: Record<Tab, ReactElement> = {
-  home: <><path d="M6 26 L16 5 L26 26 Z" /><path d="M12 19 H20" /></>,
-  missions: <><circle cx="16" cy="16" r="11" /><circle cx="16" cy="16" r="5.5" /><circle cx="16" cy="16" r="1" /></>,
-  collection: <><rect x="5" y="8" width="14" height="19" rx="2" /><path d="M11 5 H25 A2 2 0 0 1 27 7 V24" /></>,
-  shop: <><path d="M5 11 H27 L25 27 H7 Z" /><path d="M11 11 V8 A5 5 0 0 1 21 8 V11" /></>,
-  profile: <><circle cx="16" cy="11" r="6" /><path d="M5 28 Q16 14 27 28" /></>,
-};
-const LABELS: Record<Tab, string> = { home: 'Play', missions: 'Missions', collection: 'Collection', shop: 'Shop', profile: 'Profile' };
 
 export function SaveBadge({ mode, saving, status }: { mode: LinkMode; saving: boolean; status: string }) {
   if (status === 'error') return <span className="savebadge err">Save offline</span>;
@@ -700,7 +693,7 @@ export function Hub(props: {
   link?: GuestLink;
 }) {
   const { profile, tab, setTab } = props;
-  const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub; shop: ShopCat }>({ missions: 'daily', collection: 'decks', profile: 'bot', shop: 'featured' });
+  const [subs, setSubs] = useState<{ missions: MSub; collection: CSub; profile: PSub; shop: ShopCat }>({ missions: 'daily', collection: 'decks', profile: 'bot', shop: 'hub' });
   const [guide, setGuide] = useState(false);
   const [cur, setCur] = useState<string | null>(null);
   // In-game notifications: a Mastery level reached opens a banner that leads to the Shop.
@@ -723,8 +716,11 @@ export function Hub(props: {
   const go = (t: Tab, sub?: string) => { if (sub) setSubs((s) => ({ ...s, [t]: sub })); setTab(t); };
   const set = <K extends keyof typeof subs>(k: K) => (v: (typeof subs)[K]) => setSubs((s) => ({ ...s, [k]: v }));
   const ready = readyMissions(profile);
+  const [hover, setHover] = useState<string | null>(null);
+  useEffect(() => { setHover(null); }, [tab]);
+  const sec: Section = tab === 'home' ? (profile.mode === 'pvp' ? 'pvp' : 'battle') : tab === 'top' ? 'battle' : tab;
   return (
-    <div className="device">
+    <div className={`device at-${tab} sec-${sec}`}>
       <Backdrop />
       <header className="dev-top">
         <span className="brand" role="img" aria-label="Cyber-Grid"><img className="br-em" src={LOGO_EMBLEM} alt="" /><img className="br-word" src={LOGO_WORD} alt="" /></span>
@@ -735,17 +731,13 @@ export function Hub(props: {
         <SoundToggles compact />
       </header>
       <div className="frame">
-        <nav className="tabs" aria-label="Main">
-          {(Object.keys(LABELS) as Tab[]).map((t) => (
-            <button key={t} id={`tab-${t}`} className={tab === t ? 'on' : ''} aria-current={tab === t ? 'page' : undefined} onClick={() => { audio.sfx('tap'); setTab(t); }}>
-              <svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[t]}</svg>
-              <span>{LABELS[t]}</span>
-              {t === 'missions' && ready > 0 && <em className="dot" aria-label={`${ready} ready`}>{ready}</em>}
-              {t === 'shop' && shopReady > 0 && <em className="dot" aria-label={`${shopReady} Mastery rewards ready`}>{shopReady}</em>}
-            </button>
-          ))}
-        </nav>
-        <div className="screen" key={tab}>
+        <Rail at={tab === 'top' ? 'top' : tab === 'profile' ? 'profile' : 'other'} missionsReady={ready}
+          onTop={() => setTab('top')} onProfile={() => go('profile', 'bot')} onNews={() => go('missions', 'event')} onSettings={() => go('profile', 'settings')} onHelp={() => setGuide(true)} />
+        <div className={`screen sec-${sec}`} key={tab}>
+          {tab === 'top' && <TopMenu profile={profile} missionsReady={ready} shopReady={shopReady} hint={setHover}
+            open={(x) => { if (x === 'pvp') { props.save({ ...profile, mode: 'pvp' }); setTab('home'); } else if (x === 'battle') { if (profile.mode === 'pvp') props.save({ ...profile, mode: 'ladder' }); setTab('home'); } else if (x === 'shop') go('shop', 'hub'); else go(x as Tab); }} />}
+          {tab !== 'top' && <SubHead s={sec} trail={tab === 'shop' && subs.shop !== 'hub' ? SHOP_CAT_LABEL[subs.shop] : undefined}
+            onBack={() => (tab === 'shop' && subs.shop !== 'hub' ? go('shop', 'hub') : setTab('top'))} />}
           {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
           {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} onTutorial={props.onTutorial}
             onMode={(m) => { props.save({ ...profile, mode: m as Profile['mode'] }); go('home'); }} />}
@@ -753,6 +745,7 @@ export function Hub(props: {
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} link={props.link} />}
         </div>
+        <HintBar text={hover ?? SECTION_HINT[tab === 'top' ? 'top' : sec]} />
       </div>
       {notice && (
         <button type="button" className="notice" id="notice" role="status" onClick={() => { setNotice(null); go('shop', 'mastery'); }}>

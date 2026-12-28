@@ -1,5 +1,5 @@
 // ─── JACK-IN Battle Hub: mode picker, ladder card, Breach map, Port lobby ────
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RIGS, type MatchRules, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
@@ -13,12 +13,7 @@ import type { PlayRequest } from './App';
 import { PvpLobby, PvpPanel, usePvpAccount } from './Pvp';
 import { MODE_ART } from './scenes';
 
-/** Wide layouts show the mode list inline; phones open it as a sheet. */
-function useWide(q = '(min-width: 900px)') {
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
-  useEffect(() => { const m = matchMedia(q); const f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
-  return wide;
-}
+/** The mode tiles are always on the Battle screen (the phone sheet is kept for reference but unused). */
 const rigs = () => Object.keys(RIGS) as RigId[];
 const ICON: Record<ModeId, ReactNode> = {
   ladder: <path d="M6 26 L12 18 L17 22 L26 8 M20 8 H26 V14" />,
@@ -71,7 +66,7 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
 
   const [sheet, setSheet] = useState(false);
   const cur = MODES.find((m) => m.id === mode)!;
-  const wide = useWide();
+  const wide = true as boolean;
   const picker = (
     <>
             <div className="bh-modes" role="radiogroup" aria-label="Mode">
