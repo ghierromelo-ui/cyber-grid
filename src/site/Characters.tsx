@@ -44,7 +44,7 @@ function Banner({ rig }: { rig: RigId }) {
     return () => clearInterval(t);
   }, [rig, g]);
   const list = g ?? [bannerFor(rig)];
-  return <span className="x-ch-bg" aria-hidden="true">{list.map((s, n) => <img key={s} src={s} alt="" className={n === i % list.length ? 'on' : ''} />)}</span>;
+  return <span className={`x-ch-bg ${g ? '' : 'wide'}`} aria-hidden="true">{list.map((s, n) => <img key={s} src={s} alt="" className={n === i % list.length ? 'on' : ''} />)}</span>;
 }
 
 export function CharacterPage({ rig }: { rig: RigId }) {

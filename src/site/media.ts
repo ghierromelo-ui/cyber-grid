@@ -5,9 +5,9 @@ export const PLAY = './play/';
 export const still = (n: string) => `./media/still-${n}.webp`;
 /** A CSS url() that works from any page of the site. */
 export const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
-/** Each frame's wide banner art. A new frame without one falls back to the arena clash still. */
+/** Each frame's wide banner art. A frame without one falls back to the arena clash still. */
 export const RIG_BANNER: Partial<Record<RigId, string>> = {
-  striker: './media/striker-banner.webp', aegis: still('aegis-charge'), chrono: './media/chrono-banner.webp',
+  striker: './media/striker-banner.webp', aegis: './media/aegis-banner.webp', chrono: './media/chrono-banner.webp',
   salvage: './media/salvage-banner.webp', zenith: './media/zenith-banner.webp', torch: './media/torch-hero.webp',
 };
 export const bannerFor = (r: RigId) => RIG_BANNER[r] ?? still('clash');

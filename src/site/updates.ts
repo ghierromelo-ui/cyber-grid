@@ -18,6 +18,29 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-9-0', version: '1.9.0', date: '2026-12-28', title: 'New frame banners and battle status panels', tags: ['Feature', 'Website'],
+    image: './media/aegis-banner.webp',
+    summary: 'STRIKER-01, AEGIS-09, CHRONO-07, SALVAGE-04 and ZENITH-05 get brand-new banner art, and in battle each side now shows a live status panel of its frame that reacts to the fight.',
+    sections: [
+      { heading: 'Battle status panels', items: [
+        'The small bots next to the scores are replaced by a status panel showing your frame\'s face, and your rival\'s. It changes as the match goes.',
+        'Normal: the match is even.',
+        'Critical: one of your Modules just got destroyed, weakened or frozen.',
+        'Sync Link: you just landed a Chain-Fuse.',
+        'Panic: you are 5 or more Power behind, or you lost the match.',
+        'Evil: you are 5 or more Power ahead, or you won the match.',
+        'Twin Core: the stakes are Overclocked and the score is close.',
+        'Overdrive: it is the final turn and the score is within 3.',
+        'Each change flashes in with the panel\'s name, so you can read the state of the fight at a glance. Every frame, including TORCH-23, has all seven panels.',
+      ] },
+      { heading: 'New banners', items: [
+        'New close-up banners for STRIKER-01, AEGIS-09, CHRONO-07, SALVAGE-04 and ZENITH-05. AEGIS-09 has a banner for the first time.',
+        'In the game they show on featured events, in the Shop, on the VS screen, in Chain-Fuse cut-ins and behind passive callouts.',
+        'On the website they lead each character page, the roster cards and the live events.',
+      ] },
+    ],
+  },
+  {
     id: '1-8-1', version: '1.8.1', date: '2026-12-28', title: 'Smooth main menu', tags: ['Patch'],
     image: './media/still-striker-dash.webp',
     summary: 'Fixed the main menu lagging and slowing the game down, especially on phones.',

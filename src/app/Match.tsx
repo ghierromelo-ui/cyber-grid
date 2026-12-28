@@ -9,6 +9,7 @@ import {
 } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { Bot, type BotAction, type Mood } from './Bot';
+import { Hud, hudState } from './Hud';
 import { audio, type Section, type Sfx } from './audio';
 import { Backdrop, SoundToggles } from './Fx';
 import { TutorialCoach } from './TutorialCoach';
@@ -22,7 +23,7 @@ import { RewardReport } from './Rewards';
 import type { ModeId } from './modes';
 import { itemById, type Looks } from './shop';
 import { TUTORIAL_REWARD } from './profile';
-import { RIVAL_COLOR, SIG_ACTION, SIG_SFX } from './rigInfo';
+import { SIG_ACTION, SIG_SFX } from './rigInfo';
 import { ReplayViewer } from './Replay';
 import { CardBack, DEFAULT_BACK, RIG_BACK } from './CardBack';
 import { Matchmaking, VsSplash } from './Matchmaking';
@@ -715,8 +716,14 @@ export function MatchScreen(props: MatchProps) {
     : ev ? eventMood(ev, 'p1')
     : drag || selected ? 'think'
     : diff >= 5 ? 'happy' : diff <= -5 ? 'worried' : 'idle';
-  const rivalMood: Mood = result ? (result.winner === 'p2' ? 'win' : result.winner === 'p1' ? 'lose' : 'happy')
-    : ev ? eventMood(ev, 'p2') : diff <= -5 ? 'happy' : diff >= 5 ? 'worried' : 'idle';
+
+  // ── Status HUD panels: the result, then what this step does to each side, then the standing ──
+  const finalTurn = isFinalTurn(match);
+  const moment = (side: PlayerId): 'hit' | 'fuse' | undefined =>
+    !ev ? undefined : ev.kind === 'fuse' && ev.owner === side ? 'fuse' : eventMood(ev, side) === 'hurt' ? 'hit' : undefined;
+  const outcome = (side: PlayerId) => !result ? undefined : result.winner === side ? 'win' as const : result.winner ? 'lose' as const : 'draw' as const;
+  const myHud = hudState({ result: outcome('p1'), moment: moment('p1'), lead: diff, finalTurn, stakes: match.stakes });
+  const rivalHud = hudState({ result: outcome('p2'), moment: moment('p2'), lead: -diff, finalTurn, stakes: match.stakes });
 
   // ── Adaptive music: arrangement follows the turn/stakes, harmony follows the score ──
   const section: Section = result ? (result.winner === 'p1' ? 'win' : result.winner === 'p2' ? 'lose' : 'menu')
@@ -911,7 +918,7 @@ export function MatchScreen(props: MatchProps) {
 
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
-              <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
+              <Hud rig={props.bot.rig} state={myHud} side="p1" act={!!myAct} label={props.bot.name} />
               <span className="sb-num"><small>{props.bot.name}</small><span className="sb-tags"><Crown on={prio?.first === 'p1'} why={crownWhy('p1')} /><HeapBtn n={heapN('p1')} who="Your" onOpen={() => setSheet('heap-p1')} /></span><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}</span>
             </div>
             <div className="sb-mid">
@@ -922,7 +929,7 @@ export function MatchScreen(props: MatchProps) {
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><span className="sb-tags"><Crown on={prio?.first === 'p2'} why={crownWhy('p2')} /><HeapBtn n={heapN('p2')} who="Rival's" onOpen={() => setSheet('heap-p2')} /></span><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
                 <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={meterN('p2', 'scrapCharges')} fx={meterFx('p2', 'scrapCharges')} />}{rival.rig === 'zenith' && <ChargeMeter n={meterN('p2', 'charge')} fx={meterFx('p2', 'charge')} />}</span>
-              <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
+              <Hud rig={rival.rig} state={rivalHud} side="p2" act={!!rivalAct} label="Rival" />
             </div>
           </section>
 

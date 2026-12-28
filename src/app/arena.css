@@ -1059,3 +1059,48 @@ body.noscroll{overflow:hidden}
 /* The menu panel covers the arena backdrop: stop its particles and beams while the top menu is open. */
 .device.at-top .backdrop{display:none}
 .opl-item{filter:none!important;transition:transform .38s cubic-bezier(.2,.8,.2,1.1),opacity .3s;will-change:transform}
+
+/* ── Battle status HUD: each side's face panel above its score ── */
+.match .scoreboard{align-items:stretch}
+.match .sb-side{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.match .sb-side.p2{align-items:flex-end}
+.match .sb-side .hud{order:-1}
+.hud{position:relative;display:block;flex:none;width:clamp(118px,15vw,210px);aspect-ratio:3.15/1;line-height:0;
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.55));transition:transform .25s ease}
+.hud img{width:100%;height:100%;object-fit:contain;animation:hud-in .42s steps(6,end) both}
+.hud-tag{position:absolute;left:6px;top:4px;padding:1px 5px;font:800 9px/1.2 var(--font-display,inherit);letter-spacing:.08em;text-transform:uppercase;
+  font-style:normal;color:#fff;background:rgba(0,0,0,.62);border-radius:3px;opacity:0;transition:opacity .2s}
+.hud:not(.hud-normal) .hud-tag{opacity:1;animation:hud-tag 1.6s ease-out both}
+.hud.act{transform:scale(1.06)}
+.hud-critical img{animation:hud-in .42s steps(6,end) both,hud-shake .5s .42s ease-in-out 2}
+.hud-synchro{filter:drop-shadow(0 0 10px rgba(80,255,170,.75))}
+.hud-chaos{filter:drop-shadow(0 0 10px rgba(190,90,255,.8));animation:hud-pulse 1.4s ease-in-out infinite}
+.hud-double{filter:drop-shadow(0 0 8px rgba(90,220,255,.7))}
+@keyframes hud-in{0%{opacity:0;clip-path:inset(0 0 100% 0);translate:-4px 0}40%{opacity:1;clip-path:inset(0 0 40% 0);translate:4px 0}
+  70%{clip-path:inset(30% 0 0 0);translate:-2px 0}100%{opacity:1;clip-path:inset(0);translate:0 0}}
+@keyframes hud-shake{0%,100%{translate:0 0}25%{translate:-3px 1px}50%{translate:3px -1px}75%{translate:-2px 0}}
+@keyframes hud-pulse{50%{transform:scale(1.03)}}
+@keyframes hud-tag{0%{opacity:0;translate:0 4px}15%{opacity:1;translate:0 0}80%{opacity:1}100%{opacity:.85}}
+/* score row beside the name and tags, under the panel */
+.match .sb-num{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"score name" "score tags" "x x";column-gap:6px;align-items:center;justify-items:start}
+.match .sb-side.p2 .sb-num{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name score" "tags score" "x x";justify-items:end}
+.match .sb-num>small{grid-area:name}
+.match .sb-num>.sb-tags{grid-area:tags}
+.match .sb-num>.score{grid-area:score;line-height:.9}
+.match .sb-num>:not(small):not(.sb-tags):not(.score){grid-column:1/-1}
+@media(max-width:699px){.hud{width:min(34vw,140px)}.match .sb-num .score{font-size:28px}}
+@media(max-width:380px){.match .sb-side .hud{display:block;width:30vw}}
+@media(max-height:500px) and (orientation:landscape){.hud{width:96px}}
+@media(prefers-reduced-motion:reduce){.hud img,.hud-chaos,.hud-tag{animation:none!important}}
+@media(max-width:699px){
+  .match .scoreboard{grid-template-columns:1fr 1fr;row-gap:4px}
+  .match .sb-side.p1{grid-column:1;grid-row:1}
+  .match .sb-side.p2{grid-column:2;grid-row:1}
+  .match .sb-mid{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+  .match .sb-mid .sb-label{display:none}
+  .match .sb-mid .sb-lead{font-size:12px;white-space:nowrap}
+  .hud{width:min(44vw,170px)}
+}
+.hud-tag{top:auto;bottom:8%;left:5%;display:block;line-height:1.25;padding:1px 6px;background:rgba(5,6,26,.82);border:1px solid rgba(255,255,255,.35);
+  border-radius:3px;font-size:9px;font-weight:800;white-space:nowrap}
+.hud.p2 .hud-tag{left:auto;right:9%}

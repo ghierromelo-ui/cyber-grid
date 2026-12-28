@@ -33,9 +33,11 @@ const REVEAL_POSTER = './media/zenith-reveal-poster.jpg';
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
-  zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },
-  salvage: { loop: './media/salvage-banner-loop.mp4', still: './media/salvage-banner.webp' },
+  zenith: { loop: '', still: './media/zenith-banner.webp' },
+  salvage: { loop: '', still: './media/salvage-banner.webp' },
   striker: { loop: '', still: './media/striker-banner.webp' },
+  aegis: { loop: '', still: './media/aegis-banner.webp' },
+  chrono: { loop: '', still: './media/chrono-banner.webp' },
 };
 const standArt = (id: RigId) => RIG_PORTRAIT[id]?.stand ?? RIG_PORTRAIT.striker.stand;
 

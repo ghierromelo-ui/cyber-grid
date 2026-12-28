@@ -2796,7 +2796,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fer-prize b{color:var(--gold)}
 .fer-copy .row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
 /* STRIKER-01 banner art: the hero stands on the right of the image. */
-.ev-art.r-art-striker{object-position:78% 30%}
+.ev-art.r-art-striker{object-position:50% 45%}
 .banner-striker-surge{background:linear-gradient(180deg,rgba(6,4,20,.1),rgba(6,4,20,.5)),url('./assets/banners/striker-banner.webp') 80% 30%/cover no-repeat!important}
 .mpromo.r-striker,.mp-banner.r-striker{grid-template-columns:minmax(0,1fr);min-height:150px;padding:14px 18px;
   background:linear-gradient(90deg,rgba(6,10,48,.95) 0%,rgba(6,10,48,.82) 45%,rgba(6,10,48,.1) 80%),url('./assets/banners/striker-banner.webp') right 30%/cover no-repeat!important}
@@ -2819,7 +2819,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @keyframes tr-pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* CHRONO-07 banner: shop offer, Time Rift event, Temporal Barrage profile banner */
-.ev-art.r-art-chrono{object-position:30% 40%}
+.ev-art.r-art-chrono{object-position:50% 40%}
 .evhead.has-art{display:grid;gap:10px;padding:12px}
 .evhead.has-art .ev-art{aspect-ratio:21/9}
 .banner-chrono-barrage{background:linear-gradient(180deg,rgba(4,10,30,.1),rgba(4,10,30,.5)),url('./assets/banners/chrono-banner.webp') 25% 35%/cover no-repeat!important}

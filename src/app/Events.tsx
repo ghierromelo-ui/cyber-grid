@@ -11,18 +11,20 @@ import chronoStill from './assets/banners/chrono-banner.webp';
 import torchHero from './assets/banners/torch-hero.webp';
 import torchPunch from './assets/banners/torch-punch.webp';
 import torchEyes from './assets/banners/torch-eyes.webp';
-import zenithLoop from './assets/banners/zenith-banner-loop.mp4';
-import salvageLoop from './assets/banners/salvage-banner-loop.mp4';
+import aegisStill from './assets/banners/aegis-banner.webp';
+import aegisStrip from './assets/banners/aegis-strip.webp';
+import strikerStrip from './assets/banners/striker-strip.webp';
 
 /** Banner art per spotlit Rig: a still, and a short loop where there is one. A Rig with several banners
  *  lists them in `gallery` (shown as a slow crossfade), plus an eye-line `strip` for the VS screen and
  *  the fusion cinematic, and an `action` shot behind its passive cut-in. */
 export interface RigBanner { still: string; loop?: string; gallery?: string[]; strip?: string; action?: string }
 export const RIG_BANNER: Partial<Record<RigId, RigBanner>> = {
-  zenith: { still: zenithStill, loop: zenithLoop },
-  salvage: { still: salvageStill, loop: salvageLoop },
-  striker: { still: strikerStill },
-  chrono: { still: chronoStill },
+  striker: { still: strikerStill, strip: strikerStrip, action: strikerStill },
+  aegis: { still: aegisStill, strip: aegisStrip, action: aegisStill },
+  chrono: { still: chronoStill, strip: chronoStill, action: chronoStill },
+  salvage: { still: salvageStill, strip: salvageStill, action: salvageStill },
+  zenith: { still: zenithStill, strip: zenithStill, action: zenithStill },
   torch: { still: torchHero, gallery: [torchHero, torchPunch, torchEyes], strip: torchEyes, action: torchPunch },
 };
 

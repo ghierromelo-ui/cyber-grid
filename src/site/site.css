@@ -648,3 +648,12 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
   .x-ch-art { z-index: 0; }
   .x-ch-id { position: relative; z-index: 1; }
 }
+
+/* Wide face banners: shown whole across the top of the character hero, fading into the page */
+.x-ch-bg.wide img { inset: 64px 0 auto 0; height: auto; max-height: calc(100% - 64px); object-fit: cover; object-position: 50% 35%;
+  -webkit-mask: linear-gradient(180deg, #000 60%, transparent); mask: linear-gradient(180deg, #000 60%, transparent); }
+.x-ch-bg.wide + .x-ch-shade { background: linear-gradient(90deg, rgba(3, 4, 24, .88) 0%, rgba(3, 4, 24, .35) 45%, transparent 100%), linear-gradient(180deg, transparent 30%, var(--bg) 92%); }
+@media (max-width: 760px) {
+  .x-ch-bg.wide img { height: 46%; max-height: none; }
+  .x-ch-bg.wide + .x-ch-shade { background: linear-gradient(180deg, transparent 25%, rgba(3, 4, 24, .7) 45%, var(--bg) 85%); }
+}
