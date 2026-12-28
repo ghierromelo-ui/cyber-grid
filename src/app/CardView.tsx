@@ -21,7 +21,8 @@ export function UnitFace({ s, u, hold }: { s: MatchState; u: Unit; hold?: number
   const shielded = isIndestructible(s, u) || isUndebuffable(s, u);
   const disabled = u.ongoingDisabled;
   const stasis = inStasis(s, u);
-  const timer = (s.queue ?? []).find((q) => q.unit === u.uid || (q.kind === 'afterimage' && q.tile === u.tile));
+  // Afterimages are drawn on their tile by the board (they are not cards), so only a card's own timer shows here.
+  const timer = (s.queue ?? []).find((q) => q.unit === u.uid);
   const quick = u.kind === 'module' && isQuick(s, u);
   return (
     <>

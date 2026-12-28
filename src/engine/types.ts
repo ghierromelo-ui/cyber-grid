@@ -174,6 +174,10 @@ export interface PlayerState {
   kernelUsed?: boolean;
   /** STRIKER-01's Adrenaline Bus refund has been used. */
   busUsed?: boolean;
+  /** The final scan has started for this player: the end-of-match passive bonuses (Adrenaline Bus,
+   *  Hardened Kernel, Visor Overcharge) now count. Set the moment they are announced, so the
+   *  Power visibly lands then instead of quietly counting all through the final turn. */
+  scanBoost?: boolean;
   // ── FLUSH / UNINSTALL (every Rig) ──
   /** The one free FLUSH of the match is spent. */
   freeFlushUsed?: boolean;
@@ -266,7 +270,13 @@ export interface GameEvent {
   /** The tile of the card that caused this (attacker or source), when it is on the grid. */
   from?: TileId;
   /** Board after this event (units + tiles), for frame-by-frame playback. */
-  frame?: { units: Record<string, Unit>; tiles: Record<TileId, Tile> };
+  frame?: { units: Record<string, Unit>; tiles: Record<TileId, Tile>; scan?: Record<PlayerId, boolean> };
+}
+
+/** The board as it was at an event, for playback: units, tiles and whether the final-scan bonuses count yet. */
+export function frameState(before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState {
+  const players = f.scan ? { p1: { ...before.players.p1, scanBoost: f.scan.p1 }, p2: { ...before.players.p2, scanBoost: f.scan.p2 } } : before.players;
+  return { ...before, units: f.units, tiles: f.tiles, players };
 }
 
 export const TILES: TileId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];

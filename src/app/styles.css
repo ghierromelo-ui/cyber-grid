@@ -57,8 +57,8 @@ h1,h2{margin:0;line-height:1.05}
 .bw span{margin-left:6px;font-weight:700;color:var(--gold);font-size:14px}
 .turnbar{display:flex;align-items:center;gap:10px}
 .turn{font-weight:700;white-space:nowrap}
-.timer{flex:1;height:8px;border-radius:4px;background:var(--deep);overflow:hidden}
-.timer i{display:block;height:100%;background:var(--mint);transition:width 1s linear}
+.turnclock{flex:1;height:8px;border-radius:4px;background:var(--deep);overflow:hidden}
+.turnclock i{display:block;height:100%;background:var(--mint);transition:width 1s linear}
 .stakes{font-weight:700;padding:2px 10px;border-radius:8px;background:var(--deep);border:2px solid var(--gold);color:var(--gold)}
 .stakes.s2{background:#5a1aa0}.stakes.s4{background:var(--pink);color:#fff;border-color:#fff}
 .oc{min-height:44px;padding:0 14px;border-radius:12px;font-weight:700;background:var(--pink);color:#fff;box-shadow:0 4px 0 #a8164f}
@@ -500,7 +500,7 @@ h1,h2{margin:0;line-height:1.05}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(2,4,40,.45)}
 .score{text-shadow:0 0 18px currentColor;animation:pop .5s cubic-bezier(.2,1.6,.3,1)}
 @keyframes pop{0%{transform:scale(1.7);filter:brightness(1.8)}100%{transform:none;filter:none}}
-.match.hurry .timer i{background:var(--pink);animation:b-spark .45s ease-in-out infinite alternate}
+.match.hurry .turnclock i{background:var(--pink);animation:b-spark .45s ease-in-out infinite alternate}
 #lock.armed{animation:armed 1.1s ease-in-out infinite alternate}
 @keyframes armed{from{box-shadow:0 4px 0 #b8941a,0 0 0 0 rgba(255,225,77,.7)}to{box-shadow:0 4px 0 #b8941a,0 0 22px 6px rgba(255,225,77,.35)}}
 
@@ -2276,7 +2276,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .match .mtop{gap:8px}
 .match .mtop .turn{font-weight:800;font-size:18px;white-space:nowrap}
 .match .mtop .turn small{font-size:13px;color:var(--dim);font-weight:700}
-.match .mtop .timer{flex:1;min-width:40px}
+.match .mtop .turnclock{flex:1;min-width:40px}
 .match #menu-btn{flex:none;font-size:18px}
 
 .match .scoreboard{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 8px;border-radius:16px;
@@ -2922,3 +2922,72 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @keyframes pl-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .is-paused .pl-timer{animation-play-state:paused}
 .match .actions.playing{grid-template-columns:auto auto minmax(0,1.4fr) minmax(0,1fr)}
+/* Rig passive landing on the board, after the cut-in clears */
+.passtag{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);z-index:9;padding:2px 7px;border-radius:999px;white-space:nowrap;font-size:clamp(9px,10.5cqh,12px);font-weight:800;
+  background:#3a2a00;color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 14px rgba(255,225,77,.6);animation:passtag-in .4s ease-out 4.1s both}
+.passtag.p2{color:#ffd1e3;background:#4a0f2c;box-shadow:0 0 0 2px var(--pink),0 0 14px rgba(255,63,134,.6)}
+@keyframes passtag-in{from{opacity:0;transform:translate(-50%,8px) scale(.8)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.tile.lit.passive .float{animation-delay:4.2s!important;animation-fill-mode:both!important;animation-duration:5s!important}
+.tile.lit.passive .tfx::before,.tile.lit.passive .tfx .ring{animation-delay:4.1s!important;animation-fill-mode:both!important}
+.board.spot .tile.inspot:has(.passtag){box-shadow:0 0 0 3px var(--gold),0 0 26px rgba(255,225,77,.6)}
+.is-paused .passtag{animation-play-state:paused}
+
+/* ── Unlock moment after a purchase ── */
+.unlockfx{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow:hidden;padding:20px;
+  background:radial-gradient(circle at 50% 45%,rgba(40,30,120,.75),rgba(3,4,22,.96) 70%);animation:uf-bg .4s ease-out both;--rc:#7fd8ff}
+.unlockfx.ra-rare{--rc:#4da3ff}.unlockfx.ra-epic{--rc:#c06bff}.unlockfx.ra-legendary{--rc:#ffcf3d}.unlockfx.is-rig{--rc:#ffcf3d}
+@keyframes uf-bg{from{opacity:0}to{opacity:1}}
+.uf-rays{position:absolute;left:50%;top:45%;width:180vmax;height:180vmax;margin:-90vmax 0 0 -90vmax;pointer-events:none;opacity:.5;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc) 55%,transparent) 0 6deg,transparent 6deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);animation:uf-spin 14s linear infinite,uf-rays-in .8s ease-out .35s both}
+@keyframes uf-spin{to{rotate:360deg}}
+@keyframes uf-rays-in{from{opacity:0;transform:scale(.3)}to{opacity:.5;transform:none}}
+.uf-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,color-mix(in srgb,var(--rc) 70%,transparent) 25%,transparent 60%);opacity:0;animation:uf-flash 1s ease-out .55s both;pointer-events:none}
+@keyframes uf-flash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+.uf-confetti i{position:absolute;top:-20px;left:var(--x);width:9px;height:15px;border-radius:2px;background:hsl(var(--h) 95% 62%);opacity:0;
+  animation:uf-fall 2.6s cubic-bezier(.25,.6,.4,1) calc(.6s + var(--d)) both;rotate:var(--r)}
+@keyframes uf-fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(105vh) rotate(720deg)}}
+.uf-card{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;width:min(380px,100%);padding:22px 18px 18px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(20,24,90,.95),rgba(8,10,46,.97));border:3px solid var(--rc);box-shadow:0 0 40px color-mix(in srgb,var(--rc) 60%,transparent),0 20px 60px rgba(0,0,0,.6);
+  animation:uf-card .9s cubic-bezier(.2,1.5,.35,1) .45s both}
+@keyframes uf-card{0%{opacity:0;transform:scale(.2) rotate(-8deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+.uf-kicker{font-weight:800;letter-spacing:.22em;text-transform:uppercase;font-size:13px;color:var(--rc)}
+.uf-art{position:relative;display:grid;place-items:center;width:100%;min-height:170px;border-radius:14px;overflow:hidden;
+  background:radial-gradient(circle,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%)}
+.uf-banner{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.uf-art > :not(.uf-banner){position:relative;animation:uf-pop 1.1s cubic-bezier(.2,1.6,.4,1) .8s both}
+@keyframes uf-pop{0%{opacity:0;transform:scale(.3) translateY(30px)}100%{opacity:1;transform:none}}
+.uf-name{font-size:clamp(24px,7vw,34px);line-height:1.05;color:#fff;text-shadow:0 0 18px var(--rc)}
+.uf-name span{display:inline-block;animation:uf-letter .5s cubic-bezier(.2,1.6,.4,1) calc(1s + var(--i) * 40ms) both}
+@keyframes uf-letter{from{opacity:0;transform:translateY(16px) scale(1.6)}to{opacity:1;transform:none}}
+.uf-rar{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#04102a;background:var(--rc)}
+.uf-card p{margin:2px 0 4px;color:#dfe6ff;font-weight:600;animation:uf-bg .4s ease-out 1.4s both}
+.uf-btns{display:flex;gap:10px;width:100%;animation:uf-bg .4s ease-out 1.5s both}
+.uf-btns button{flex:1;min-height:46px}
+@media(prefers-reduced-motion:reduce){.unlockfx,.unlockfx *{animation:none!important}.uf-confetti{display:none}}
+/* ── PARADOX-EDGE afterimage: a ghost on its tile (not a card, takes no space) ── */
+.ghostcard{position:absolute;inset:6%;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:10px;pointer-events:none;text-align:center;
+  border:2px dashed currentColor;background:radial-gradient(circle,rgba(195,166,255,.28),rgba(10,8,40,.55));color:#c3a6ff;animation:ghost-bob 2.4s ease-in-out infinite;container-type:size}
+.ghostcard.p1{color:var(--mint)}.ghostcard.p2{color:var(--pink)}
+.ghostcard .gc-pic{opacity:.55;filter:grayscale(.3) drop-shadow(0 0 8px currentColor);animation:ghost-flicker 1.8s steps(2) infinite}
+.ghostcard b{font-size:clamp(10px,13cqh,14px);font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:0 0 8px currentColor}
+.ghostcard small{font-size:clamp(9px,10.5cqh,12px);font-weight:700;color:#fff;line-height:1.1}
+.ghostcard em{font-style:normal;font-size:clamp(10px,12cqh,13px);font-weight:800;color:#ffb3c8}
+.ghostchip{position:absolute;top:4px;right:4px;z-index:6;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;color:#fff;
+  background:rgba(40,20,90,.92);box-shadow:0 0 0 2px currentColor,0 0 10px currentColor;pointer-events:none}
+.ghostchip.p1{color:var(--mint)}.ghostchip.p2{color:var(--pink)}
+@keyframes ghost-bob{0%,100%{transform:translateY(0);opacity:.85}50%{transform:translateY(-3px);opacity:1}}
+@keyframes ghost-flicker{0%{opacity:.4}100%{opacity:.7}}
+@media(prefers-reduced-motion:reduce){.ghostcard,.ghostcard .gc-pic{animation:none}}
+/* While a turn plays out the hand can't be used: give its room to the full narration, never clipped */
+.match.resolving .hand,.match.resolving .handbar{display:none}
+.match.resolving .inspect.info{max-height:none;overflow:visible;flex:0 0 auto}
+.match.resolving .inspect.info .narrate{font-size:15px}
+/* During playback the caption (below) and combo bar (above) get their own room: the board shrinks to fit, no row hidden */
+.match.resolving .boardwrap{padding:16px 0 54px;box-sizing:border-box}
+.match.resolving .banner.plate{bottom:2px}
+.match.resolving .chainbar{top:-4px}
+.match.resolving .banner.plate.at-top{top:auto;bottom:2px}
+.match.resolving .chainbar.at-bottom{top:-4px;bottom:auto}
+.uf-art .uf-banner{position:relative;opacity:1;height:auto;aspect-ratio:16/9;animation:uf-pop 1.1s cubic-bezier(.2,1.6,.4,1) .8s both}
+.uf-art .sp-card,.uf-art .sp-cback,.uf-art .sp-board,.uf-art .sp-icon,.uf-art .sp-prof{zoom:1.7}

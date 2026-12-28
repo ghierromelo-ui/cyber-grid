@@ -37,12 +37,12 @@ describe('ZENITH-05 Visor Overcharge', () => {
   });
   it('final turn: the biggest Beam Module gets +1 per Charge held (Laser-Turret counts)', () => {
     const s = fresh();
-    s.turn = 6; s.players.p1.charge = 2;
+    s.turn = 6; s.players.p1.charge = 2; s.players.p1.scanBoost = true;
     const laser = put(s, 'p1', 'laser-turret', 1);
     const shot = put(s, 'p1', 'visor-shot', 2);
     expect(power(s, laser)).toBe(6 + 2);
     expect(power(s, shot)).toBe(2);
-    s.turn = 5;
+    s.players.p1.scanBoost = false;
     expect(power(s, laser)).toBe(6);
   });
 });

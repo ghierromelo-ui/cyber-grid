@@ -239,10 +239,11 @@ describe('shop entitlement state machine', () => {
     expect(entitlement(a.wallet, skin)).toBe('available');
     expect(shopReduce(a.wallet, { type: 'buy', id: skin.id }).error).toMatch(/more Cred/);
   });
-  it('cosmetics: buy → equipped (empty slot), equip/unequip, no double buy', () => {
+  it('cosmetics: buy → owned (never auto-equipped), equip/unequip, no double buy', () => {
     const a = shopReduce(w0, { type: 'buy', id: 'foil-gold' }).wallet;
-    expect(entitlement(a, itemById('foil-gold')!)).toBe('equipped');
-    const b = shopReduce(a, { type: 'buy', id: 'foil-obsidian' }).wallet;
+    expect(entitlement(a, itemById('foil-gold')!)).toBe('owned');
+    expect(a.equipped.foil).toBeUndefined();
+    const b = shopReduce(shopReduce(a, { type: 'equip', id: 'foil-gold' }).wallet, { type: 'buy', id: 'foil-obsidian' }).wallet;
     expect(b.equipped.foil).toBe('foil-gold'); // buying does not swap an equipped look
     const c = shopReduce(b, { type: 'equip', id: 'foil-obsidian' }).wallet;
     expect(c.equipped.foil).toBe('foil-obsidian');
@@ -250,14 +251,15 @@ describe('shop entitlement state machine', () => {
     expect(shopReduce(c, { type: 'buy', id: 'foil-gold' }).ok).toBe(false);
     expect(shopReduce(c, { type: 'unequip', slot: 'foil' }).wallet.equipped.foil).toBeUndefined();
   });
-  it('event rewards cannot be bought; a grant unlocks and equips them', () => {
+  it('event rewards cannot be bought; a grant unlocks them, the player equips', () => {
     const banner = itemById('banner-rift')!;
     expect(entitlement(w0, banner)).toBe('locked');
     expect(shopReduce(w0, { type: 'buy', id: banner.id }).error).toMatch(/Event reward/);
     expect(shopReduce(w0, { type: 'equip', id: banner.id }).ok).toBe(false);
     const g = shopReduce(w0, { type: 'grant', id: banner.id }).wallet;
     expect(g.cred).toBe(700);
-    expect(entitlement(g, banner)).toBe('equipped');
+    expect(entitlement(g, banner)).toBe('owned');
+    expect(shopReduce(g, { type: 'equip', id: banner.id }).wallet.equipped.banner).toBe(banner.id);
     expect(shopReduce(g, { type: 'grant', id: banner.id }).wallet.owned[banner.id]).toBe(1); // no duplicates
   });
   it('stackable deck slots stop at their cap', () => {

@@ -59,12 +59,26 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       const a = run(s, me, [['pulse-1', 3]]).state;
       expect(a.players[me].bandwidth).toBe(2);
     });
-    it('STRIKER final boost: Blade/Pulse next to a Blade +1 on the final turn only', () => {
+    it('STRIKER final boost: Blade/Pulse next to a Blade +1, landing at the final scan', () => {
       const s = seat('striker', me, 'aegis');
       put(s, me, 'edge-blade', 5); put(s, me, 'pulse-1', 4);
-      s.turn = 5; expect(pw(s, 4)).toBe(2);
-      s.turn = 6; expect(pw(s, 4)).toBe(3);
+      s.turn = 6; expect(pw(s, 4)).toBe(2); // final turn, scan not reached yet
+      s.players[me].scanBoost = true; expect(pw(s, 4)).toBe(3);
       expect(pw(s, 5)).toBe(2);
+    });
+    it('final-scan passives visibly add their Power when announced (frame before vs. after)', () => {
+      const s = seat('striker', me, 'aegis');
+      put(s, me, 'edge-blade', 5); put(s, me, 'pulse-1', 4);
+      s.turn = 6;
+      const r = run(s, me);
+      const i = r.events.findIndex((e) => e.kind === 'passive' && e.text.startsWith('Adrenaline Bus'));
+      expect(i).toBeGreaterThan(-1);
+      const before = r.events.slice(0, i).reverse().find((e) => e.frame)?.frame;
+      const at = (f: NonNullable<typeof before>) => power({ ...s, ...f, players: f === r.events[i].frame ? r.state.players : s.players } as MatchState, f.units[f.tiles[4].unit!]);
+      expect(before ? at(before) : pw(s, 4)).toBe(2);
+      expect(at(r.events[i].frame!)).toBe(3);
+      expect(pw(r.state, 4)).toBe(3);
+      expect(r.state.result).toBeTruthy();
     });
     it('AEGIS first block: the first enemy debuff is blocked, the next one lands', () => {
       const s = seat('aegis', me, 'striker');
@@ -86,8 +100,8 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       put(s, me, 'pulse-1', 5); put(s, me, 'pulse-1', 1);
       const hit = put(s, me, 'pulse-2', 2);
       hit.permMods.push({ amount: -1, source: 'Arc-Blade' });
-      s.turn = 5; expect(pw(s, 5)).toBe(2);
-      s.turn = 6;
+      s.turn = 6; expect(pw(s, 5)).toBe(2);
+      s.players[me].scanBoost = true;
       expect(pw(s, 5)).toBe(3); // centre, untouched
       expect(pw(s, 1)).toBe(2); // corner: not on the cross
       expect(pw(s, 2)).toBe(3); // debuffed: no bonus (4 - 1)

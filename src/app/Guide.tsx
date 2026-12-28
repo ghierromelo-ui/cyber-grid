@@ -101,7 +101,7 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
           <li><Glyph id="i-stasis" size={16} /> <b>Stasis.</b> A Module in Stasis has -1 Power, its Ongoing effect is off, its On-Reveal is skipped and it cannot be part of a Chain-Fuse. It lasts until the end of the next turn.</li>
           <li><Glyph id="i-quick" size={16} /> <b>Quick.</b> Quick On-Reveals resolve before all others. Tick-Lock is always Quick; Haste-Bus makes its neighbours Quick.</li>
           <li><b>Slow.</b> Hourglass-Mine Slows the Modules it hits: next turn, that player's On-Reveals resolve last.</li>
-          <li><b>⧗ Timers.</b> Delayed effects (Hourglass-Mine, PARADOX-EDGE's afterimage) show a timer. It ticks down by 1 at the end of each turn and fires at 0.</li>
+          <li><b>⧗ Timers.</b> Delayed effects show a timer that ticks down by 1 at the end of each turn and fires at 0. Hourglass-Mine's timer sits on the mine. PARADOX-EDGE's afterimage is a ghost 👻 drawn on its tile: it is not a card and takes no space, so you can still play on that tile. It strikes once, then fades.</li>
           <li><Glyph id="i-echo" size={16} /> <b>Echo.</b> Phase-Echo repeats last turn's cheapest Module. Cards returned by Epoch-Rewind are Echoed and cannot Chain-Fuse again.</li>
         </ul>
       </section>

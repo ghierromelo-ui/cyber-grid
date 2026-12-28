@@ -9,7 +9,7 @@ import { scores } from './power';
 import { resolveTurn } from './resolve';
 import type { GameEvent, MatchRules, MatchState, Play, PlayerId, TileId } from './types';
 import { moduleDef } from './content';
-import { lastTurn } from './types';
+import { frameState, lastTurn } from './types';
 
 export type ReplayAction =
   /** u: the tile each player UNINSTALLs first this turn (v6). */
@@ -78,7 +78,7 @@ export function buildReplay(log: ReplayLog): ReplayStep[] {
       const res = resolveTurn(s, { p1: a.p1, p2: a.p2 }, { purge: a.u });
       for (const e of res.events) {
         if (e.kind === 'step' && e.text === 'Reveal') continue;
-        const view = e.frame ? { ...s, units: e.frame.units, tiles: e.frame.tiles } : s;
+        const view = e.frame ? frameState(s, e.frame) : s;
         steps.push({ kind: 'event', turn, text: e.text, state: view, event: e, plays });
       }
       s = res.state;

@@ -57,7 +57,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       else if (e.kind === 'destroy' && lastHitBy.has(e.tiles[0])) e.from = lastHitBy.get(e.tiles[0]);
     }
     if (e.from != null && (e.kind === 'debuff' || e.kind === 'blocked')) lastHitBy.set(e.tiles[0], e.from);
-    if (opts.frames !== false) e.frame = { units: clone(s.units), tiles: clone(s.tiles) };
+    if (opts.frames !== false) e.frame = { units: clone(s.units), tiles: clone(s.tiles), ...(s.players.p1.scanBoost || s.players.p2.scanBoost ? { scan: { p1: !!s.players.p1.scanBoost, p2: !!s.players.p2.scanBoost } } : {}) };
     events.push(e);
   };
   const t = s.turn;
@@ -489,7 +489,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const v = crosshair(s, fu.tile, fu.owner)[0];
         if (v) applyDelta(v, -5, 'PARADOX-EDGE');
         s.queue!.push({ id: `q${fu.uid}`, kind: 'afterimage', owner: fu.owner, tile: fu.tile, ticks: 2, power: 5 });
-        emit({ kind: 'timer', text: 'PARADOX-EDGE leaves an afterimage', tiles: [fu.tile], owner: fu.owner, detail: 'A 5-Power afterimage on its tile strikes again at the end of next turn (watch the ⧗ timer).' });
+        emit({ kind: 'timer', text: `Afterimage left on tile ${fu.tile}`, tiles: [fu.tile], owner: fu.owner, detail: `PARADOX-EDGE leaves a ghost afterimage on tile ${fu.tile}. It is not a card and takes no space: the tile can still be played on. At the end of next turn it strikes the strongest enemy in its row or column for -5 Power, then fades.` });
       });
     }
   }
@@ -529,7 +529,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         if (src && s.units[src.uid]) removeUnit(s, src, null);
       } else {
         const v = crosshair(s, q.tile, q.owner)[0];
-        emit({ kind: 'detonate', text: 'PARADOX-EDGE afterimage strikes', tiles: v ? [q.tile, v.tile] : [q.tile], owner: q.owner,
+        emit({ kind: 'detonate', text: `Afterimage on tile ${q.tile} strikes`, tiles: v ? [q.tile, v.tile] : [q.tile], owner: q.owner,
           detail: `${buffered ? 'Ticked early by Temporal Buffer. ' : ''}The afterimage hits the strongest enemy in its row or column for -${q.power} Power${v ? `: ${at(v)}` : ', but there was nobody there'}.` });
         if (v) applyDelta(v, -q.power, 'Afterimage');
       }
@@ -567,6 +567,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ['Visor Overcharge', 'zenith.focus', 'stored Charge'],
     ];
     for (const p of PLAYERS) for (const [label, clause, what] of DERIVED) {
+      s.players[p].scanBoost = true;
       const amt = (u: Unit) => powerBreakdown(s, u).lines.filter((l) => l.label === label).reduce((a, l) => a + l.amount, 0);
       const got = unitsOf(s, p).filter((u) => amt(u) > 0).sort((a, b) => a.tile - b.tile);
       if (!got.length) continue;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
   abortStakes, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
-  type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
+  frameState, type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { Bot, type BotAction, type Mood } from './Bot';
@@ -44,7 +44,9 @@ const ANCHOR = new Set<GameEvent['kind']>(['step', 'place', 'collide', 'bounce',
 /** Steps shown as a spotlit duel: the board dims, the attacker lunges, the target takes the hit. */
 const COMBAT_KINDS = new Set<GameEvent['kind']>(['buff', 'debuff', 'destroy', 'blocked', 'stasis', 'lock', 'disable', 'purge', 'echo', 'detonate']);
 /** Steps that spotlight one card without an attacker (a card landing, a clash). */
-const SPOT_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'timer', 'info']);
+const SPOT_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'timer', 'info', 'passive']);
+/** The passive cut-in banner stays this long; then it clears so the board shows the Power landing. */
+const CUTIN_MS = 4000;
 /** Events worth a line in the end-of-turn recap. */
 const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive', 'purge']);
 interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1: number; p2: number }; lines: GameEvent[] }
@@ -199,7 +201,7 @@ export function MatchScreen(props: MatchProps) {
   const coach = step && !playback && match.phase !== 'ended' && step.turn === match.turn ? step : null;
 
   const ev = playback ? playback.events[playback.idx] : null;
-  const view: MatchState = playback && ev?.frame ? { ...playback.before, units: ev.frame.units, tiles: ev.frame.tiles } : match;
+  const view: MatchState = playback && ev?.frame ? frameState(playback.before, ev.frame) : match;
   const sc = scores(view);
 
   const flash = useCallback((msg: string) => setToast(msg), []);
@@ -569,7 +571,7 @@ export function MatchScreen(props: MatchProps) {
     if (!playback || !ev?.frame) return m;
     if (ev.payoff) { for (const c of ev.payoff) m.set(c.tile, { d: c.to - c.from, from: c.from, to: c.to }); return m; }
     let prev: MatchState = playback.before;
-    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = frameState(playback.before, f); break; } }
     for (const t of ev.tiles) {
       const a = unitAt(prev, t), b = unitAt(view, t);
       if (a && b && a.uid === b.uid) { const from = Math.max(0, power(prev, a)), to = Math.max(0, power(view, b)); if (to !== from) m.set(t, { d: to - from, from, to }); }
@@ -582,7 +584,7 @@ export function MatchScreen(props: MatchProps) {
     if (!playback || !ev?.frame) return z;
     if (ev.payoff) { for (const c of ev.payoff) z[c.owner] += c.to - c.from; return z; }
     let prev: MatchState = playback.before;
-    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = { ...playback.before, units: f.units, tiles: f.tiles }; break; } }
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) { prev = frameState(playback.before, f); break; } }
     const a = scores(prev), b = scores(view);
     return { p1: b.p1 - a.p1 - pendingSum.p1, p2: b.p2 - a.p2 - pendingSum.p2 };
   }, [playback, ev, view, pendingSum]);
@@ -605,7 +607,7 @@ export function MatchScreen(props: MatchProps) {
   // The board just before this step: a card destroyed by this hit is still drawn until the impact.
   const prevView = useMemo(() => {
     if (!playback || !ev) return null;
-    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) return { ...playback.before, units: f.units, tiles: f.tiles } as MatchState; }
+    for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) return frameState(playback.before, f); }
     return playback.before;
   }, [playback, ev]);
   const ownerAt = (t: TileId) => unitAt(view, t)?.owner ?? (prevView ? unitAt(prevView, t)?.owner : undefined);
@@ -613,6 +615,26 @@ export function MatchScreen(props: MatchProps) {
   const friendly = duel && ownerAt(atkTile!) != null && targets.every((x) => ownerAt(x) === ownerAt(atkTile!));
   const hitClass = (k: GameEvent['kind']) => friendly && k !== 'buff' && k !== 'echo' ? 'swap' : (k === 'buff' || k === 'echo' ? 'heal' : k === 'blocked' ? 'guard' : k === 'stasis' || k === 'lock' || k === 'disable' ? 'freeze' : 'hurt');
   const ownerOfTile = (t: TileId) => unitAt(view, t)?.owner ?? (playback ? unitAt(playback.before, t)?.owner : undefined);
+  // ── Afterimages (PARADOX-EDGE): ghosts on their tile until they strike. Not cards, they take no space. ──
+  const ghosts = useMemo(() => {
+    const m = new Map<TileId, { owner: PlayerId; ticks: number; power: number; when: string }>();
+    // Before this turn's timers it strikes this turn at 1 tick; once they have run, whatever is left waits for next turn.
+    if (!playback) { for (const q of match.queue ?? []) if (q.kind === 'afterimage') m.set(q.tile, { ...q, when: q.ticks <= 1 ? 'strikes end of this turn' : 'strikes end of next turn' }); return m; }
+    const E = playback.events, i = playback.idx;
+    const passed = (pred: (e: PEvent) => boolean) => E.slice(0, i + 1).some(pred);
+    const timersDone = passed((e) => e.kind === 'step' && e.text === 'Timers');
+    for (const q of playback.before.queue ?? []) {
+      if (q.kind !== 'afterimage') continue;
+      if (passed((e) => e.kind === 'detonate' && e.tiles[0] === q.tile && e.text.startsWith('Afterimage'))) continue;
+      const later = (playback.after.queue ?? []).find((x) => x.id === q.id);
+      m.set(q.tile, { ...q, ticks: timersDone && later ? later.ticks : q.ticks, when: timersDone || q.ticks > 1 ? 'strikes end of next turn' : 'strikes end of this turn' });
+    }
+    for (const q of playback.after.queue ?? []) {
+      if (q.kind !== 'afterimage' || (playback.before.queue ?? []).some((x) => x.id === q.id)) continue;
+      if (passed((e) => e.kind === 'timer' && e.tiles[0] === q.tile && e.text.startsWith('Afterimage left'))) m.set(q.tile, { ...q, ticks: timersDone ? q.ticks : q.ticks + 1, when: 'strikes end of next turn' });
+    }
+    return m;
+  }, [playback, match.queue]);
   // ── Combo chain: a step and everything it sets off (its effects and the Power changes they cause) ──
   const chain = useMemo(() => {
     if (!playback || !ev || ev.kind === 'step') return null;
@@ -642,7 +664,7 @@ export function MatchScreen(props: MatchProps) {
   const plateOwner = actor?.owner ?? ev?.owner;
   // Counting: the attacker strikes, the hit lands, then the card's Power counts down, then the score.
   const hold = ev ? holdOf(ev) : 0;
-  const tick: TickTiming = playback && !reduced ? { delay: hold * (ev?.payoff ? 0.36 : duel ? 0.5 : 0.25), span: hold * 0.3, paused } : { delay: 0, span: 0 };
+  const tick: TickTiming = playback && !reduced ? { delay: ev?.kind === 'passive' && !ev.payoff ? CUTIN_MS + 300 : hold * (ev?.payoff ? 0.36 : duel ? 0.5 : 0.25), span: ev?.kind === 'passive' ? 1800 : hold * 0.3, paused } : { delay: 0, span: 0 };
   const myAct = acting?.who === 'p1' ? sigMove(props.bot.rig) : null;
   const rivalAct = acting?.who === 'p2' ? sigMove(rival.rig) : null;
 
@@ -693,7 +715,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="turnbar mtop">
             <span className="turn">Turn {Math.min(match.turn, lastTurn(match))}<small>/{lastTurn(match)}</small></span>
             <span className="pips" aria-hidden="true">{Array.from({ length: lastTurn(match) }, (_, i) => i + 1).map((n) => <i key={n} className={n < match.turn ? 'done' : n === match.turn ? 'now' : ''} />)}</span>
-            <div className="timer" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
+            <div className="turnclock" aria-hidden="true"><i style={{ width: `${planning && !tutorial ? (timeLeft / TURN_SECONDS) * 100 : planning ? 100 : 0}%` }} /></div>
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
             <button id="overclock" className={`oc ${coach?.do === 'overclock' && match.stakes < 2 ? 'glow' : ''}`}
               disabled={!planning || !canOverclock(match, 'p1') || (tutorial && coach?.do !== 'overclock')}
@@ -746,6 +768,11 @@ export function MatchScreen(props: MatchProps) {
 >
                     <span className="tnum">{t}</span>
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
+                    {ev?.kind === 'passive' && !ev.payoff && lit && u && (() => {
+                      const label = ev.text.split(':')[0];
+                      const amt = powerBreakdown(view, u).lines.filter((l) => l.label === label).reduce((a, l) => a + l.amount, 0);
+                      return amt ? <span key={`pt${playback?.idx}`} className={`passtag ${u.owner}`}>★ {label} +{amt}</span> : null;
+                    })()}
                     {sourceTiles.includes(t) && !ev?.tiles.includes(t) && unitAt(view, t) && <span key={`st${playback?.idx}`} className={`whotag src ${unitAt(view, t)!.owner}`}>⚡ Caused it</span>}
                     {duel && combat && targets.includes(t) && <span key={`hx${playback?.idx}`} className={`hitfx ${hitClass(combat.kind)} ${ownerAt(t) ?? ''}`} aria-hidden="true"><b className={`ret ${ownerAt(atkTile!) ?? ''}`} /><i /><i /><i /></span>}
                     {u && <span className={`unit ${lit && ev?.kind === 'place' ? 'flipin' : ''}`}><UnitFace s={view} u={u} hold={pendingPow.get(u.uid)} /></span>}
@@ -754,6 +781,14 @@ export function MatchScreen(props: MatchProps) {
                     )}
                     {u && lit && ev?.kind === 'place' && <span className="flipout" key={`fo${playback?.idx}`}><CardBack id={backOf(u.owner)} /></span>}
                     {!u && facedown.has(t) && <span className={`fdown n${facedown.get(t)!.length}`}>{facedown.get(t)!.map((p) => <CardBack key={p} id={backOf(p)} className={p} />)}</span>}
+                    {ghosts.has(t) && (() => { const g = ghosts.get(t)!; return u
+                      ? <span className={`ghostchip ${g.owner}`} title={`Afterimage: ${g.when}, -${g.power} Power`}>👻 ⧗{g.ticks} · −{g.power}</span>
+                      : <span className={`ghostcard ${g.owner}`} aria-label={`${g.owner === 'p1' ? 'Your' : "Rival's"} afterimage: ${g.when} for -${g.power} Power. Not a card: you can still play here.`}>
+                          <span className="gc-pic"><CardPic id="paradox-edge" size={40} /></span>
+                          <b>Afterimage</b>
+                          <small>⧗ {g.when}</small>
+                          <em>−{g.power} Power</em>
+                        </span>; })()}
                     {!playback && purge === t && <span className="purgetag" aria-hidden="true">♻ Uninstall</span>}
                     {(!u || (!playback && purge === t)) && q && qd && <span className="qcard"><CardPic id={qd} size={26} /><span>{moduleDef(qd).name}</span><b>{moduleDef(qd).power}</b></span>}
                     {!u && !q && (locked || target) && <span className="ice"><Glyph id="cryo-spike" size={34} /></span>}
@@ -922,7 +957,7 @@ export function MatchScreen(props: MatchProps) {
         <Feed turns={liveFeed} live={!!playback} />
       </aside>
       {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} hold={holdMs('fuse')} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
-      {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={ev.kind === 'passive' ? CUTIN_MS : holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {inspect && inspectInfo && (() => {
         const hc = inspect.kind === 'card' && inspect.uid ? handCard(inspect.uid) : undefined;
@@ -1109,7 +1144,7 @@ export function MatchScreen(props: MatchProps) {
                 <span className="tr-badge" aria-hidden="true">{itemById(TUTORIAL_REWARD.item)?.look}</span>
                 <div>
                   <b>Training reward</b>
-                  <span>+{TUTORIAL_REWARD.cred} Cred · {itemById(TUTORIAL_REWARD.item)?.name} (equipped)</span>
+                  <span>+{TUTORIAL_REWARD.cred} Cred · {itemById(TUTORIAL_REWARD.item)?.name} (equip it in Profile)</span>
                 </div>
               </div>
             )}

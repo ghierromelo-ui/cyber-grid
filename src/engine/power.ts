@@ -11,7 +11,6 @@ export const overclockStakes = (s: MatchState) => (s.finalDoubled ? s.stakes / 2
 /** At least one Overclock was accepted this match. */
 export const isOverclocked = (s: MatchState) => overclockStakes(s) > 1;
 import type { MatchState, ModuleDef, Tag, TileId, Unit } from './types';
-import { isFinalTurn } from './types';
 
 export function unitName(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).name;
@@ -133,15 +132,15 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
     lines.push({ label: 'Temporal Buffer', amount: 1 });
   }
   // Hardened Kernel: on the final turn, AEGIS-09's Modules on the centre cross that no enemy has debuffed get +1.
-  if (hasPassive(s, u.owner, 'aegis.intact') && isFinalTurn(s) && u.kind === 'module' && KERNEL_TILES.includes(u.tile) && !u.permMods.some((m) => m.amount < 0) && !inStasis(s, u)) {
+  if (hasPassive(s, u.owner, 'aegis.intact') && s.players[u.owner].scanBoost && u.kind === 'module' && KERNEL_TILES.includes(u.tile) && !u.permMods.some((m) => m.amount < 0) && !inStasis(s, u)) {
     lines.push({ label: 'Hardened Kernel', amount: 1 });
   }
-  if (hasPassive(s, u.owner, 'striker.finalBoost') && isFinalTurn(s) && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
+  if (hasPassive(s, u.owner, 'striker.finalBoost') && s.players[u.owner].scanBoost && tagsOf(u).some((t) => BUS_TAGS.includes(t)) && fr.some((n) => n.kind === 'fuse' || tagsOf(n).includes('blade'))) {
     lines.push({ label: 'Adrenaline Bus', amount: 1 });
   }
 
   // Visor Overcharge: on the final turn, ZENITH-05's biggest Beam Module gets +1 per Charge held.
-  if (hasPassive(s, u.owner, 'zenith.focus') && isFinalTurn(s) && (s.players[u.owner].charge ?? 0) > 0 && focusTarget(s, u.owner)?.uid === u.uid) {
+  if (hasPassive(s, u.owner, 'zenith.focus') && s.players[u.owner].scanBoost && (s.players[u.owner].charge ?? 0) > 0 && focusTarget(s, u.owner)?.uid === u.uid) {
     lines.push({ label: 'Visor Overcharge', amount: s.players[u.owner].charge! });
   }
 

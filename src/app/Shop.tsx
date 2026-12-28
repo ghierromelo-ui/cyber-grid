@@ -28,6 +28,39 @@ const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 
 /** Mastery rewards waiting to be claimed, across every Rig with a track. */
 export const masteryReady = (p: Profile) => TRACKS.reduce((a, t) => a + pendingLevels(p, t.rig).length, 0);
 
+/** Full-screen unlock moment after a purchase: rays, burst, the item, and the choice to equip it (never automatic). */
+function UnlockReveal({ item, onEquip, onClose }: { item: ShopItem; onEquip?: () => void; onClose: () => void }) {
+  useEffect(() => {
+    audio.sfx('reveal');
+    const a = setTimeout(() => audio.sfx('fuse'), 650), b = setTimeout(() => audio.sfx('win'), 1250);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
+  const rig = item.category === 'rig' ? (item.rig as RigId) : undefined;
+  const banner = rig ? RIG_BANNER[rig]?.still : undefined;
+  return (
+    <div className={`unlockfx ra-${item.rarity ?? 'common'} ${rig ? 'is-rig' : ''}`} role="dialog" aria-modal="true" aria-labelledby="uf-name">
+      <div className="uf-rays" aria-hidden="true" />
+      <div className="uf-flash" aria-hidden="true" />
+      <div className="uf-confetti" aria-hidden="true">
+        {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ ['--x' as string]: `${(i * 37) % 100}%`, ['--d' as string]: `${(i % 7) * 0.12}s`, ['--r' as string]: `${(i * 53) % 360}deg`, ['--h' as string]: `${(i * 47) % 360}` }} />)}
+      </div>
+      <div className="uf-card">
+        <small className="uf-kicker">{rig ? 'New Rig unlocked' : 'Unlocked'}</small>
+        <div className="uf-art">
+          {banner ? <img className="uf-banner" src={banner} alt="" /> : <Preview item={item} big />}
+        </div>
+        <b className="uf-name" id="uf-name">{item.name.split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch === ' ' ? '\u00a0' : ch}</span>)}</b>
+        <span className="uf-rar">{RARITY_LABEL[item.rarity ?? 'common']}</span>
+        <p>{rig ? `${RIGS[rig].name} joins your roster. Its starter deck is in Collection.` : item.slot ? 'Added to your collection. Equip it now or any time later.' : 'Added to your collection.'}</p>
+        <div className="uf-btns">
+          {onEquip && <button className="primary" id="uf-equip" onClick={onEquip} autoFocus>{rig ? `Play as ${RIGS[rig].name}` : 'Equip now'}</button>}
+          <button className={onEquip ? 'ghostbtn' : 'primary'} id="uf-close" onClick={onClose} autoFocus={!onEquip}>{onEquip ? 'Later' : 'Awesome!'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
   const sz = big ? 150 : 74;
   switch (item.category) {
@@ -52,6 +85,7 @@ function hoursToMidnight(now: Date) {
 export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Profile; save: (p: Profile) => void; cat: ShopCat; setCat: (c: ShopCat) => void; onCurrency?: (id: string) => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState<{ item: ShopItem; after: Profile } | null>(null);
   useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(id); }, [msg]);
   useEffect(() => { if (!flash) return; const id = setTimeout(() => setFlash(null), 1400); return () => clearTimeout(id); }, [flash]);
   const w = walletOf(profile);
@@ -69,10 +103,10 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
   const buy = (item: ShopItem) => {
     const t = shopReduce(w, { type: 'buy', id: item.id, now });
     if (!t.ok) { setMsg(t.error ?? 'Could not buy that.'); audio.sfx('blocked'); return; }
-    audio.sfx('fuse');
     setFlash(item.id);
-    setMsg(item.category === 'rig' ? `${item.name} unlocked! Its starter deck is in Collection.` : `${item.name} is yours.`);
-    save(apply(withWallet(profile, t.wallet), item));
+    const after = apply(withWallet(profile, t.wallet), item);
+    save(after);
+    setUnlocked({ item, after });
   };
   const equip = (item: ShopItem) => {
     const st = entitlement(w, item);
@@ -270,6 +304,16 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
       {cat === 'rig' && rigOffers(true)}
       {cat !== 'featured' && cat !== 'mastery' && cat !== 'rig' && <div className="shopgrid">{list.map((item) => <Item key={item.id} item={item} />)}</div>}
       {msg && <div className="toast" role="status">{msg}</div>}
+      {unlocked && (() => {
+        const { item, after } = unlocked;
+        const rig = item.category === 'rig' ? (item.rig as RigId) : undefined;
+        const deck = rig ? after.loadouts.find((l) => l.rig === rig) : undefined;
+        const onEquip = item.slot
+          ? () => { const t = shopReduce(walletOf(after), { type: 'equip', id: item.id }); if (t.ok) { const paint = { ...(after.paint ?? {}) }; if (item.rig) delete paint[item.rig as RigId]; save({ ...withWallet(after, t.wallet), paint }); audio.sfx('buff'); setMsg(`${item.name} equipped.`); } setUnlocked(null); }
+          : rig && deck ? () => { save({ ...after, botRig: rig, active: deck.id }); audio.sfx('buff'); setMsg(`Now playing as ${RIGS[rig].name}.`); setUnlocked(null); }
+          : undefined;
+        return <UnlockReveal item={item} onEquip={onEquip} onClose={() => setUnlocked(null)} />;
+      })()}
     </div>
   );
 }

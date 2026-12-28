@@ -23,7 +23,7 @@ export interface ShopItem {
   /** 'event': granted by the named weekly event only. */
   source?: 'shop' | 'event';
   event?: string;
-  /** Cosmetics occupy one slot; buying never equips something else away. */
+  /** Cosmetics occupy one slot; buying or earning never equips anything, the player does. */
   slot?: EquipSlot;
   /** Rig this item is for (skins), or the Rig it unlocks (category 'rig'). */
   rig?: RigId;
@@ -268,9 +268,8 @@ export function shopReduce(w: Wallet, e: ShopEvent): Transition {
 
 function grant(w: Wallet, item: ShopItem): Wallet {
   const owned = { ...w.owned, [item.id]: (w.owned[item.id] ?? 0) + 1 };
-  // Cosmetics equip when granted if their slot is empty, so you see what you earned.
-  const equipped = item.slot && !w.equipped[item.slot] ? { ...w.equipped, [item.slot]: item.id } : w.equipped;
-  return { ...w, owned, equipped };
+  // Never equipped for you: the player chooses what to wear (the unlock screen offers "Equip now").
+  return { ...w, owned };
 }
 
 /** Cosmetic look for an equipped slot (or undefined). */

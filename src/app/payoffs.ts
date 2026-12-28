@@ -7,12 +7,12 @@
 // Power of a card it does not name, or gives a card just placed more (or
 // less) than its printed Power, a "payoff" step is inserted that shows those
 // changes, why they happened and who they favour.
-import { opponent, power, powerBreakdown, printedPower, unitName, type GameEvent, type MatchState, type PlayerId, type TileId } from '../engine';
+import { frameState, opponent, power, powerBreakdown, printedPower, unitName, type GameEvent, type MatchState, type PlayerId, type TileId } from '../engine';
 
 export interface Payoff { tile: TileId; uid: string; owner: PlayerId; name: string; from: number; to: number; why: string }
 export type PEvent = GameEvent & { payoff?: Payoff[]; beneficiary?: PlayerId };
 
-const stateAt = (before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState => ({ ...before, units: f.units, tiles: f.tiles });
+const stateAt = (before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState => frameState(before, f);
 const sgn = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
 
 /** What changed in a card's Power breakdown between two boards, in words. */
