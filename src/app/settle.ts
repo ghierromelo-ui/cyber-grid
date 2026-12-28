@@ -1,5 +1,5 @@
 // ─── Settle a finished match: every reward, per Battle Hub mode ──────────────
-import { deckList, type MatchResult, type ReplayLog, type RigId, type Telemetry } from '../engine';
+import { deckList, type MatchResult, type PlayerId, type ReplayLog, type RigId, type Telemetry } from '../engine';
 import { tallyFuses } from './fuseWatch';
 import { credFor, dustFor, shardsFor, summarise, type CredLine } from './economy';
 import { applyKernelMatch, kernelLevel, type KernelGain } from './kernel';
@@ -20,6 +20,8 @@ export interface MatchContext {
   log?: ReplayLog;
   tel?: Telemetry;
   node?: BreachNode;
+  /** Modules you played, when they can't be read from `log` as seat p1 (PvP guest). */
+  played?: string[];
 }
 export interface Report {
   mode: ModeId;
@@ -42,10 +44,10 @@ export const matchKey = (x: Pick<MatchContext, 'log' | 'result'>) =>
 const SETTLED_KEPT = 30;
 
 /** Modules you played this match, read from the replay log (cards are numbered in deck-list order). */
-export function playedModules(log: ReplayLog | undefined): string[] {
+export function playedModules(log: ReplayLog | undefined, seat: PlayerId = 'p1'): string[] {
   if (!log) return [];
-  const list = deckList(log.p1);
-  return log.actions.flatMap((a) => (a.t === 'turn' ? a.p1.map((pl) => list[Number(pl.cardUid.replace(/^p1c/, ''))]).filter(Boolean) : []));
+  const list = deckList(log[seat]);
+  return log.actions.flatMap((a) => (a.t === 'turn' ? a[seat].map((pl) => list[Number(pl.cardUid.replace(/^p[12]c/, ''))]).filter(Boolean) : []));
 }
 
 /** Season rollover on its own (opening the hub): pays the finished season. */
@@ -99,7 +101,7 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
   // Kernel: Sync-Bits, Flux-Dust, Mastery
   const klBefore = kernelLevel(p.collection);
   const dust = dustFor(r, 'p1', x.mode) + bountyDust;
-  const k = applyKernelMatch({ dust: p.fluxDust ?? 0, collection: p.collection ?? {} }, playedModules(x.log), won, dust, 1 + bountyBits);
+  const k = applyKernelMatch({ dust: p.fluxDust ?? 0, collection: p.collection ?? {} }, (x.played ?? playedModules(x.log)), won, dust, 1 + bountyBits);
   if (k.gain.cred) cred.push({ label: 'Mastery rewards', amount: k.gain.cred });
   p = { ...p, fluxDust: k.purse.dust, collection: k.purse.collection };
 
@@ -129,12 +131,12 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
 
   const credTotal = cred.reduce((a, l) => a + l.amount, 0);
   const sum = summarise(r, x.loadout.rig, x.tel, isOffMeta(x.loadout.neutrals), x.mode,
-    { played: playedModules(x.log), rival: x.rival, masteryXp: mastery?.xp ?? 0 });
+    { played: (x.played ?? playedModules(x.log)), rival: x.rival, masteryXp: mastery?.xp ?? 0 });
   p = recordMatch(p, {
     at: now.getTime(), rig: x.loadout.rig, rival: x.rival, outcome, reason: r.reason, you: r.scores.p1, them: r.scores.p2,
     stakes: r.stakes, cred: credTotal, credLines: cred, fuses: x.fuses, rewound: r.rewound === 'p1', replay: x.log,
     mode: x.mode, ...(shards ? { shards: shards.delta } : {}),
-  }, sum, now, x.mode !== 'port');
+  }, sum, now, x.mode === 'port' ? (m) => m.mode === 'port' : true);
   return {
     profile: { ...p, mode: x.mode, ...(key ? { settled: [key, ...(p.settled ?? [])].slice(0, SETTLED_KEPT) } : {}) },
     report: {

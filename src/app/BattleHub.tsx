@@ -10,6 +10,7 @@ import type { Profile } from './profile';
 import { RankBadge, ShardBar } from './Rewards';
 import { RIVAL_COLOR } from './rigInfo';
 import type { PlayRequest } from './App';
+import { PvpLobby, PvpPanel, usePvpAccount } from './Pvp';
 
 /** Wide layouts show the mode list inline; phones open it as a sheet. */
 function useWide(q = '(min-width: 900px)') {
@@ -23,6 +24,7 @@ const ICON: Record<ModeId, ReactNode> = {
   sandbox: <><rect x="6" y="6" width="20" height="20" rx="3" /><path d="M6 16 H26 M16 6 V26" /></>,
   breach: <><path d="M16 4 L27 9 V17 C27 23 22 27 16 29 C10 27 5 23 5 17 V9 Z" /><path d="M12 16 L15 19 L21 12" /></>,
   port: <><circle cx="9" cy="16" r="4" /><circle cx="23" cy="9" r="4" /><circle cx="23" cy="23" r="4" /><path d="M13 14 L19 11 M13 18 L19 21" /></>,
+  pvp: <><path d="M6 6 L20 20 M20 20 L18 25 M20 20 L25 18" /><path d="M26 6 L12 20 M12 20 L14 25 M12 20 L7 18" /></>,
 };
 
 export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; deckChip: ReactNode }) {
@@ -40,23 +42,29 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
   const pickedNode = nodes.find((n) => n.id === node) ?? firstOpen;
   const [port, setPort] = useState<PortSetup>(profile.port ?? { rules: {}, rival: 'aegis', strength: 1, seed: 1 + Math.floor(Math.random() * 2 ** 31) });
   const [ladderInfo, setLadderInfo] = useState(false);
+  const pvpUid = usePvpAccount();
+  const [lobby, setLobby] = useState<null | { kind: 'quick' } | { kind: 'challenge' } | { kind: 'join'; code: string }>(null);
+  const loadout = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
 
   const status: Record<ModeId, string> = {
     ladder: rankLabel(ladder),
     sandbox: 'No Shards at stake',
     breach: `${breach.cleared.length}/${nodes.length} nodes`,
     port: 'Custom rules',
+    pvp: pvpUid ? 'Real players · rated' : 'Needs an account',
   };
   const go = () => {
     audio.sfx('tap');
     if (mode === 'ladder') onPlay({ mode });
     else if (mode === 'sandbox') onPlay({ mode, rival: sandRival === 'any' ? undefined : sandRival });
     else if (mode === 'breach') onPlay({ mode, node: pickedNode.id });
+    else if (mode === 'pvp') setLobby({ kind: 'quick' });
     else { save({ ...profile, mode, port }); onPlay({ mode, port }); }
   };
   const playSub = mode === 'ladder' ? `Ranked · stakes 1 Clock-Shard, final turn 2x`
     : mode === 'sandbox' ? `Unranked · vs ${sandRival === 'any' ? 'any frame' : RIGS[sandRival].name}`
     : mode === 'breach' ? `${pickedNode.name} · ${breach.cleared.includes(pickedNode.id) ? 'cleared' : `bounty ${pickedNode.bounty.cred} Cred`}`
+    : mode === 'pvp' ? (pvpUid ? 'Quick Match · real Rival · PvP Rating' : 'Sign in to play real Rivals')
     : `Port Direct · ${STRENGTHS[port.strength].label} ${RIGS[port.rival].name}`;
   const breachLocked = mode === 'breach' && !nodeOpen(nodes, breach, nodes.indexOf(pickedNode));
 
@@ -119,8 +127,9 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
                 </div>
               )}
               {mode === 'port' && <PortLobby port={port} setPort={setPort} />}
+              {mode === 'pvp' && <PvpPanel handle={profile.handle} uid={pvpUid} onChallenge={() => setLobby({ kind: 'challenge' })} onJoin={(code) => setLobby({ kind: 'join', code })} />}
             </div>
-            {mode !== 'port' && mode !== 'breach' && (
+            {mode !== 'port' && mode !== 'breach' && mode !== 'pvp' && (
               <span className="bh-mm dim small">Matchmaking: rating {matchRating(ladder.mmr, kl)} (MMR {ladder.mmr}, Kernel bracket {klBracket(kl)}) · {botFor(matchRating(ladder.mmr, kl)).label} Rivals</span>
             )}
     </>
@@ -136,7 +145,7 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
       </button>}
       <div className="playbar">
         {deckChip}
-        <button className="primary play" id="play" onClick={go} disabled={breachLocked}><span>Jack in</span></button>
+        <button className="primary play" id="play" onClick={go} disabled={breachLocked || (mode === 'pvp' && !pvpUid)}><span>{mode === 'pvp' ? 'Find a Rival' : 'Jack in'}</span></button>
       </div>
 
       {sheet && !wide && (
@@ -149,6 +158,8 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
         </div>
       )}
       {ladderInfo && <LadderInfo ladder={ladder} onClose={() => setLadderInfo(false)} />}
+      {lobby && <PvpLobby how={lobby} handle={profile.handle} loadout={{ rig: loadout.rig, neutrals: loadout.neutrals }} onClose={() => setLobby(null)}
+        onStart={(st) => { setLobby(null); onPlay({ mode: 'pvp', pvp: st }); }} />}
     </section>
   );
 }

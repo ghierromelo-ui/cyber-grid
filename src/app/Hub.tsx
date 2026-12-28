@@ -120,7 +120,8 @@ function claimInto(profile: Profile, id: string): { p: Profile; cred: number } {
   return { p, cred: c.cred };
 }
 
-function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Profile; save: (p: Profile) => void; onShop?: () => void }) {
+const MODE_CHIP: Record<string, string> = { ladder: 'Pulse Ladder', sandbox: 'Sandbox Link', breach: 'Firewall Breach', port: 'Port Direct', pvp: 'PvP' };
+function MissionCard({ m, profile, save, onShop, onMode }: { m: MissionDef; profile: Profile; save: (p: Profile) => void; onShop?: () => void; onMode?: (mode: NonNullable<MissionDef['mode']>) => void }) {
   const { st, rigs } = missionState(profile);
   const locked = tierLocked(m, rigs);
   const prog = Math.min(m.goal, st.progress[m.id] ?? 0);
@@ -130,6 +131,7 @@ function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Pro
   return (
     <li className={`mcard ${claimed ? 'claimed' : ready ? 'ready' : locked ? 'locked' : ''}`}>
       <div className="mc-main">
+        {m.mode && <span className={`m-mode mm-${m.mode}`}>{MODE_CHIP[m.mode]}</span>}
         <span className="m-text">{m.text}</span>
         {locked && <span className="m-lock">🔒 Needs {RIGS[m.needsRig!].name}</span>}
         {item && <span className="m-item">Exclusive: {item.name}</span>}
@@ -137,7 +139,9 @@ function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Pro
       </div>
       <div className="mc-side">
         <span className="m-prog">{prog}/{m.goal}</span>
-        {claimed ? <span className="m-done">✓ Claimed</span> : locked && onShop ? (
+        {claimed ? <span className="m-done">✓ Claimed</span> : !ready && m.mode && onMode ? (
+          <button className="m-unlock m-go" id={`go-${m.id}`} onClick={() => onMode(m.mode!)}>Play ›<small>+{m.reward}</small></button>
+        ) : locked && onShop ? (
           <button className="m-unlock" id={`unlock-${m.id}`} onClick={onShop}>Unlock<small>+{m.reward}</small></button>
         ) : (
           <button className={ready ? 'primary m-claim' : 'm-reward'} disabled={!ready} id={`claim-${m.id}`}
@@ -156,7 +160,7 @@ function MissionCard({ m, profile, save, onShop }: { m: MissionDef; profile: Pro
 }
 
 type MSub = 'daily' | 'weekly' | 'event';
-function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void; onShop: () => void; onTutorial?: () => void }) {
+function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial, onMode }: { profile: Profile; save: (p: Profile) => void; sub: MSub; setSub: (s: MSub) => void; onShop: () => void; onTutorial?: () => void; onMode: (mode: NonNullable<MissionDef['mode']>) => void }) {
   const ms = missionState(profile);
   const now = new Date();
   const days = 7 - ((now.getDay() + 6) % 7);
@@ -176,7 +180,7 @@ function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial }: { profi
     <div className="pg">
       <header className="pg-head">
         <h2>Missions</h2>
-        <p className="dim">Ten new dailies every day, eight weeklies and two events. Cred buys new Rigs and cosmetics.</p>
+        <p className="dim">Ten new dailies every day plus one for every mode, eight weeklies plus one per mode, and two events. Cred buys new Rigs and cosmetics.</p>
       </header>
       {!profile.tutorialReward && onTutorial && (
         <button type="button" className="tut-mission" id="tut-mission" onClick={onTutorial}>
@@ -212,7 +216,10 @@ function MissionsTab({ profile, save, sub, setSub, onShop, onTutorial }: { profi
             <span className="dim small">{claimedN}/{list.length} claimed · {sub === 'daily' ? `new dailies in ${hours} h` : `new weeklies in ${days} ${days === 1 ? 'day' : 'days'}`}</span>
             {readyNow.length > 1 && <button className="primary sm" id="claim-all" onClick={claimAll}>Claim all (+{readyNow.reduce((a, m) => a + m.reward, 0)})</button>}
           </div>
-          <ul className="mlist">{list.map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} />)}</ul>
+          <h3 className="m-sec">One for every mode</h3>
+          <ul className="mlist">{list.filter((m) => m.mode).map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} onMode={onMode} />)}</ul>
+          <h3 className="m-sec">{sub === 'daily' ? 'Dailies' : 'Weeklies'}</h3>
+          <ul className="mlist">{list.filter((m) => !m.mode).map((m) => <MissionCard key={m.id} m={m} profile={profile} save={save} />)}</ul>
         </>
       )}
     </div>
@@ -735,7 +742,8 @@ export function Hub(props: {
         </nav>
         <div className="screen" key={tab}>
           {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
-          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} onTutorial={props.onTutorial} />}
+          {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} onTutorial={props.onTutorial}
+            onMode={(m) => { props.save({ ...profile, mode: m as Profile['mode'] }); go('home'); }} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}
           {tab === 'shop' && <Shop profile={profile} save={props.save} cat={subs.shop} setCat={set('shop')} onCurrency={setCur} />}
           {tab === 'profile' && <ProfileTab profile={profile} save={props.save} mode={props.mode} saving={props.saving} status={props.status} onLogout={props.onLogout} sub={subs.profile} setSub={set('profile')} onShop={(c) => go('shop', c)} link={props.link} />}

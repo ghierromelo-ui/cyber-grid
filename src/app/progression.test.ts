@@ -9,7 +9,7 @@ import queueSchema from '../../schemas/timing-queue.schema.json';
 import itemSchema from '../../schemas/shop-item.schema.json';
 import walletSchema from '../../schemas/wallet.schema.json';
 import { credFor, dustFor, shardsFor } from './economy';
-import { EVENTS, FEATURED_EVENTS, WEEKLY_EVENTS, activeEvent, activeMissions, applyMatch, claim, featuredDaysLeft, featuredEvent, featuredWindow, isOffMeta, masteryBoost, weekKey } from './missions';
+import { EVENTS, FEATURED_EVENTS, WEEKLY_EVENTS, activeEvent, activeMissions, applyMatch, claim, featuredDaysLeft, featuredEvent, featuredWindow, isOffMeta, masteryBoost, setPvpAvailable, weekKey } from './missions';
 import { CATALOG, DEAL_OFF, dailyDeals, priceOf, entitlement, itemById, ownsRig, shopReduce, unlockedRigs, type Wallet } from './shop';
 
 const ajv = new Ajv2020({ allErrors: true });
@@ -112,10 +112,10 @@ describe('Cred economy', () => {
 describe('missions', () => {
   const now = new Date(2026, 11, 21);
   const sum = { rig: 'striker' as const, won: true, finished: true, stakes: 4, overclock: 2, fuses: 1, stasis: 0, detonations: 0, rewound: false, offMeta: true };
-  it('10 dailies + 8 weeklies, stable per date, never needing a locked Rig', () => {
+  it('10 dailies + 8 weeklies (plus one per mode), stable per date, never needing a locked Rig', () => {
     const a = activeMissions(now, ['striker', 'aegis']);
-    expect(a.daily).toHaveLength(10); expect(a.weekly).toHaveLength(8);
-    expect(new Set(a.daily.map((m) => m.id)).size).toBe(10);
+    expect(a.daily.filter((m) => !m.mode)).toHaveLength(10); expect(a.weekly.filter((m) => !m.mode)).toHaveLength(8);
+    expect(new Set(a.daily.map((m) => m.id)).size).toBe(a.daily.length);
     expect(activeMissions(now, ['striker', 'aegis'])).toEqual(a);
     expect([...a.daily, ...a.weekly].some((m) => m.needsRig)).toBe(false);
     expect(weekKey(now)).toBe('2026-12-21'); // a Monday
@@ -125,7 +125,7 @@ describe('missions', () => {
     const days = Array.from({ length: 40 }, (_, i) => new Date(2026, 11, 1 + i));
     const seen = new Set<string>();
     for (const d of days) { const st = applyMatch(undefined, big, d, ['striker', 'aegis']); for (const [id, n] of Object.entries(st.progress)) if (n > 0) seen.add(id); }
-    for (const id of ['d-ladder', 'd-power', 'd-high', 'd-big', 'd-striker']) expect(seen.has(id)).toBe(true);
+    for (const id of ['d-ladder-win', 'd-power', 'd-high', 'd-big', 'd-striker']) expect(seen.has(id)).toBe(true);
     expect(seen.has('d-aegis')).toBe(false);
     const st = applyMatch(undefined, { ...big, won: false, margin: -3 }, days[0], ['striker', 'aegis']);
     expect(Object.entries(st.progress).filter(([id, n]) => n > 0 && /ladder|big|striker/.test(id))).toEqual([]);
@@ -142,6 +142,24 @@ describe('missions', () => {
     const tomorrow = new Date(2026, 11, 22);
     const next = applyMatch(st, { ...sum, won: false, fuses: 0, offMeta: false, finished: false }, tomorrow, ['striker', 'aegis']);
     expect(next.claimed.filter((x) => x.startsWith('d-'))).toHaveLength(0);
+  });
+  it('mode missions: one per mode each day and week; Port Direct counts only toward Port Direct missions', () => {
+    const modes = (l: { mode?: string }[]) => l.filter((m) => m.mode).map((m) => m.mode).sort();
+    setPvpAvailable(false);
+    const a = activeMissions(now, ['striker', 'aegis']);
+    expect(modes(a.daily)).toEqual(['breach', 'ladder', 'port', 'sandbox']);
+    expect(modes(a.weekly)).toEqual(['breach', 'ladder', 'port', 'sandbox']);
+    setPvpAvailable(true);
+    const b = activeMissions(now, ['striker', 'aegis']);
+    expect(modes(b.daily)).toEqual(['breach', 'ladder', 'port', 'pvp', 'sandbox']);
+    const pvpDaily = b.daily.find((m) => m.mode === 'pvp')!;
+    expect(applyMatch(undefined, { ...sum, mode: 'pvp' }, now, ['striker', 'aegis']).progress[pvpDaily.id]).toBe(1);
+    const port = b.daily.find((m) => m.mode === 'port')!;
+    const st = applyMatch(undefined, { ...sum, mode: 'port' }, now, ['striker', 'aegis'], (m) => m.mode === 'port');
+    expect(st.progress[port.id]).toBe(1);
+    expect(Object.keys(st.progress).filter((id) => (st.progress[id] ?? 0) > 0)).toEqual(
+      [...b.daily, ...b.weekly].filter((m) => m.mode === 'port').map((m) => m.id));
+    setPvpAvailable(false);
   });
   it('off-meta needs 4 neutral cards no recommended deck runs', () => {
     expect(isOffMeta(PRESETS.striker)).toBe(false);

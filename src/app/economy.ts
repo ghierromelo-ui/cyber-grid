@@ -13,7 +13,7 @@ export const CRED = {
 /** Flux-Dust (shared upgrade material) per match. */
 export const DUST = { complete: 10, winPerStake: 5 } as const;
 
-export type RewardMode = 'ladder' | 'sandbox' | 'breach' | 'port';
+export type RewardMode = 'ladder' | 'sandbox' | 'breach' | 'port' | 'pvp';
 export interface CredLine { label: string; amount: number }
 
 /**

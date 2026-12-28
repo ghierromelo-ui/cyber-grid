@@ -63,7 +63,8 @@
                   "ladder",
                   "sandbox",
                   "breach",
-                  "port"
+                  "port",
+                  "pvp"
                 ],
                 "properties": {
                   "ladder": {
@@ -82,6 +83,11 @@
                     "maximum": 2
                   },
                   "port": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "pvp": {
                     "type": "number",
                     "minimum": 0,
                     "maximum": 2

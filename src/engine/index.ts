@@ -8,3 +8,4 @@ export * from './ai';
 export * from './tutorial';
 export * from './replay';
 export * from './passives';
+export * from './mirror';

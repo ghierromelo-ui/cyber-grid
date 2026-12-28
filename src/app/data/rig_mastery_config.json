@@ -12,7 +12,8 @@
           "ladder": 1,
           "breach": 1,
           "sandbox": 0.5,
-          "port": 0
+          "port": 0,
+          "pvp": 1.2
         }
       },
       "surges": {

@@ -111,6 +111,8 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       put(s, me, 'tick-lock', 5); put(s, me, 'pulse-1', 4); put(s, me, 'tick-lock', 9);
       s.turn = 2; expect(pw(s, 5)).toBe(2);
       s.turn = 3;
+      expect(pw(s, 5)).toBe(2); // linked, but not announced yet
+      for (const u of Object.values(s.units)) u.tbLinked = true; // resolve announces it on the board
       expect(pw(s, 5)).toBe(3);
       expect(pw(s, 9)).toBe(2); // alone
       expect(pw(s, 4)).toBe(2); // not a Time Module
@@ -123,7 +125,21 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       const a = run(s, me, [['hourglass-mine', 5]]).state;
       expect(unitAt(a, 5)).toBeNull(); // detonated the same turn
       expect(pw(a, 6)).toBe(2);
-      expect(fired(a, me, 'chrono.timeLink')).toBe(1);
+      expect(fired(a, me, 'chrono.timeLink')).toBeGreaterThanOrEqual(1);
+    });
+    it('CHRONO time link: the +1 lands visibly as its own event, and the timer speed-up is shown', () => {
+      const s = seat('chrono', me, 'striker');
+      s.turn = 3;
+      put(s, me, 'pulse-1', 4); put(s, them, 'pulse-3', 6);
+      const { events } = run(s, me, [['hourglass-mine', 5]]);
+      const link = events.find((e) => e.kind === 'passive' && e.text.startsWith('Temporal Buffer') && e.tiles.includes(5) && !e.badge)!;
+      expect(link).toBeTruthy();
+      const i = events.indexOf(link);
+      const before = events[i - 1].frame!.units, after = link.frame!.units;
+      const uid = Object.values(after).find((u) => u.tile === 5)!.uid;
+      expect(before[uid].tbLinked).toBeFalsy();
+      expect(after[uid].tbLinked).toBe(true);
+      expect(events.some((e) => e.kind === 'passive' && e.badge === '⧗ ticks ×2')).toBe(true);
     });
     it('CHRONO rewind: a close final-scan loss becomes a tie decided on tiles, once, stakes down', () => {
       const s = seat('chrono', me, 'striker');
@@ -148,6 +164,33 @@ for (const me of ['p1', 'p2'] as PlayerId[]) {
       const r = run(tie, me).state.result!; // 2 vs 3: a 1-point loss, but tiles 1-2
       expect(r.rewound).toBe(me);
       expect(r.winner).toBe(them);
+    });
+    it('every passive that changes no Power still shows a result on the board or meter (badge)', () => {
+      // AEGIS block
+      const ag = seat('aegis', me, 'striker');
+      put(ag, me, 'pulse-2', 4); put(ag, me, 'pulse-2', 2);
+      const blk = run(ag, me, [], [['arc-blade', 1]]).events.find((e) => /Hardened Kernel blocks/.test(e.text))!;
+      expect(blk.badge).toMatch(/blocked/);
+      // ZENITH bank: the frame carries the new Charge so the meter moves at the event
+      const z = seat('zenith', me, 'striker');
+      z.turn = 2; put(z, me, 'pulse-1', 1);
+      const ze = run(z, me).events;
+      const bank = ze.find((e) => /Visor Overcharge: \+1 Charge/.test(e.text))!;
+      expect(bank.badge).toMatch(/Charge/);
+      expect(bank.frame!.ps![me].charge).toBe(1);
+      expect(ze[ze.indexOf(bank) - 1].frame!.ps![me].charge).toBe(0);
+      // SALVAGE: an UNINSTALL by Garbage-Collect shows Buffer Recycle with the new Scrap Charge
+      const sv = seat('salvage', me, 'striker');
+      sv.turn = 3; put(sv, me, 'pulse-1', 1);
+      const se = run(sv, me, [['garbage-collect', 2]]).events;
+      const rec = se.find((e) => e.kind === 'passive' && /Buffer Recycle/.test(e.text))!;
+      expect(rec.badge).toMatch(/Scrap/);
+      expect(rec.frame!.ps![me].scrapCharges).toBe(1);
+      // STRIKER refund
+      const st = seat('striker', me, 'aegis');
+      st.turn = 2; put(st, me, 'pulse-1', 1); put(st, me, 'pulse-1', 2);
+      const ref = run(st, me, [['pulse-1', 3]]).events.find((e) => /Adrenaline Bus: first full line/.test(e.text))!;
+      expect(ref.badge).toBe('+1 Bandwidth next turn');
     });
   });
 }

@@ -93,6 +93,11 @@ export interface PowerBreakdown { total: number; lines: PowerLine[] }
  * opts.ignoreOngoingNegatives is used by the destruction check: ongoing
  * debuffs (Glitch-Mine, Giga-Core, Stasis) can push a unit to 0 but never destroy it.
  */
+/** CHRONO-07 Temporal Buffer: from Turn 3, a Time Module next to a friendly Module. Its +1 counts once resolve has announced it (u.tbLinked). */
+export function temporalLinked(s: MatchState, u: Unit): boolean {
+  return hasPassive(s, u.owner, 'chrono.timeLink') && s.turn >= 3 && tagsOf(u).includes('time') && friendlyNeighbours(s, u).length > 0;
+}
+
 export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNegatives?: boolean } = {}): PowerBreakdown {
   const lines: PowerLine[] = [];
   const og = ongoingOf(u, s);
@@ -128,7 +133,7 @@ export function powerBreakdown(s: MatchState, u: Unit, opts: { ignoreOngoingNega
   const relays = fr.filter((n) => ongoingOf(n, s) === 'sync' && syncPartner(s, n)?.uid === u.uid).length;
   if (relays) lines.push({ label: `Sync link${relays > 1 ? ` ×${relays}` : ''}`, amount: 2 * relays });
 
-  if (hasPassive(s, u.owner, 'chrono.timeLink') && s.turn >= 3 && tagsOf(u).includes('time') && fr.length) {
+  if (u.tbLinked && temporalLinked(s, u)) {
     lines.push({ label: 'Temporal Buffer', amount: 1 });
   }
   // Hardened Kernel: on the final turn, AEGIS-09's Modules on the centre cross that no enemy has debuffed get +1.

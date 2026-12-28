@@ -6,9 +6,9 @@
 import { adjacent, column, emptyAdjacent, enemyNeighbours, isLocked, mirrorTile, opponent, row, unitAt, unitsOf } from './board';
 import { FUSES, RIGS, fuseDef, moduleDef } from './content';
 import { countPassive, hasPassive } from './passives';
-import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, tileCounts, unitCost, unitName } from './power';
+import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, temporalLinked, tileCounts, unitCost, unitName } from './power';
 import { rollInt } from './rng';
-import type { Card, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
+import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, Unit } from './types';
 import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn } from './types';
 import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
@@ -16,8 +16,15 @@ export interface Resolution { state: MatchState; events: GameEvent[] }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 /** "You play" / "Rival plays". */
-const does = (p: PlayerId, verb: string) => (p === 'p1' ? `You ${verb}` : `Rival ${verb}s`);
-const ownerOf = (p: PlayerId) => (p === 'p1' ? 'your' : "Rival's");
+/**
+ * Whose eyes the narration is written for: 'You' is this seat, 'Rival' the other. 'p1' for every bot match;
+ * in PvP each player resolves the same turn with their own seat, so both read it from their side.
+ */
+let VIEW: PlayerId = 'p1';
+export function setViewer(p: PlayerId) { VIEW = p; }
+export const viewer = () => VIEW;
+const does = (p: PlayerId, verb: string) => (p === VIEW ? `You ${verb}` : `Rival ${verb}s`);
+const ownerOf = (p: PlayerId) => (p === VIEW ? 'your' : "Rival's");
 const whose = (u: Unit) => `${ownerOf(u.owner)} ${unitName(u)}`;
 const at = (u: Unit) => `${whose(u)} on tile ${u.tile}`;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -43,6 +50,11 @@ export interface ResolveOptions {
   /** UNINSTALL chosen while planning: the tile each player purges first (it is then free for their plays). */
   purge?: Partial<Record<PlayerId, TileId | null>>;
 }
+const framePlayers = (s: MatchState): Record<PlayerId, FramePlayer> => {
+  const f = (p: PlayerId): FramePlayer => ({ scanBoost: !!s.players[p].scanBoost, charge: s.players[p].charge ?? 0, scrapCharges: s.players[p].scrapCharges ?? 0 });
+  return { p1: f('p1'), p2: f('p2') };
+};
+
 export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, opts: ResolveOptions = {}): Resolution {
   const s = clone(input);
   upgrade(s);
@@ -57,11 +69,22 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       else if (e.kind === 'destroy' && lastHitBy.has(e.tiles[0])) e.from = lastHitBy.get(e.tiles[0]);
     }
     if (e.from != null && (e.kind === 'debuff' || e.kind === 'blocked')) lastHitBy.set(e.tiles[0], e.from);
-    if (opts.frames !== false) e.frame = { units: clone(s.units), tiles: clone(s.tiles), ...(s.players.p1.scanBoost || s.players.p2.scanBoost ? { scan: { p1: !!s.players.p1.scanBoost, p2: !!s.players.p2.scanBoost } } : {}) };
+    if (opts.frames !== false) e.frame = { units: clone(s.units), tiles: clone(s.tiles), ps: framePlayers(s), turn: s.turn };
     events.push(e);
   };
   const t = s.turn;
   const gone: Unit[] = []; // units removed this turn
+  /** FLUSH/UNINSTALL bookkeeping, then SALVAGE-04's Buffer Recycle shown as its own beat (free UNINSTALL, +1 Scrap Charge). */
+  const cycle = (p: PlayerId, kind: 'flush' | 'uninstall', tiles: TileId[], free = false) => {
+    const b = s.players[p].scrapCharges ?? 0;
+    noteCycle(s, p, kind);
+    const a = s.players[p].scrapCharges ?? 0;
+    if (a <= b && !free) return;
+    const who = p === VIEW ? 'your' : "Rival's";
+    emit({ kind: 'passive', text: `Buffer Recycle: ${[free && 'free UNINSTALL', a > b && `+1 Scrap Charge (${a}/${MAX_SCRAP_CHARGES})`].filter(Boolean).join(', ')}`, tiles, owner: p,
+      badge: [free && 'Free UNINSTALL', a > b && `♻ +1 Scrap · ${a}/${MAX_SCRAP_CHARGES}`].filter(Boolean).join(' · '),
+      detail: `SALVAGE-04's passive: ${free ? `${who} first UNINSTALL of the match cost 0 Bandwidth. ` : ''}${a > b ? `The ${kind.toUpperCase()} adds a Scrap Charge (${a} of ${MAX_SCRAP_CHARGES}). With 3 Charges on Turn 4 or 5, the first Purge or Cycle Module played gets +2 Power.` : 'Scrap Charges are already full.'}` });
+  };
   // Bandwidth each player leaves unspent this turn (Visor Overcharge banks it as a Charge).
   const unspent = {} as Record<PlayerId, number>;
   for (const p of PLAYERS) {
@@ -77,11 +100,12 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     const tile = opts.purge?.[p];
     if (tile == null || canUninstall(s, p, tile)) continue;
     const u = unitAt(s, tile)!;
-    if (uninstallCost(s, p) === 0) { s.players[p].freeUninstallUsed = true; countPassive(s, p, 'salvage.freeUninstall'); }
+    const free = uninstallCost(s, p) === 0;
+    if (free) { s.players[p].freeUninstallUsed = true; countPassive(s, p, 'salvage.freeUninstall'); }
     scrap(s, u);
-    noteCycle(s, p, 'uninstall');
     emit({ kind: 'purge', text: `${does(p, 'uninstall')} ${unitName(u)}`, tiles: [tile], owner: p,
-      detail: `${does(p, 'uninstall')} ${unitName(u)} from tile ${tile}: it goes to the scrap heap for good and the tile is free.${hasPassive(s, p, 'salvage.charges') ? ` Scrap Charges: ${s.players[p].scrapCharges ?? 0}/${MAX_SCRAP_CHARGES}.` : ''}` });
+      detail: `${does(p, 'uninstall')} ${unitName(u)} from tile ${tile}: it goes to the scrap heap for good and the tile is free.` });
+    cycle(p, 'uninstall', [tile], free);
   }
   const byTile = new Map<TileId, { p: PlayerId; play: Play; card: Card }[]>();
   for (const p of PLAYERS) {
@@ -133,7 +157,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       bounce(lose.p, lose.card);
       const wd = moduleDef(win.card.defId), ld = moduleDef(lose.card.defId);
       emit({ kind: 'collide', text: `Tile ${tile} clash: ${ownerOf(win.p)} ${wd.name} wins`, tiles: [tile], owner: win.p,
-        detail: `Both players picked tile ${tile}. ${cap(ownerOf(win.p))} ${wd.name} (cost ${wd.cost}) beats ${ownerOf(lose.p)} ${ld.name} (cost ${ld.cost}), which goes back to hand. ${lose.p === 'p1' ? 'You get' : 'Rival gets'} +${ld.cost} Bandwidth next turn.` });
+        detail: `Both players picked tile ${tile}. ${cap(ownerOf(win.p))} ${wd.name} (cost ${wd.cost}) beats ${ownerOf(lose.p)} ${ld.name} (cost ${ld.cost}), which goes back to hand. ${lose.p === VIEW ? 'You get' : 'Rival gets'} +${ld.cost} Bandwidth next turn.` });
     }
   }
 
@@ -144,7 +168,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     if (!hasPassive(s, target.owner, 'aegis.firstBlock') || ps.kernelUsed) return false;
     ps.kernelUsed = true;
     fired(target.owner, 'aegis.firstBlock');
-    emit({ kind: 'passive', text: `Hardened Kernel blocks ${source}`, tiles: [target.tile], owner: target.owner,
+    emit({ kind: 'passive', text: `Hardened Kernel blocks ${source}`, tiles: [target.tile], owner: target.owner, badge: `🛡 ${source} blocked`,
       detail: `AEGIS-09's passive cancels the first enemy debuff or Stasis each match: ${at(target)} is untouched.` });
     return true;
   };
@@ -198,7 +222,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   const weakestOther = (u: Unit) => unitsOf(s, u.owner)
     .filter((x) => x.uid !== u.uid && x.kind === 'module' && !inStasis(s, x) && ongoingOf(x, s) !== 'wall' && !FUSES.some((f) => f.rig === s.players[u.owner].rig && (f.pieces as readonly string[]).includes(x.defId)))
     .sort((a, b) => power(s, a) - power(s, b) || a.tile - b.tile)[0];
-  const mine = (p: PlayerId, a: string, b: string) => (p === 'p1' ? a : b);
+  const mine = (p: PlayerId, a: string, b: string) => (p === VIEW ? a : b);
   /** ZENITH-05: spend every stored Charge, returning how many. */
   const spendCharge = (p: PlayerId) => {
     const c = s.players[p].charge ?? 0;
@@ -232,7 +256,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       }
       case 'scout':
         p.extraDrawNext++;
-        emit({ kind: 'info', text: `${name}: +1 draw next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} scouts ahead: ${u.owner === 'p1' ? 'you draw' : 'Rival draws'} an extra card next turn.` });
+        emit({ kind: 'info', text: `${name}: +1 draw next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} scouts ahead: ${u.owner === VIEW ? 'you draw' : 'Rival draws'} an extra card next turn.` });
         break;
       case 'virus': {
         const pool = unitsOf(s, opponent(u.owner)).filter((e) => !isUndebuffable(s, e)).sort((a, b) => a.tile - b.tile);
@@ -241,7 +265,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       }
       case 'ocmod':
         p.bonusBandwidthNext++;
-        emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} charges up: ${u.owner === 'p1' ? 'you have' : 'Rival has'} 1 extra Bandwidth next turn.` });
+        emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} charges up: ${u.owner === VIEW ? 'you have' : 'Rival has'} 1 extra Bandwidth next turn.` });
         break;
       case 'emp':
         for (const e of enemyNeighbours(s, u)) {
@@ -295,9 +319,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const v = weakestOther(u);
         if (v && power(s, v) <= 2) {
           scrap(s, v);
-          noteCycle(s, u.owner, 'uninstall');
           emit({ kind: 'purge', text: `${name} uninstalls ${unitName(v)}`, tiles: [v.tile], owner: u.owner,
             detail: `${cap(whose(u))} clears ${at(v)} to the scrap heap; the tile is free again.` });
+          cycle(u.owner, 'uninstall', [v.tile]);
         }
         // Cap: SALVAGE effects give at most +1 bonus Bandwidth per turn.
         if (p.effectBonusTurn !== t) {
@@ -315,9 +339,9 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const [got] = p.deck.splice(i < 0 ? 0 : i, 1);
         if (!moduleDef(out.defId).token) p.deck.push(out);
         p.hand.push(got);
-        noteCycle(s, u.owner, 'flush');
         emit({ kind: 'info', text: `${name} cycles a card`, tiles: [u.tile], owner: u.owner,
-          detail: u.owner === 'p1' ? `Hot-Patch sends your ${moduleDef(out.defId).name} to the bottom of your deck and draws ${moduleDef(got.defId).name}.` : 'Rival Hot-Patches a card in hand for a new one.' });
+          detail: u.owner === VIEW ? `Hot-Patch sends your ${moduleDef(out.defId).name} to the bottom of your deck and draws ${moduleDef(got.defId).name}.` : 'Rival Hot-Patches a card in hand for a new one.' });
+        cycle(u.owner, 'flush', [u.tile]);
         break;
       }
       case 'corrupt': {
@@ -335,7 +359,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         const id = HOT_SWAP_POOL[rollInt(s, HOT_SWAP_POOL.length)];
         p.hand.push({ uid: `rr${++s.uidCounter}`, defId: id });
         emit({ kind: 'info', text: `${name} reroutes a Module to hand`, tiles: [u.tile], owner: u.owner,
-          detail: u.owner === 'p1' ? `Reroute-Cache adds ${moduleDef(id).name} to your hand (random from the Hot-Swap pool).` : 'Rival adds a random Hot-Swap Module to their hand.' });
+          detail: u.owner === VIEW ? `Reroute-Cache adds ${moduleDef(id).name} to your hand (random from the Hot-Swap pool).` : 'Rival adds a random Hot-Swap Module to their hand.' });
         break;
       }
       case 'ghost': {
@@ -496,11 +520,22 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   for (const [tile, f] of fuseActs) { actor = tile; f(); }
   actor = null;
   if (fused.length) destroyCheck(s, emit, gone);
+  announceTemporal(s, emit, fired);
 
   // ── 4. Timers: every delayed effect ticks down; at 0 it fires ──
   if (s.queue!.length) {
     emit({ kind: 'step', text: 'Timers', tiles: [] });
     const keep: QueueEntry[] = [];
+    // Temporal Buffer: timers next to a friendly Module tick twice. Shown once per player before they tick.
+    const doubled = (q: QueueEntry) => hasPassive(s, q.owner, 'chrono.timeLink') && t >= 3 &&
+      adjacent(q.tile).some((a) => { const n = unitAt(s, a); return !!n && n.owner === q.owner; });
+    const fast = new Set(s.queue!.filter(doubled));
+    for (const p of PLAYERS) {
+      const qs = [...fast].filter((q) => q.owner === p);
+      if (!qs.length) continue;
+      emit({ kind: 'passive', text: 'Temporal Buffer: timers tick twice', tiles: [...new Set(qs.map((q) => q.tile))], owner: p, badge: '⧗ ticks ×2',
+        detail: `CHRONO-07's passive: ${p === VIEW ? 'your' : "Rival's"} timer${qs.length > 1 ? 's' : ''} on tile ${[...new Set(qs.map((q) => q.tile))].join(', ')} ${qs.length > 1 ? 'sit' : 'sits'} next to a friendly Module, so ${qs.length > 1 ? 'they count' : 'it counts'} down 2 this turn instead of 1.` });
+    }
     for (const q of s.queue!.slice()) {
       const src = q.unit ? s.units[q.unit] : null;
       if (q.kind === 'mine') {
@@ -508,8 +543,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         if (src.ongoingDisabled) { emit({ kind: 'info', text: 'Hourglass-Mine defused', tiles: [q.tile], owner: q.owner }); continue; }
         if (inStasis(s, src)) { keep.push(q); emit({ kind: 'timer', text: 'Hourglass-Mine is frozen in Stasis', tiles: [q.tile], owner: q.owner }); continue; }
       }
-      const buffered = hasPassive(s, q.owner, 'chrono.timeLink') && t >= 3 &&
-        adjacent(q.tile).some((a) => { const n = unitAt(s, a); return !!n && n.owner === q.owner; });
+      const buffered = fast.has(q);
       q.ticks -= buffered ? 2 : 1;
       actor = q.tile;
       if (buffered) fired(q.owner, 'chrono.timeLink');
@@ -523,7 +557,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
           if (s.units[h.uid] && applyDelta(h, -q.power, 'Hourglass-Mine')) {
             const victim = s.players[h.owner];
             victim.slowNext = true; victim.delayed = true;
-            emit({ kind: 'stasis', text: `${cap(whose(h))} is Slowed`, tiles: [h.tile], owner: h.owner, detail: `Slowed: ${h.owner === 'p1' ? 'your' : "Rival's"} On-Reveals resolve last next turn.` });
+            emit({ kind: 'stasis', text: `${cap(whose(h))} is Slowed`, tiles: [h.tile], owner: h.owner, detail: `Slowed: ${h.owner === VIEW ? 'your' : "Rival's"} On-Reveals resolve last next turn.` });
           }
         }
         if (src && s.units[src.uid]) removeUnit(s, src, null);
@@ -550,8 +584,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       ps.busUsed = true;
       ps.bonusBandwidthNext++;
       fired(p, 'striker.refund');
-      emit({ kind: 'passive', text: `Adrenaline Bus: ${fusedNow ? 'first Chain-Fuse' : 'first full line'}, +1 Bandwidth next turn`, tiles: line ? [...line] : fused.filter((f) => f.owner === p).map((f) => f.tile), owner: p,
-        detail: `STRIKER-01's passive: ${p === 'p1' ? 'you' : 'Rival'} ${fusedNow ? 'landed a Chain-Fuse' : `${p === 'p1' ? 'hold' : 'holds'} a full line on tiles ${line!.join('-')}`} for the first time, so ${p === 'p1' ? 'you get' : 'Rival gets'} 1 extra Bandwidth next turn. Once per match.` });
+      emit({ kind: 'passive', text: `Adrenaline Bus: ${fusedNow ? 'first Chain-Fuse' : 'first full line'}, +1 Bandwidth next turn`, tiles: line ? [...line] : fused.filter((f) => f.owner === p).map((f) => f.tile), owner: p, badge: '+1 Bandwidth next turn',
+        detail: `STRIKER-01's passive: ${p === VIEW ? 'you' : 'Rival'} ${fusedNow ? 'landed a Chain-Fuse' : `${p === VIEW ? 'hold' : 'holds'} a full line on tiles ${line!.join('-')}`} for the first time, so ${p === VIEW ? 'you get' : 'Rival gets'} 1 extra Bandwidth next turn. Once per match.` });
     }
   }
 
@@ -563,7 +597,6 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     const DERIVED: [string, string, string][] = [
       ['Adrenaline Bus', 'striker.finalBoost', 'Blades and Pulses surge'],
       ['Hardened Kernel', 'aegis.intact', 'untouched centre cross'],
-      ['Temporal Buffer', 'chrono.timeLink', 'linked Time Modules'],
       ['Visor Overcharge', 'zenith.focus', 'stored Charge'],
     ];
     for (const p of PLAYERS) for (const [label, clause, what] of DERIVED) {
@@ -592,7 +625,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const outcome = winner === 'draw' ? 'a draw' : winner === loser ? `a win on tiles (${tc[loser]}–${tc[opponent(loser)]})` : `still a loss on tiles (${tc[loser]}–${tc[opponent(loser)]})`;
       emit({ kind: 'rewind', text: `Temporal Buffer! ${does(loser, 'rewind')} the final scan`,
         tiles: TILES.filter((x) => s.tiles[x].unit && s.units[s.tiles[x].unit!].owner === loser), owner: loser,
-        detail: `CHRONO-07's passive: ${loser === 'p1' ? 'you were' : 'Rival was'} losing by only ${margin} Power, so the scan becomes a tie decided on tiles held: ${outcome}${stakesDown ? `. Stakes drop to ${s.stakes}x` : ''}.` });
+        detail: `CHRONO-07's passive: ${loser === VIEW ? 'you were' : 'Rival was'} losing by only ${margin} Power, so the scan becomes a tie decided on tiles held: ${outcome}${stakesDown ? `. Stakes drop to ${s.stakes}x` : ''}.` });
     }
     s.phase = 'ended';
     s.result = r;
@@ -604,10 +637,11 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       if (!hasPassive(s, p, 'zenith.bank') || unspent[p] <= 0 || (ps.charge ?? 0) >= MAX_CHARGE) continue;
       ps.charge = (ps.charge ?? 0) + 1;
       fired(p, 'zenith.bank');
-      emit({ kind: 'passive', text: `Visor Overcharge: +1 Charge (${ps.charge}/${MAX_CHARGE})`, tiles: [], owner: p,
-        detail: `ZENITH-05's passive: ${p === 'p1' ? 'you' : 'Rival'} left ${unspent[p]} Bandwidth unspent, so it becomes a Charge (${ps.charge} of ${MAX_CHARGE}). On the final turn each Charge held is +1 Power on the biggest Beam Module.` });
+      emit({ kind: 'passive', text: `Visor Overcharge: +1 Charge (${ps.charge}/${MAX_CHARGE})`, tiles: [], owner: p, badge: `⚡ +1 Charge · ${ps.charge}/${MAX_CHARGE}`,
+        detail: `ZENITH-05's passive: ${p === VIEW ? 'you' : 'Rival'} left ${unspent[p]} Bandwidth unspent, so it becomes a Charge (${ps.charge} of ${MAX_CHARGE}). On the final turn each Charge held is +1 Power on the biggest Beam Module.` });
     }
     s.turn = t + 1;
+    announceTemporal(s, emit, fired);
     const fluxDraw = s.turn === lastTurn(s) && !isOverclocked(s);
     // Final turn: the stakes double once more (not an Overclock; Flux-Capacitor ignores it).
     if (s.turn === lastTurn(s) && s.rules?.finalDouble !== false && !s.finalDoubled) {
@@ -628,6 +662,23 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     }
   }
   return { state: s, events };
+}
+
+/**
+ * CHRONO-07 Temporal Buffer: Time Modules that have just become linked (Turn 3+, a friendly neighbour) get their
+ * +1 now, as their own event, so the Power visibly lands; ones no longer linked lose the flag quietly.
+ */
+function announceTemporal(s: MatchState, emit: (e: GameEvent) => void, fired: (p: PlayerId, c: string) => void) {
+  for (const p of PLAYERS) {
+    const now = unitsOf(s, p).filter((u) => temporalLinked(s, u)).sort((a, b) => a.tile - b.tile);
+    for (const u of unitsOf(s, p)) if (u.tbLinked && !temporalLinked(s, u)) u.tbLinked = false;
+    const fresh = now.filter((u) => !u.tbLinked);
+    if (!fresh.length) continue;
+    for (const u of fresh) { u.tbLinked = true; fired(p, 'chrono.timeLink'); }
+    const names = fresh.map((u) => `${unitName(u)} (tile ${u.tile})`).join(', ');
+    emit({ kind: 'passive', text: `Temporal Buffer: ${fresh.length > 1 ? `${fresh.length} Time Modules` : unitName(fresh[0])} +1`, tiles: fresh.map((u) => u.tile), owner: p,
+      detail: `CHRONO-07's passive: from Turn 3, a Time Module next to a friendly Module gets +1 Power and its timers tick twice as fast. ${p === VIEW ? 'Your' : "Rival's"} ${names} ${fresh.length > 1 ? 'are' : 'is'} now linked: +1 Power each.` });
+  }
 }
 
 /**
@@ -672,8 +723,8 @@ function chainLink(s: MatchState, p: PlayerId, emit: (e: GameEvent) => void) {
   ps.deck.unshift(ps.deck.splice(i, 1)[0]);
   const tel = s.telemetry!;
   (tel.links ??= { p1: 0, p2: 0 })[p]++;
-  emit({ kind: 'info', text: `Chain-Link: ${p === 'p1' ? 'you draw' : 'Rival draws'} ${p === 'p1' ? moduleDef(l.piece).name : 'the last piece'}`, tiles: [...l.line], owner: p,
-    detail: `${p === 'p1' ? 'You have' : 'Rival has'} ${l.have === 2 ? 'two pieces' : 'a piece'} of ${fuseDef(l.fuseId).name} on tiles ${l.line.join('-')} with room for the rest, so this turn's draw is a missing piece${p === 'p1' ? `, ${moduleDef(l.piece).name}` : ''}. Fill the line with all three pieces to Chain-Fuse.` });
+  emit({ kind: 'info', text: `Chain-Link: ${p === VIEW ? 'you draw' : 'Rival draws'} ${p === VIEW ? moduleDef(l.piece).name : 'the last piece'}`, tiles: [...l.line], owner: p,
+    detail: `${p === VIEW ? 'You have' : 'Rival has'} ${l.have === 2 ? 'two pieces' : 'a piece'} of ${fuseDef(l.fuseId).name} on tiles ${l.line.join('-')} with room for the rest, so this turn's draw is a missing piece${p === VIEW ? `, ${moduleDef(l.piece).name}` : ''}. Fill the line with all three pieces to Chain-Fuse.` });
 }
 
 /** Event kinds that one card does to another: these carry the attacker's tile in `from`. */

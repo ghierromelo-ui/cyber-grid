@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRESETS, type ReplayLog, type RigId } from '../engine';
 import type { CredLine, MatchSummary } from './economy';
-import { applyMatch, type MissionState } from './missions';
+import { applyMatch, type MissionDef, type MissionState } from './missions';
 import { looksOf, unlockedRigs, type EquipSlot, type Looks, type Wallet } from './shop';
 import { paintById } from './paints';
 import { masterSkin, visorFits } from './cosmetics';
@@ -137,7 +137,7 @@ export function newProfile(handle: string, botName: string, rig: RigId, tagline 
 export const newLoadoutId = uid;
 
 /** countMissions: false for Port Direct practice, which never advances missions. */
-export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now = new Date(), countMissions = true): Profile {
+export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now = new Date(), countMissions: boolean | ((m: MissionDef) => boolean) = true): Profile {
   const st = { ...p.stats, matches: p.stats.matches + 1, fuses: p.stats.fuses + h.fuses };
   if (h.outcome === 'win') { st.wins++; st.streak = Math.max(1, st.streak + 1); }
   else if (h.outcome === 'loss') { st.losses++; st.streak = Math.min(-1, st.streak - 1); }
@@ -152,7 +152,7 @@ export function recordMatch(p: Profile, h: HistoryEntry, sum?: MatchSummary, now
       rewinds: r.rewinds + (sum.rewound ? 1 : 0), stasis: r.stasis + sum.stasis, detonations: r.detonations + sum.detonations,
     };
   }
-  const missions = sum && countMissions ? applyMatch(p.missions, sum, now, rigsOf(p)) : p.missions;
+  const missions = sum && countMissions ? applyMatch(p.missions, sum, now, rigsOf(p), typeof countMissions === 'function' ? countMissions : undefined) : p.missions;
   return { ...p, cred: Math.max(0, p.cred + h.cred), stats: st, rigStats, missions, history: JSON.parse(JSON.stringify(history)) };
 }
 

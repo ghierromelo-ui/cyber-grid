@@ -111,6 +111,8 @@ export interface Unit {
   echoed?: boolean;
   /** Phase-Echo: the Module it repeats (base Power = 75% of that Module's printed Power). */
   echoOf?: string;
+  /** CHRONO-07 Temporal Buffer: its +1 counts once announced on the board (set and cleared by resolve). */
+  tbLinked?: boolean;
 }
 
 /** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
@@ -270,13 +272,17 @@ export interface GameEvent {
   /** The tile of the card that caused this (attacker or source), when it is on the grid. */
   from?: TileId;
   /** Board after this event (units + tiles), for frame-by-frame playback. */
-  frame?: { units: Record<string, Unit>; tiles: Record<TileId, Tile>; scan?: Record<PlayerId, boolean> };
+  frame?: { units: Record<string, Unit>; tiles: Record<TileId, Tile>; ps?: Record<PlayerId, FramePlayer>; turn?: number };
+  /** Passive events: a short result shown on the tiles (or the player's meter) once the cut-in clears, e.g. "+1 Bandwidth next turn". */
+  badge?: string;
 }
+/** The per-player counters a playback frame carries, so meters and final-scan bonuses move with the events. */
+export interface FramePlayer { scanBoost: boolean; charge: number; scrapCharges: number }
 
 /** The board as it was at an event, for playback: units, tiles and whether the final-scan bonuses count yet. */
 export function frameState(before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState {
-  const players = f.scan ? { p1: { ...before.players.p1, scanBoost: f.scan.p1 }, p2: { ...before.players.p2, scanBoost: f.scan.p2 } } : before.players;
-  return { ...before, units: f.units, tiles: f.tiles, players };
+  const players = f.ps ? { p1: { ...before.players.p1, ...f.ps.p1 }, p2: { ...before.players.p2, ...f.ps.p2 } } : before.players;
+  return { ...before, units: f.units, tiles: f.tiles, players, turn: f.turn ?? before.turn };
 }
 
 export const TILES: TileId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];

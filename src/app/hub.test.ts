@@ -192,11 +192,13 @@ describe('settling a match', () => {
     const a = settleMatch(p, x, now).profile;
     expect(a.fuseStats).toEqual({ 'aegis:rail-beam': { n: 1, won: 1 } });
   });
-  it('Port Direct pays no Cred, Dust or Shards and does not advance missions', () => {
+  it('Port Direct pays no Cred, Dust or Shards and advances only Port Direct missions', () => {
     const { p, x } = ctx('port', res('p1', 8));
     const { profile, report } = settleMatch(p, x, now);
     expect([report.credTotal, report.dust, report.shards]).toEqual([0, 0, undefined]);
-    expect(profile.missions).toBeUndefined();
+    const moved = Object.entries(profile.missions?.progress ?? {}).filter(([, n]) => n > 0).map(([id]) => id);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((id) => /^[dw]-port-/.test(id))).toBe(true);
   });
   it('Breach pays the node bounty once per week', () => {
     const node = breachNodes(now)[0];

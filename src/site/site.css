@@ -343,3 +343,6 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
 .s-event small { font-size: 13px; }
 @media (max-width: 900px) { .s-events { grid-template-columns: 1fr; } }
 .s-event.r-striker .s-event-art img { object-position: 80% 30%; }
+.s-tabs { display: flex; justify-content: center; gap: 8px; margin: 0 auto 14px; }
+.s-tabs button { padding: 9px 18px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel); color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.s-tabs button.on { background: linear-gradient(90deg, #3dffc5, #ff3f86); color: #05061a; border-color: transparent; }

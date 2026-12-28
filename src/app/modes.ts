@@ -2,7 +2,7 @@
 import { RIGS, type MatchRules, type RigId } from '../engine';
 import { weekKey } from './missions';
 
-export type ModeId = 'ladder' | 'sandbox' | 'breach' | 'port';
+export type ModeId = 'ladder' | 'sandbox' | 'breach' | 'port' | 'pvp';
 export interface ModeDef { id: ModeId; name: string; kicker: string; blurb: string; rewards: string }
 export const MODES: ModeDef[] = [
   { id: 'ladder', name: 'Pulse Ladder', kicker: 'Ranked',
@@ -17,6 +17,9 @@ export const MODES: ModeDef[] = [
   { id: 'port', name: 'Port Direct', kicker: 'Custom lobby',
     blurb: 'Set the rules, pick the Rival, share a port code so a friend can run the same match.',
     rewards: 'Sync-Bits only (practice)' },
+  { id: 'pvp', name: 'Live PvP', kicker: 'Player vs player',
+    blurb: 'Real players, simultaneous turns. Quick Match for PvP Rating, or challenge a friend with a code.',
+    rewards: 'PvP Rating, Cred, Sync-Bits, Flux-Dust' },
 ];
 export const modeDef = (id: ModeId) => MODES.find((m) => m.id === id)!;
 

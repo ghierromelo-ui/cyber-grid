@@ -3,8 +3,8 @@ import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
-  abortStakes, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
-  frameState, type Card, type GameEvent, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
+  abortStakes, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  frameState, type Card, type GameEvent, type Loadout, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { Bot, type BotAction, type Mood } from './Bot';
@@ -14,6 +14,8 @@ import { TutorialCoach } from './TutorialCoach';
 import { CardFace, UnitFace, describeDef } from './CardView';
 import { Guide } from './Guide';
 import { CutIn, Feed, FuseCine, HOLD, type FeedTurn } from './BattleFx';
+import { eventsToView, startLockstep, step as lockStep, toView, type Lockstep } from './pvpSync';
+import { act as pvpAct, allActions, claimForfeit, getMatch, ping as pvpPing, report as pvpReportApi, type PvpAction, type PvpKind, type PvpMatch } from '../net/pvp';
 import type { Report } from './settle';
 import { RewardReport } from './Rewards';
 import type { ModeId } from './modes';
@@ -51,12 +53,31 @@ const CUTIN_MS = 4000;
 const RECAP_KINDS = new Set<GameEvent['kind']>(['place', 'collide', 'bounce', 'buff', 'debuff', 'blocked', 'lock', 'disable', 'fuse', 'destroy', 'stasis', 'detonate', 'echo', 'rewind', 'passive', 'purge']);
 interface Recap { turn: number; before: { p1: number; p2: number }; after: { p1: number; p2: number }; lines: GameEvent[] }
 /** SALVAGE-04's Scrap Charges (0-3). */
-function ScrapMeter({ n }: { n: number }) {
-  return <span className={`scrapm ${n >= 3 ? 'full' : ''}`} role="img" aria-label={`Scrap Charges ${n} of 3`} title={`Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one`}>♻{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>;
+/** A meter changed by a passive: it bumps, and the passive's result floats beside it (in playback and while planning, e.g. a FLUSH). */
+interface MeterFx { badge?: string }
+function useMeterPop(n: number) {
+  const last = useRef(n);
+  const [pop, setPop] = useState<{ d: number; k: number } | null>(null);
+  useEffect(() => {
+    if (n === last.current) return;
+    setPop({ d: n - last.current, k: Date.now() }); last.current = n;
+    const id = setTimeout(() => setPop(null), 3500);
+    return () => clearTimeout(id);
+  }, [n]);
+  return pop;
 }
-function ChargeMeter({ n }: { n: number }) {
-  return <span className={`scrapm zchg ${n >= 3 ? 'full' : ''}`} role="img" aria-label={`Charges ${n} of 3`} title={`Charges ${n}/3: end a turn with Bandwidth unspent to add one`}>⚡{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>;
+function Meter({ n, fx, kind }: { n: number; fx?: MeterFx; kind: 'scrap' | 'charge' }) {
+  const pop = useMeterPop(n);
+  const scrap = kind === 'scrap';
+  const text = fx?.badge ?? (pop ? `${pop.d > 0 ? '+' : ''}${pop.d} ${scrap ? 'Scrap' : 'Charge'} · ${n}/3` : null);
+  return <span key={pop?.k ?? 0} className={`scrapm ${scrap ? '' : 'zchg'} ${n >= 3 ? 'full' : ''} ${pop ? 'bump' : ''}`} role="img" aria-label={`${scrap ? 'Scrap Charges' : 'Charges'} ${n} of 3`}
+    title={scrap ? `Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one` : `Charges ${n}/3: end a turn with Bandwidth unspent to add one`}>
+    {scrap ? '♻' : '⚡'}{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}
+    {text && <b className={`meterpop ${pop && pop.d < 0 ? 'down' : ''}`}>{text}</b>}
+  </span>;
 }
+const ScrapMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="scrap" />;
+const ChargeMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="charge" />;
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Plain words for who is ahead. */
 function leadText(p1: number, p2: number, opening = false, last = MAX_TURNS) {
@@ -112,7 +133,10 @@ export interface MatchProps {
   /** Settle the match; returns what was earned, for the result screen. */
   onFinish: (r: MatchResult, fuses: number, log?: ReplayLog, tel?: MatchState['telemetry'], rival?: RigId) => Report | undefined;
   onRematch: () => void; onExit: () => void; rematchLabel?: string;
+  /** Live PvP: the server match and this player's canonical seat. Turns come from the shared action log, not a bot. */
+  pvp?: PvpSeat;
 }
+export interface PvpSeat { id: string; seat: PlayerId; rivalName: string; ranked: boolean; seed: number; p1: Loadout; p2: Loadout }
 
 export function MatchScreen(props: MatchProps) {
   const { match, setMatch, tutorial } = props;
@@ -165,7 +189,7 @@ export function MatchScreen(props: MatchProps) {
   const dragRef = useRef<{ uid: string; x0: number; y0: number; active: boolean } | null>(null);
   // ── Presentation state (VFX, intro, banners) ──
   // Matchmaking screen first (not in the tutorial), then straight into the match.
-  const [searching, setSearching] = useState(!tutorial);
+  const [searching, setSearching] = useState(!tutorial && !props.pvp); // PvP: the lobby already found the Rival
   const intro = searching;
   const [turnFx, setTurnFx] = useState<number | null>(null);
   /** How long one event stays up at the chosen speed (pop-ups fade out at the end of it). */
@@ -190,7 +214,12 @@ export function MatchScreen(props: MatchProps) {
 
   const me = match.players.p1;
   const rival = match.players.p2;
-  const planning = match.phase === 'planning' && !playback && !intro && !recap;
+  const pvp = props.pvp;
+  // PvP: after locking in, the turn is sent and waits for the Rival's; nothing more to plan.
+  const [lockedTurn, setLockedTurn] = useState(0);
+  const [pvpReady, setPvpReady] = useState(!pvp);
+  const pvpWaiting = !!pvp && lockedTurn === match.turn && match.phase === 'planning' && !playback;
+  const planning = match.phase === 'planning' && !playback && !intro && !recap && pvpReady && !pvpWaiting;
   // Stickers belong to one turn: drop them when the next turn's planning starts.
   useEffect(() => { if (!planning) { setArming(null); setEmoteOpen(false); } }, [planning]);
   useEffect(() => { setPins([]); }, [match.turn]);
@@ -263,7 +292,7 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Rival plans (hidden) and may Overclock at the start of each planning phase ──
   useEffect(() => {
-    if (match.phase !== 'planning' || playback || recap) return;
+    if (props.pvp || match.phase !== 'planning' || playback || recap) return;
     if (aiPlan.current.turn !== match.turn) {
       let plays: Play[], aiPurge: TileId | null = null;
       // The Rival may FLUSH first (hidden: it only changes its own hand); plan on the new hand.
@@ -296,7 +325,7 @@ export function MatchScreen(props: MatchProps) {
 
   // ── Rival answers the player's Overclock ──
   useEffect(() => {
-    if (match.phase !== 'overclock-response' || match.pendingRaiseBy !== 'p1') return;
+    if (props.pvp || match.phase !== 'overclock-response' || match.pendingRaiseBy !== 'p1') return;
     const id = setTimeout(() => {
       const accept = tutorial || aiAcceptsOverclock(match, 'p2');
       const next = answerOverclock(match, accept);
@@ -329,6 +358,14 @@ export function MatchScreen(props: MatchProps) {
   const lockIn = useCallback(() => {
     if (match.phase !== 'planning' || playback) return;
     if (tutorial && !tutorialReady) return;
+    if (props.pvp) {
+      if (lockedTurn === match.turn) return;
+      setLockedTurn(match.turn);
+      setSelected(null); setCryoFor(null); setInspect(null);
+      audio.sfx('lock');
+      void pvpSend('turn', { plays: plan.map((x) => ({ ...x })), u: purge }).then(() => pvpRefresh());
+      return;
+    }
     const u: Partial<Record<PlayerId, TileId>> = {};
     if (purge !== null) u.p1 = purge;
     if (aiPlan.current.purge !== null) u.p2 = aiPlan.current.purge;
@@ -340,7 +377,106 @@ export function MatchScreen(props: MatchProps) {
     audio.sfx('lock'); audio.sfx('reveal');
     setRevealFx((n) => n + 1);
     if (tutorial) setStepIdx((i) => i + 1);
-  }, [match, playback, plan, tutorial, tutorialReady, purge]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match, playback, plan, tutorial, tutorialReady, purge, lockedTurn]);
+
+  // ── Live PvP: the shared action log drives the match ──
+  const lsRef = useRef<Lockstep | null>(null);
+  const seenActs = useRef(new Map<number, PvpAction>());
+  const pbRef = useRef<Playback | null>(null);
+  pbRef.current = playback;
+  const [rivalIdle, setRivalIdle] = useState(0);
+  const [pvpResult, setPvpResult] = useState<PvpMatch | null>(null);
+  const [netNote, setNetNote] = useState<string | null>(null);
+  async function pvpSend(kind: PvpKind, payload: Record<string, unknown> = {}) {
+    if (!pvp) return;
+    try { await pvpAct(pvp.id, kind, match.turn, payload); setNetNote(null); }
+    catch (e) { setNetNote(`Connection problem: ${(e as Error).message}. Retrying…`); if (kind === 'turn') setLockedTurn(0); }
+  }
+  /** Apply what the log allows now; a resolved turn starts its playback. */
+  const pvpPump = useCallback(() => {
+    if (!pvp || !lsRef.current || pbRef.current) return;
+    const r = lockStep(lsRef.current, [...seenActs.current.values()], pvp.seat);
+    lsRef.current = r.ls;
+    if (r.resolved) {
+      const before = toView(r.resolved.before, pvp.seat), after = toView(r.resolved.after, pvp.seat);
+      const events = eventsToView(r.resolved.events, pvp.seat);
+      fuseCount.current += events.filter((e) => e.kind === 'fuse' && e.owner === 'p1').length;
+      setPlan([]); setSelected(null); setCryoFor(null); setInspect(null); setPurge(null);
+      setMatch(before);
+      setPlayback({ before, after, events: withPayoffs(before, events), idx: 0 });
+      audio.sfx('reveal');
+      setRevealFx((n) => n + 1);
+    } else if (r.changed) setMatch(toView(r.ls.canon, pvp.seat));
+  }, [pvp, setMatch]);
+  const pvpRefresh = useCallback(async () => {
+    if (!pvp) return;
+    for (const a of await allActions(pvp.id)) seenActs.current.set(a.seq, a);
+    pvpPump();
+  }, [pvp, pvpPump]);
+  // Join (or rejoin after a reload): rebuild the match from the seed and every action so far, without playback.
+  useEffect(() => {
+    if (!pvp) return;
+    let off = false;
+    (async () => {
+      let ls = startLockstep(createMatch(pvp.seed, pvp.p1, pvp.p2, undefined, undefined, true));
+      const acts = await allActions(pvp.id).catch(() => [] as PvpAction[]);
+      for (const a of acts) seenActs.current.set(a.seq, a);
+      for (let i = 0; i < 20; i++) { const r = lockStep(ls, acts, pvp.seat); ls = r.ls; if (!r.resolved) break; }
+      if (off) return;
+      lsRef.current = ls;
+      if (ls.turns[ls.canon.turn]?.[pvp.seat]) setLockedTurn(ls.canon.turn);
+      setMatch(toView(ls.canon, pvp.seat));
+      setPvpReady(true);
+    })();
+    return () => { off = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Poll the log while the match runs; keep our presence fresh and watch the Rival's.
+  useEffect(() => {
+    if (!pvp || !pvpReady || match.phase === 'ended') return;
+    const a = setInterval(() => { void pvpRefresh().catch(() => setNetNote('Reconnecting…')); }, 1500);
+    const b = setInterval(async () => {
+      void pvpPing(pvp.id).catch(() => {});
+      const m = await getMatch(pvp.id).catch(() => null);
+      if (!m) return;
+      const theirs = pvp.seat === 'p1' ? m.p2_seen : m.p1_seen;
+      setRivalIdle(theirs ? Math.max(0, Math.round((Date.now() - Date.parse(theirs)) / 1000)) : 0);
+      if (m.status === 'done' && m.winner === pvp.seat && lsRef.current && lsRef.current.canon.phase !== 'ended') {
+        // The Rival left and we were awarded the match.
+        lsRef.current = { ...lsRef.current, canon: disconnect(lsRef.current.canon, opponent(pvp.seat)) };
+        setPvpResult(m);
+        setMatch(toView(lsRef.current.canon, pvp.seat));
+      }
+    }, 10000);
+    return () => { clearInterval(a); clearInterval(b); };
+  }, [pvp, pvpReady, match.phase, pvpRefresh]);
+  // After each playback, apply what waited (the next turn's actions).
+  useEffect(() => { if (pvp && !playback) pvpPump(); }, [pvp, playback, pvpPump]);
+  async function pvpClaim() {
+    if (!pvp || !lsRef.current) return;
+    try {
+      const m = await claimForfeit(pvp.id);
+      if (m?.status === 'done' && m.winner === pvp.seat) {
+        lsRef.current = { ...lsRef.current, canon: disconnect(lsRef.current.canon, opponent(pvp.seat)) };
+        setPvpResult(m);
+        setMatch(toView(lsRef.current.canon, pvp.seat));
+      }
+    } catch (e) { flash((e as Error).message); }
+  }
+  /** Report the result our engine reached, then wait for the rating to settle (both players must agree). */
+  function pvpReport(canon: MatchState) {
+    if (!pvp || !canon.result) return;
+    const id = pvp.id;
+    void (async () => {
+      let m = await pvpReportApi(id, canon.result!.winner, canon.result!.scores).catch(() => null);
+      for (let i = 0; i < 40 && (!m || m.status === 'active'); i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        m = await getMatch(id).catch(() => null);
+      }
+      if (m) setPvpResult(m);
+    })();
+  }
 
   // ── Turn timer (off in the tutorial) ──
   useEffect(() => {
@@ -402,7 +538,9 @@ export function MatchScreen(props: MatchProps) {
   useEffect(() => {
     if (match.phase === 'ended' && !playback && match.result && !finished.current) {
       finished.current = true;
-      const rep = props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions: [...moves.current] } : undefined, match.telemetry, match.players.p2.rig);
+      if (pvp && lsRef.current) pvpReport(lsRef.current.canon);
+      const actions = pvp ? [...(lsRef.current?.log ?? [])] : [...moves.current];
+      const rep = props.onFinish(match.result, fuseCount.current, props.replay ? { ...props.replay, actions } : undefined, match.telemetry, match.players.p2.rig);
       if (rep) setReport(rep);
     }
   }, [match, playback, props]);
@@ -505,6 +643,12 @@ export function MatchScreen(props: MatchProps) {
     const c = handCard(uid);
     const why = canFlush(match, 'p1', uid, spent);
     if (!c || why) return flash(why ?? 'Pick a card in your hand.');
+    if (pvp) {
+      setSelected(null); setInspect(null);
+      flash(`FLUSHING ${moduleDef(c.defId).name}…`);
+      void pvpSend('flush', { c: uid }).then(() => pvpRefresh());
+      return;
+    }
     const next = flushCard(match, 'p1', uid, spent);
     rec({ t: 'flush', p: 'p1', c: uid });
     const got = next.players.p1.hand.find((h) => !me.hand.some((x) => x.uid === h.uid));
@@ -610,6 +754,18 @@ export function MatchScreen(props: MatchProps) {
     for (let i = playback.idx - 1; i >= 0; i--) { const f = playback.events[i].frame; if (f) return frameState(playback.before, f); }
     return playback.before;
   }, [playback, ev]);
+  // Passive meters (Charge, Scrap) hold their old value while the passive's cut-in plays, then move with a pop.
+  const [cutDone, setCutDone] = useState(true);
+  useEffect(() => {
+    if (ev?.kind !== 'passive' || ev.payoff || reduced) { setCutDone(true); return; }
+    setCutDone(false);
+    const id = setTimeout(() => setCutDone(true), CUTIN_MS);
+    return () => clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playback?.idx, ev]);
+  const meterN = (p: PlayerId, k: 'charge' | 'scrapCharges') => (!cutDone && prevView ? prevView : view).players[p][k] ?? 0;
+  const meterFx = (p: PlayerId, _k: 'charge' | 'scrapCharges'): MeterFx | undefined =>
+    playback && cutDone && ev?.kind === 'passive' && ev.owner === p && ev.badge && !ev.tiles.length ? { badge: ev.badge } : undefined;
   const ownerAt = (t: TileId) => unitAt(view, t)?.owner ?? (prevView ? unitAt(prevView, t)?.owner : undefined);
   // Acting on its own side (a swap, a self-buff) is a move, not an attack: no red, no "attacks" tag.
   const friendly = duel && ownerAt(atkTile!) != null && targets.every((x) => ownerAt(x) === ownerAt(atkTile!));
@@ -719,7 +875,7 @@ export function MatchScreen(props: MatchProps) {
             <span className={`stakes s${match.stakes}`} title="Match stakes">{match.stakes}x</span>
             <button id="overclock" className={`oc ${coach?.do === 'overclock' && match.stakes < 2 ? 'glow' : ''}`}
               disabled={!planning || !canOverclock(match, 'p1') || (tutorial && coach?.do !== 'overclock')}
-              onClick={() => { rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Abort.">
+              onClick={() => { if (pvp) { flash('Overclock sent…'); void pvpSend('oc').then(() => pvpRefresh()); return; } rec({ t: 'oc', p: 'p1' }); setMatch(overclock(match, 'p1')); }} title="Double the stakes. Rival must accept or Abort.">
               Overclock
             </button>
             <button className="iconbtn" id="menu-btn" onClick={() => setSheet('menu')} aria-label="Match menu: how to play, your cards, speed, abort">☰</button>
@@ -728,7 +884,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Bot key={`m${myAct ? acting?.n : ''}`} rig={props.bot.rig} skin={props.looks?.skin} palette={props.looks?.palette} visor={props.looks?.visor} aura={props.looks?.aura} mood={myMood} size={44} action={myAct} pose={result?.winner === 'p1' ? 'win' : result?.winner === 'p2' ? 'lose' : 'battle'} label={`${props.bot.name} is ${myMood}`} />
-              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={view.players.p1.scrapCharges ?? 0} />}{me.rig === 'zenith' && <ChargeMeter n={view.players.p1.charge ?? 0} />}</span>
+              <span className="sb-num"><small>{props.bot.name}</small><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}</span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -737,7 +893,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
-                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={view.players.p2.scrapCharges ?? 0} />}{rival.rig === 'zenith' && <ChargeMeter n={view.players.p2.charge ?? 0} />}</span>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={meterN('p2', 'scrapCharges')} fx={meterFx('p2', 'scrapCharges')} />}{rival.rig === 'zenith' && <ChargeMeter n={meterN('p2', 'charge')} fx={meterFx('p2', 'charge')} />}</span>
               <Bot key={`r${rivalAct ? acting?.n : ''}`} rig={rival.rig} color={RIVAL_COLOR} mood={rivalMood} size={44} flip action={rivalAct} pose={result?.winner === 'p2' ? 'win' : result?.winner === 'p1' ? 'lose' : 'battle'} label={`Rival bot is ${rivalMood}`} />
             </div>
           </section>
@@ -768,7 +924,8 @@ export function MatchScreen(props: MatchProps) {
 >
                     <span className="tnum">{t}</span>
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
-                    {ev?.kind === 'passive' && !ev.payoff && lit && u && (() => {
+                    {ev?.kind === 'passive' && !ev.payoff && lit && ev.badge && <span key={`pb${playback?.idx}`} className={`passtag ${ev.owner ?? ''}`}>★ {ev.badge}</span>}
+                    {ev?.kind === 'passive' && !ev.payoff && lit && u && !ev.badge && (() => {
                       const label = ev.text.split(':')[0];
                       const amt = powerBreakdown(view, u).lines.filter((l) => l.label === label).reduce((a, l) => a + l.amount, 0);
                       return amt ? <span key={`pt${playback?.idx}`} className={`passtag ${u.owner}`}>★ {label} +{amt}</span> : null;
@@ -943,8 +1100,8 @@ export function MatchScreen(props: MatchProps) {
                 <span className={`bworb ${bwLeft === 0 ? 'empty' : ''}`} role="img" aria-label={`Bandwidth: ${bwLeft} of ${me.bandwidth} left to spend`} title="Bandwidth left to spend this turn">
                   <b>{bwLeft}</b><small>of {me.bandwidth} ◆</small>
                 </span>
-                <button className={`primary lockbtn ${plan.length && planning ? 'armed' : ''}`} id="lock" onClick={lockIn} disabled={!planning || (tutorial && !tutorialReady)}>
-                  <span>Lock in</span>{planning && !tutorial && <small>{Math.max(0, timeLeft)}s</small>}
+                <button className={`primary lockbtn ${plan.length && planning ? 'armed' : ''} ${pvpWaiting ? 'waiting' : ''}`} id="lock" onClick={lockIn} disabled={!planning || (tutorial && !tutorialReady)}>
+                  <span>{pvpWaiting ? 'Locked in' : 'Lock in'}</span>{planning && !tutorial && <small>{Math.max(0, timeLeft)}s</small>}{pvpWaiting && <small>waiting…</small>}
                 </button>
               </>
             )}
@@ -1077,6 +1234,14 @@ export function MatchScreen(props: MatchProps) {
         </div>
       )}
 
+      {pvp && match.phase !== 'ended' && (pvpWaiting || netNote || !pvpReady || (match.phase === 'overclock-response' && match.pendingRaiseBy === 'p1')) && (
+        <div className="pvpbar" role="status" id="pvp-bar">
+          <span className="pv-dot" aria-hidden="true" />
+          <span>{netNote ?? (!pvpReady ? `Connecting to ${pvp.rivalName}…` : pvpWaiting ? `Locked in. Waiting for ${pvp.rivalName} to lock in…` : `Waiting for ${pvp.rivalName}…`)}</span>
+          {rivalIdle >= 90 && <button className="primary sm" id="pvp-claim" onClick={pvpClaim}>{pvp.rivalName} left · claim the win</button>}
+          {rivalIdle >= 30 && rivalIdle < 90 && <small className="dim">{pvp.rivalName} has been quiet for {rivalIdle}s</small>}
+        </div>
+      )}
       {match.phase === 'overclock-response' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="oc-title">
           <div className="sheet">
@@ -1086,12 +1251,12 @@ export function MatchScreen(props: MatchProps) {
                 <p>Stakes jump from <b>{match.stakes}x</b> to <b>{match.stakes * 2}x</b>{match.finalDoubled ? '' : ' (the final turn doubles them again)'}.{' '}
                   {ranked ? <>Win and you gain more Clock-Shards, lose and you drop more. Or Abort now and lose only <b>{abortStakes(match)} Clock-Shard{abortStakes(match) > 1 ? 's' : ''}</b>.</> : <>{props.modeLabel} has no Clock-Shards at stake, so this is for bragging rights. Abort ends the match as a loss.</>}</p>
                 <div className="row">
-                  <button className="ghostbtn" id="oc-decline" onClick={() => { rec({ t: 'ans', a: false }); setMatch(answerOverclock(match, false)); }}>Abort</button>
-                  <button className="primary" id="oc-accept" onClick={() => { rec({ t: 'ans', a: true }); setMatch(answerOverclock(match, true)); }}>Accept {match.stakes * 2}x</button>
+                  <button className="ghostbtn" id="oc-decline" onClick={() => { if (pvp) { void pvpSend('ans', { a: false }).then(() => pvpRefresh()); return; } rec({ t: 'ans', a: false }); setMatch(answerOverclock(match, false)); }}>Abort</button>
+                  <button className="primary" id="oc-accept" onClick={() => { if (pvp) { void pvpSend('ans', { a: true }).then(() => pvpRefresh()); return; } rec({ t: 'ans', a: true }); setMatch(answerOverclock(match, true)); }}>Accept {match.stakes * 2}x</button>
                 </div>
               </>
             ) : (
-              <><h2 id="oc-title">Overclock sent</h2><p>Stakes {match.stakes}x → {match.stakes * 2}x. Waiting for the Rival to accept or Abort…</p></>
+              <><h2 id="oc-title">Overclock sent</h2><p>Stakes {match.stakes}x → {match.stakes * 2}x. Waiting for {pvp ? pvp.rivalName : 'the Rival'} to accept or Abort…</p></>
             )}
           </div>
         </div>
@@ -1106,7 +1271,11 @@ export function MatchScreen(props: MatchProps) {
                 : <>Nothing is lost in {props.modeLabel}, but you skip the completion rewards.</>}</p>
             <div className="row">
               <button className="ghostbtn" onClick={() => setSheet(null)}>Stay</button>
-              <button className="primary" id="q-yes" onClick={() => { setSheet(null); rec({ t: 'dc', p: 'p1' }); setMatch(disconnect(match, 'p1')); }}>Abort</button>
+              <button className="primary" id="q-yes" onClick={() => {
+                setSheet(null);
+                if (pvp) { void pvpSend('dc'); if (lsRef.current) lsRef.current = { ...lsRef.current, canon: disconnect(lsRef.current.canon, pvp.seat) }; setMatch(disconnect(match, 'p1')); return; }
+                rec({ t: 'dc', p: 'p1' }); setMatch(disconnect(match, 'p1'));
+              }}>Abort</button>
             </div>
           </div>
         </div>
@@ -1127,7 +1296,7 @@ export function MatchScreen(props: MatchProps) {
             <div className="final">
               <span className="p1"><b>{result.scores.p1}</b>You</span>
               <span className="vs">vs</span>
-              <span className="p2"><b>{result.scores.p2}</b>Rival</span>
+              <span className="p2"><b>{result.scores.p2}</b>{pvp?.rivalName ?? 'Rival'}</span>
             </div>
             {tutorial && (
               <ol className="tut-recap">
@@ -1149,6 +1318,20 @@ export function MatchScreen(props: MatchProps) {
               </div>
             )}
             {result.rewound && <p className="rewound">{result.rewound === 'p1' ? 'Temporal Buffer rewound your close loss on Power to a tie: decided on tiles.' : 'The Rival\'s Temporal Buffer rewound their close loss to a tie: decided on tiles.'}</p>}
+            {pvp && (
+              <div className={`pvprate ${pvpResult?.status ?? 'pending'}`} id="pvp-rate">
+                {!pvpResult || pvpResult.status === 'active' ? <span>Confirming the result with {pvp.rivalName}…</span>
+                  : pvpResult.status === 'disputed' ? <span>Your screens disagreed on the result, so no rating changed.</span>
+                  : !pvp.ranked ? <span>Friend match: no PvP Rating at stake.</span>
+                  : pvpResult.delta ? (
+                    <>
+                      <small>PvP Rating</small>
+                      <b>{pvpResult.delta[`${pvp.seat}_rating`]}</b>
+                      <em className={pvpResult.delta[pvp.seat] >= 0 ? 'up' : 'down'}>{pvpResult.delta[pvp.seat] >= 0 ? '▲ +' : '▼ '}{pvpResult.delta[pvp.seat]}</em>
+                    </>
+                  ) : <span>Result confirmed.</span>}
+              </div>
+            )}
             {!tutorial && report && <RewardReport report={report} stakes={result.stakes} fuses={fuseCount.current} />}
             <div className="row">
               {report?.shards && report.shards.after.rank > report.shards.before.rank

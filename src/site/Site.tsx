@@ -12,6 +12,7 @@ import {
 import { RIG_PORTRAIT } from '../app/rigArt';
 import { FREE_RIGS, itemById } from '../app/shop';
 import { featuredWindow, type FeaturedWindow } from '../app/missions';
+import { topPvp, type PvpRow } from '../net/pvp';
 import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
@@ -28,7 +29,7 @@ const still = (n: string) => `./media/still-${n}.webp`;
 const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
-const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash') };
+const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
 const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp' };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
@@ -338,6 +339,47 @@ function Reveal() {
   );
 }
 
+/** Pulse Ladder or Live PvP standings. */
+function Boards() {
+  const [kind, setKind] = useState<'ladder' | 'pvp'>('ladder');
+  return (
+    <>
+      <div className="s-tabs" role="tablist" aria-label="Leaderboard">
+        <button role="tab" id="lb-ladder" aria-selected={kind === 'ladder'} className={kind === 'ladder' ? 'on' : ''} onClick={() => setKind('ladder')}>Pulse Ladder</button>
+        <button role="tab" id="lb-pvp" aria-selected={kind === 'pvp'} className={kind === 'pvp' ? 'on' : ''} onClick={() => setKind('pvp')}>Live PvP</button>
+      </div>
+      {kind === 'ladder' ? <Leaderboard /> : <PvpLeaderboard />}
+    </>
+  );
+}
+
+function PvpLeaderboard() {
+  const [rows, setRows] = useState<PvpRow[] | null>(null);
+  useEffect(() => { void topPvp(10).then(setRows).catch(() => setRows([])); }, []);
+  if (!rows) return <div className="s-board"><p className="s-dim">Loading the top PvP players…</p></div>;
+  if (!rows.length) return (
+    <div className="s-board empty">
+      <span className="s-board-icon" aria-hidden="true">⚔️</span>
+      <h3>No PvP champions yet</h3>
+      <p className="s-dim">Sign in, pick Live PvP in the Battle Hub and win a Quick Match against a real player to take the first spot.</p>
+      <a className="s-btn primary" href={PLAY}>Find a Rival</a>
+    </div>
+  );
+  return (
+    <ol className="s-board" id="pvp-leaderboard-list">
+      {rows.map((r, i) => (
+        <li key={i} className={i < 3 ? `top t${i + 1}` : ''}>
+          <span className="s-pos">{i + 1}</span>
+          <img src={standArt(r.rig as RigId)} alt="" />
+          <span className="s-who"><b>{r.handle}</b><small>{RIGS[r.rig as RigId]?.name ?? ''}</small></span>
+          <span className="s-rank"><b>{r.rating}</b><small>PvP Rating</small></span>
+          <span className="s-wl">{r.wins}W · {r.losses}L</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Leaderboard() {
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   useEffect(() => { void topPlayers(10).then(setRows); }, []);
@@ -526,8 +568,8 @@ export function Site() {
         </Section>
 
         {/* Leaderboard */}
-        <Section id="ladder" kicker={`Season ${season.id} · ${season.name}`} title={<>Top <span>Operators</span></>} lead="Ranked by Pulse Ladder rank, then rating. Updated after every ranked match.">
-          <Leaderboard />
+        <Section id="ladder" kicker={`Season ${season.id} · ${season.name}`} title={<>Top <span>Operators</span></>} lead="Pulse Ladder: ranked by rank, then rating. Live PvP: ranked by PvP Rating from real head-to-head matches.">
+          <Boards />
         </Section>
 
         {/* Play anywhere */}

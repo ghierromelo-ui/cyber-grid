@@ -136,7 +136,8 @@ const CHAPTERS: { id: string; title: string; body: (onTutorial?: () => void) => 
       <section>
         <h3>Battle Hub modes</h3>
         <p><b>Pulse Ladder</b> is ranked. Win to gain Clock-Shards equal to the stakes, lose to drop them. Every 10 Shards is a rank, from Node (1) through Relay, Packet, Bus, Cache, Proxy, Daemon, Kernel, Overlord, Singularity and Apex to <b>Root</b> (100), where Shards become Root points on the leaderboard. From Packet up you cannot fall below a tier you reached. Seasons last 4 or 5 weeks and pay Cred for your best tier; you then restart 8 ranks lower.</p>
-        <p><b>Sandbox Link</b> is unranked: pick any Rival and test decks with no Shards at stake. <b>Firewall Breach</b> is six weekly event nodes with rule twists and a boss, each paying a Cred, Sync-Bits and Flux-Dust bounty once. <b>Port Direct</b> is a custom lobby: toggle rules, pick a Rival and strength, and share the port code.</p>
+        <p><b>Sandbox Link</b> is unranked: pick any Rival and test decks with no Shards at stake. <b>Firewall Breach</b> is six weekly event nodes with rule twists and a boss, each paying a Cred, Sync-Bits and Flux-Dust bounty once. <b>Port Direct</b> is a custom lobby: toggle rules, pick a Rival and strength, and share the port code. Port Direct is always against a bot.</p>
+        <p><b>Live PvP</b> is player vs player. Sign in, then Quick Match a real Rival for <b>PvP Rating</b> (it starts at 1000 and goes on the PvP leaderboard), or Challenge a friend with a 6-letter code (friend matches are unrated). You both plan in secret and the board flips when both of you lock in. The rating only moves when both games agree on the result; if a Rival goes quiet for 90 seconds you can claim the win.</p>
       </section>
       <section>
         <h3>Cred, Kernel Level and Forks</h3>

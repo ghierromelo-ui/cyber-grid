@@ -5,13 +5,15 @@
 // unlock it. Events rotate each Monday; their tiers grant cosmetics that cannot
 // be bought.
 import { MODULES, PRESETS, type RigId } from '../engine';
-import type { MatchSummary } from './economy';
+import type { MatchSummary, RewardMode } from './economy';
 
 export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds'
   | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins'
   // Added with the content update: cycling, Rig mechanics, specific Modules and Chain-Fuses, rivals, mastery.
   | 'flushes' | 'uninstalls' | 'chargeSpent' | 'scrapUsed'
-  | 'rigPlays' | 'cardPlays' | 'fuseHits' | 'beatRig' | 'rigFinished' | 'masteryXp' | 'dailiesClaimed';
+  | 'rigPlays' | 'cardPlays' | 'fuseHits' | 'beatRig' | 'rigFinished' | 'masteryXp' | 'dailiesClaimed'
+  // Mode missions: finish or win in one Battle Hub mode (the mission's `mode`).
+  | 'modeFinished' | 'modeWins';
 export interface MissionDef {
   id: string; text: string; metric: Metric; goal: number; reward: number;
   /** Only offered (dailies, weeklies) or only completable (event tiers) once this Rig is unlocked. */
@@ -20,6 +22,8 @@ export interface MissionDef {
   item?: string;
   /** Metric parameters: the Rig ('rigPlays', 'rigFinished', 'masteryXp'), Module ('cardPlays'), Chain-Fuse ('fuseHits'), Rival Rig ('beatRig'). */
   rig?: RigId; card?: string; fuse?: string; vs?: RigId;
+  /** Mode missions: the Battle Hub mode it counts in (shown with a Play button that opens that mode). */
+  mode?: RewardMode;
 }
 
 const D = (id: string, text: string, metric: Metric, goal: number, reward: number, more: Partial<MissionDef> = {}): MissionDef =>
@@ -37,8 +41,6 @@ export const DAILY: MissionDef[] = [
   D('fuse1', 'Land a Chain-Fuse', 'fuses', 1, 40),
   D('fuse2', 'Land 2 Chain-Fuses', 'fuses', 2, 60),
   D('oc', 'Win a match after an accepted Overclock', 'ocWins', 1, 50),
-  D('ladder', 'Win a Pulse Ladder match', 'ladderWins', 1, 45),
-  D('breach', 'Win a Firewall Breach match', 'breachWins', 1, 50),
   D('power', 'Score 80 total Grid Power', 'power', 80, 35),
   D('power150', 'Score 150 total Grid Power', 'power', 150, 55),
   D('high', 'Finish a match with 30+ Grid Power', 'highScore', 1, 40),
@@ -80,8 +82,6 @@ export const WEEKLY: MissionDef[] = [
   W('win20', 'Win 20 matches', 'wins', 20, 380),
   W('fuse6', 'Land 6 Chain-Fuses', 'fuses', 6, 220),
   W('offmeta', 'Win with an off-meta deck (4+ neutral Modules no recommended deck uses)', 'offMetaWins', 1, 150),
-  W('ladder5', 'Win 5 Pulse Ladder matches', 'ladderWins', 5, 200),
-  W('breach3', 'Win 3 Firewall Breach matches', 'breachWins', 3, 180),
   W('power', 'Score 800 total Grid Power', 'power', 800, 220),
   W('big3', 'Win 3 matches by 10 Power or more', 'bigWins', 3, 200),
   W('oc3', 'Win 3 matches after an accepted Overclock', 'ocWins', 3, 220),
@@ -101,6 +101,45 @@ export const WEEKLY: MissionDef[] = [
   W('zray', 'Land ZENITH-RAY', 'fuseHits', 1, 240, { fuse: 'zenith-ray', needsRig: 'zenith' }),
   W('charge12', 'Spend 12 Charges with ZENITH-05', 'chargeSpent', 12, 220, { needsRig: 'zenith' }),
 ];
+/**
+ * Mode missions: every day and every week, one per Battle Hub mode (Pulse Ladder, Sandbox Link, Firewall Breach,
+ * Port Direct, PvP), on top of the regular dailies and weeklies, so every mode always has something to chase.
+ * Port Direct matches count only toward Port Direct missions (custom rules and Rival strength are the player's choice).
+ */
+const MD = (mode: RewardMode, id: string, text: string, metric: Metric, goal: number, reward: number) => D(`${mode}-${id}`, text, metric, goal, reward, { mode });
+const MW = (mode: RewardMode, id: string, text: string, metric: Metric, goal: number, reward: number) => W(`${mode}-${id}`, text, metric, goal, reward, { mode });
+export const MODE_DAILY: MissionDef[] = [
+  MD('ladder', 'win', 'Win a Pulse Ladder match', 'modeWins', 1, 45),
+  MD('ladder', 'play2', 'Finish 2 Pulse Ladder matches', 'modeFinished', 2, 40),
+  MD('sandbox', 'play2', 'Finish 2 Sandbox Link matches', 'modeFinished', 2, 35),
+  MD('sandbox', 'win', 'Win a Sandbox Link match', 'modeWins', 1, 40),
+  MD('breach', 'win', 'Win a Firewall Breach match', 'modeWins', 1, 50),
+  MD('breach', 'win2', 'Win 2 Firewall Breach matches', 'modeWins', 2, 70),
+  MD('port', 'run', 'Run a Port Direct lobby', 'modeFinished', 1, 30),
+  MD('port', 'win', 'Win a Port Direct lobby', 'modeWins', 1, 35),
+  MD('pvp', 'play', 'Finish a PvP match', 'modeFinished', 1, 50),
+  MD('pvp', 'win', 'Win a PvP match', 'modeWins', 1, 70),
+];
+export const MODE_WEEKLY: MissionDef[] = [
+  MW('ladder', 'win5', 'Win 5 Pulse Ladder matches', 'modeWins', 5, 200),
+  MW('ladder', 'play10', 'Finish 10 Pulse Ladder matches', 'modeFinished', 10, 180),
+  MW('sandbox', 'play6', 'Finish 6 Sandbox Link matches', 'modeFinished', 6, 150),
+  MW('sandbox', 'win4', 'Win 4 Sandbox Link matches', 'modeWins', 4, 170),
+  MW('breach', 'win3', 'Win 3 Firewall Breach matches', 'modeWins', 3, 180),
+  MW('breach', 'win6', 'Win 6 Firewall Breach matches', 'modeWins', 6, 260),
+  MW('port', 'run5', 'Run 5 Port Direct lobbies', 'modeFinished', 5, 120),
+  MW('port', 'win3', 'Win 3 Port Direct lobbies', 'modeWins', 3, 130),
+  MW('pvp', 'play8', 'Finish 8 PvP matches', 'modeFinished', 8, 300),
+  MW('pvp', 'win5', 'Win 5 PvP matches', 'modeWins', 5, 380),
+];
+/** PvP missions are offered only where PvP can be played (accounts on). */
+let pvpOn = false;
+export function setPvpAvailable(on: boolean) { pvpOn = on; }
+export const pvpAvailable = () => pvpOn;
+const MODE_ORDER: RewardMode[] = ['ladder', 'sandbox', 'breach', 'port', 'pvp'];
+function onePerMode(pool: MissionDef[], key: string) {
+  return MODE_ORDER.filter((m) => m !== 'pvp' || pvpOn).map((mode) => pick(pool.filter((x) => x.mode === mode), 1, key)[0]).filter(Boolean);
+}
 export const DAILY_COUNT = 10;
 export const WEEKLY_COUNT = 8;
 
@@ -238,7 +277,11 @@ function pick(pool: MissionDef[], n: number, key: string) {
 
 export function activeMissions(now: Date, unlocked: RigId[]) {
   const ok = (m: MissionDef) => !m.needsRig || unlocked.includes(m.needsRig);
-  return { daily: pick(DAILY.filter(ok), DAILY_COUNT, dayKey(now)), weekly: pick(WEEKLY.filter(ok), WEEKLY_COUNT, weekKey(now)), event: activeEvent(now), featured: featuredEvent(now) };
+  return {
+    daily: [...onePerMode(MODE_DAILY, dayKey(now)), ...pick(DAILY.filter(ok), DAILY_COUNT, dayKey(now))],
+    weekly: [...onePerMode(MODE_WEEKLY, weekKey(now)), ...pick(WEEKLY.filter(ok), WEEKLY_COUNT, weekKey(now))],
+    event: activeEvent(now), featured: featuredEvent(now),
+  };
 }
 
 /** Roll the state over to the current day/week (progress of expired missions is dropped). */
@@ -292,16 +335,19 @@ export function gainFor(m: MissionDef, x: MatchSummary): number {
     case 'beatRig': return x.won && x.rival === m.vs ? 1 : 0;
     case 'rigFinished': return x.finished && x.rig === m.rig ? 1 : 0;
     case 'masteryXp': return x.rig === m.rig ? Math.max(0, x.masteryXp ?? 0) : 0;
+    case 'modeFinished': return x.finished && x.mode === m.mode ? 1 : 0;
+    case 'modeWins': return x.won && x.mode === m.mode ? 1 : 0;
     default: return gain(m.metric, x);
   }
 }
 
-export function applyMatch(s: MissionState | undefined, x: MatchSummary, now: Date, unlocked: RigId[]): MissionState {
+/** `only`: count this match toward these missions alone (Port Direct counts only toward Port Direct missions). */
+export function applyMatch(s: MissionState | undefined, x: MatchSummary, now: Date, unlocked: RigId[], only?: (m: MissionDef) => boolean): MissionState {
   const st = freshState(s, now);
   const { daily, weekly, event, featured } = activeMissions(now, unlocked);
   const progress = { ...st.progress };
   for (const m of [...daily, ...weekly, ...event.tiers, ...featured.tiers]) {
-    if (tierLocked(m, unlocked)) continue;
+    if (tierLocked(m, unlocked) || (only && !only(m))) continue;
     progress[m.id] = Math.min(m.goal, (progress[m.id] ?? 0) + gainFor(m, x));
   }
   return { ...st, progress };
