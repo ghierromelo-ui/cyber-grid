@@ -722,3 +722,21 @@ body.noscroll{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.st-luto img,.stl-shadow,.stl-glow,.st-luto i{animation:none}}
 .ps-actions{position:static}
 @media(max-width:720px){.ps-top{order:0}.ps-grid{order:1}.ps-actions{order:2}.ps-msg{order:3}.ps-panels{order:4}}
+
+/* ── How to play: five short cards ── */
+.g-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;padding:18px!important}
+.g-card h3{margin:0 0 8px;font-size:clamp(20px,3vw,28px);font-style:italic;text-transform:uppercase;line-height:1.05}
+.g-pts{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:16px}
+.g-pts li{position:relative;padding-left:20px}
+.g-pts li::before{content:'›';position:absolute;left:4px;color:var(--hi);font-weight:700}
+.g-card .primary{margin-top:14px}
+.g-card .fuse-list{margin-top:12px;font-size:14px;flex-direction:row;flex-wrap:wrap;gap:6px 14px}
+.g-steps{display:grid;grid-template-columns:repeat(2,64px);gap:8px}
+.g-steps span{display:grid;place-items:center;height:64px;background:var(--hi);color:#14142a;font-size:24px;font-weight:700;font-style:italic;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);line-height:1}
+.g-steps small{font-size:10px;font-style:normal;text-transform:uppercase;letter-spacing:.04em}
+.g-stakes{display:flex;align-items:center;gap:6px}
+.g-stakes b{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#e8212b;color:#fff;font-size:20px;font-style:italic;box-shadow:0 0 0 3px #fff}
+.g-stakes b:first-child{background:#3a3f8a}.g-stakes b:nth-child(3){background:#ff8a14}
+.g-stakes i{font-style:normal;font-weight:700;color:var(--hi)}
+@media(max-width:560px){.g-card{grid-template-columns:1fr;justify-items:start}.g-pts{font-size:15px}}
+.g-steps{grid-template-columns:repeat(2,82px)}.g-steps small{font-size:9px}
