@@ -65,13 +65,16 @@ export function BattleHub({ profile, save, onPlay, deckChip, onPvp }: { profile:
   const breachLocked = mode === 'breach' && !nodeOpen(nodes, breach, nodes.indexOf(pickedNode));
 
   const [sheet, setSheet] = useState(false);
+  // Live PvP opens its own screen: light its tile first so the tap reads as a pick.
+  const [pvpPick, setPvpPick] = useState(false);
   const cur = MODES.find((m) => m.id === mode)!;
   const wide = true as boolean;
   const picker = (
     <>
             <div className="bh-modes" role="radiogroup" aria-label="Mode">
               {MODES.map((m) => (
-                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); if (m.id === 'pvp') onPvp(); else setMode(m.id); }}>
+                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id || pvpPick && m.id === 'pvp' ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); if (m.id === 'pvp') { setPvpPick(true); setTimeout(onPvp, 280); } else setMode(m.id); }}>
+                  {(mode === m.id || pvpPick && m.id === 'pvp') && <span className="bh-pick" aria-hidden="true">✓ Selected</span>}
                   <img className="bh-art" src={MODE_ART[m.id]} alt="" aria-hidden="true" loading="lazy" />
                   <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
                   <span><small>{m.kicker}</small><b>{m.name}</b><em>{status[m.id]}</em></span>

@@ -2565,7 +2565,7 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .cutin{animation:ci-in .45s cubic-bezier(.2,1.3,.4,1) both,fc-out .35s ease-in calc(var(--hold,3200ms) - 350ms) forwards}
 .cutin.p2{animation:ci-in-r .45s cubic-bezier(.2,1.3,.4,1) both,fc-out .35s ease-in calc(var(--hold,3200ms) - 350ms) forwards}
 .fusecine{animation:fc-out .4s ease-in calc(var(--hold,4600ms) - 400ms) forwards}
-.is-paused .cutin,.is-paused .cutin *,.is-paused .fusecine,.is-paused .fusecine *,.is-paused .banner,.is-paused .sigact,.is-paused .sigact *{animation-play-state:paused!important}
+.is-paused .cutin,.is-paused .cutin *,.is-paused .fusecine,.is-paused .fusecine *,.is-paused .fcut,.is-paused .fcut *,.is-paused .banner,.is-paused .sigact,.is-paused .sigact *{animation-play-state:paused!important}
 .cutin .ci-text p{font-size:16px;line-height:1.35}
 .cutin .ci-tap{display:block;margin-top:4px;font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
 
