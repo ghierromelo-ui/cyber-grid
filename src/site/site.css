@@ -359,3 +359,25 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
 @media (max-width: 600px) { .s-spot-media { aspect-ratio: 2 / 1; border-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { .s-spot-media img { transition: none; transform: none; } }
 .s-frame { transition: background-image .9s ease; }
+
+/* How to play: rulebook in three tabs */
+.s-rules { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+.s-rules-tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.s-rules-tabs button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 999px; cursor: pointer; color: #fff; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .18); }
+.s-rules-tabs button.on { background: #ffd84d; color: #1a1400; border-color: #ffd84d; }
+.s-basics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.s-basics li { display: grid; grid-template-columns: 48px 1fr; gap: 2px 12px; align-items: center; padding: 16px; border-radius: 16px; background: rgba(7, 11, 69, .7); border: 1px solid rgba(255, 255, 255, .1); }
+.s-b-icon { grid-row: span 2; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; font-size: 24px; background: rgba(61, 255, 197, .12); color: #3dffc5; }
+.s-basics b { font-size: 18px; } .s-basics b small { color: #3dffc5; font-size: 13px; margin-right: 4px; }
+.s-basics p { margin: 0; color: #c9cdf5; line-height: 1.4; }
+.s-words { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.s-words div { padding: 12px 14px; border-radius: 12px; background: rgba(7, 11, 69, .7); border-left: 4px solid #ffd84d; }
+.s-words dt { font-weight: 800; color: #ffd84d; text-transform: uppercase; letter-spacing: .04em; font-size: 14px; }
+.s-words dd { margin: 2px 0 0; color: #e4e6ff; line-height: 1.4; }
+.s-archs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 12px; }
+.s-arch { display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: 16px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 22%, transparent), rgba(7, 11, 69, .8) 45%); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent); }
+.s-arch img { width: 84px; height: 110px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.s-arch h3 { margin: 0 0 4px; color: var(--rc); font-size: 20px; } .s-arch h3 small { display: block; color: #c9cdf5; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.s-arch p { margin: 3px 0 0; color: #e4e6ff; line-height: 1.4; font-size: 15px; }
+.s-arch em { font-style: normal; font-weight: 700; color: #fff; }
+.s-arch-note { grid-column: 1 / -1; text-align: center; margin: 4px 0 0; }

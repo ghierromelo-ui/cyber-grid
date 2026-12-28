@@ -10,6 +10,7 @@ import {
   type LeaderRow,
 } from '../net/backend';
 import { RIG_PORTRAIT } from '../app/rigArt';
+import { Rules } from './Rules';
 import { FREE_RIGS, itemById } from '../app/shop';
 import { featuredWindow, type FeaturedWindow } from '../app/missions';
 import { topPvp, type PvpRow } from '../net/pvp';
@@ -488,7 +489,7 @@ export function Site() {
   }, [acct.session]);
   const season = seasonAt(new Date());
   const counts = { modules: COLLECTIBLE.length, fuses: FUSES.length };
-  const nav = [['#events', 'Events'], ['#how', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const nav = [['#events', 'Events'], ['#rules', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
     <>
@@ -570,6 +571,11 @@ export function Site() {
               </li>
             ))}
           </ol>
+        </Section>
+
+        {/* Rulebook */}
+        <Section id="rules" kicker="How to play" title={<>The whole game. <span>One page.</span></>} lead="Everything you need, in short lines.">
+          <Rules />
         </Section>
 
         {/* Frames */}
