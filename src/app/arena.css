@@ -1056,3 +1056,6 @@ body.noscroll{overflow:hidden}
 .opl-bg{filter:none;background:none;transform:none}
 .opl-bg::before{content:"";position:absolute;inset:-4%;background:linear-gradient(90deg,rgba(4,10,40,.2),rgba(4,10,40,.55)),var(--scene) center/cover;filter:blur(7px) saturate(1.2) brightness(.7)}
 .opl-bg i{z-index:1}
+/* The menu panel covers the arena backdrop: stop its particles and beams while the top menu is open. */
+.device.at-top .backdrop{display:none}
+.opl-item{filter:none!important;transition:transform .38s cubic-bezier(.2,.8,.2,1.1),opacity .3s;will-change:transform}

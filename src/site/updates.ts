@@ -25,6 +25,7 @@ export const UPDATES: DevUpdate[] = [
       { heading: 'Fixes', items: [
         'The OP-LINK main menu runs smoothly again: on a slow phone it went from about 7 frames a second to about 57. It looks the same.',
         'Your bot still floats gently on the main menu; its glow is now painted behind it instead of being redrawn every frame.',
+        'Turning the menu wheel is smooth too: it no longer redraws your bot or the whole screen on every turn, and the arena particles behind the menu pause while it is open.',
       ] },
     ],
   },

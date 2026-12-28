@@ -2,7 +2,7 @@
 // The game's front door is a board of big color-coded tiles around your bot.
 // Every section opens in its own color with a back arrow; a slim rail of icons
 // stays on screen, and a hint bar at the bottom says what the focused tile does.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
@@ -32,7 +32,7 @@ export const SECTION_NAME: Record<Section, string> = { battle: 'Battle', mission
 
 /** One line for the hint bar, per section. */
 export const SECTION_HINT: Record<Section | 'top', string> = {
-  top: 'Pick a tile. Battle is a great place to start!',
+  top: 'Turn the wheel and pick a section. Battle is a great place to start!',
   battle: 'Pick a mode, choose your deck, then Jack in.',
   missions: 'Finish missions to earn Cred. Claim them here.',
   collection: 'Build decks and browse every Module.',
@@ -40,6 +40,20 @@ export const SECTION_HINT: Record<Section | 'top', string> = {
   pvp: 'Battle real players for PvP Rating.',
   profile: 'Your bot, your looks, your record and your settings.',
 };
+
+/** The big waist-up bot. Memoised: turning the wheel must not redraw it. */
+const Avatar = memo(function Avatar({ profile, rig, rank, onOpen }: { profile: Profile; rig: RigId; rank: string; onOpen: () => void }) {
+  const looks = looksFor(profile, rig);
+  return (
+    <button type="button" className="opl-avatar" id="tm-hub" aria-label={`${profile.botName}: open your profile`} onClick={onOpen}>
+      <span className="opl-holo" aria-hidden="true">
+        <small>Operator</small><b>{profile.botName}</b>
+        <em>{RIGS[rig].name}</em><em>{rank}</em><em>◆ {profile.cred.toLocaleString()} Cred</em>
+      </span>
+      <span className="opl-bot"><Bot rig={rig} mood="happy" size={420} pose="stand" skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>
+    </button>
+  );
+}, (a, b) => a.profile === b.profile && a.rig === b.rig && a.rank === b.rank);
 
 interface WheelItem { s: Section; id: string; sub: string; badge?: number }
 const WHEEL_KEY = 'cybergrid.wheel';
@@ -51,7 +65,6 @@ export function TopMenu({ profile, missionsReady, shopReady, open, hint }: {
   profile: Profile; missionsReady: number; shopReady: number; open: (s: Section) => void; hint: (t: string | null) => void;
 }) {
   const rig: RigId = profile.botRig;
-  const looks = looksFor(profile, rig);
   const ladder = profile.ladder ?? newLadder(seasonAt(new Date()).id);
   const items: WheelItem[] = [
     { s: 'battle', id: 'tab-home', sub: rankLabel(ladder) },
@@ -65,7 +78,7 @@ export function TopMenu({ profile, missionsReady, shopReady, open, hint }: {
   const [sel, setSelRaw] = useState(() => { try { const v = Number(sessionStorage.getItem(WHEEL_KEY)); return v >= 0 && v < n ? v : 0; } catch { return 0; } });
   const setSel = (v: number) => { const x = ((v % n) + n) % n; if (x !== sel) audio.sfx('tap'); setSelRaw(x); try { sessionStorage.setItem(WHEEL_KEY, String(x)); } catch { /* */ } };
   const cur = items[sel];
-  useEffect(() => { hint(SECTION_HINT[cur.s]); }, [cur.s, hint]);
+  useEffect(() => { hint(null); }, [hint]);
   const lastWheel = useRef(0);
   const touchY = useRef<number | null>(null);
   const confirm = () => { audio.sfx('tap'); open(cur.s); };
@@ -79,13 +92,7 @@ export function TopMenu({ profile, missionsReady, shopReady, open, hint }: {
         <span className="opl-hex"><i /><i /><i /><i /></span>
         <span className="opl-em"><img src={LOGO_EMBLEM} alt="" /></span>
       </header>
-      <button type="button" className="opl-avatar" id="tm-hub" aria-label={`${profile.botName}: open your profile`} onClick={() => { audio.sfx('tap'); open('profile'); }}>
-        <span className="opl-holo" aria-hidden="true">
-          <small>Operator</small><b>{profile.botName}</b>
-          <em>{RIGS[rig].name}</em><em>{rankLabel(ladder)}</em><em>◆ {profile.cred.toLocaleString()} Cred</em>
-        </span>
-        <span className="opl-bot"><Bot rig={rig} mood="happy" size={420} pose="stand" skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>
-      </button>
+      <Avatar profile={profile} rig={rig} rank={rankLabel(ladder)} onOpen={() => { audio.sfx('tap'); open('profile'); }} />
       <div className="opl-right">
         <div className="opl-wheel" role="listbox" tabIndex={0} aria-label="Main menu" aria-activedescendant={cur.id}
           onWheel={(e) => { const t = Date.now(); if (t - lastWheel.current < 180 || Math.abs(e.deltaY) < 4) return; lastWheel.current = t; setSel(sel + (e.deltaY > 0 ? 1 : -1)); }}
