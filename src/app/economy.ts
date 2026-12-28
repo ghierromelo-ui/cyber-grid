@@ -72,6 +72,8 @@ export interface MatchSummary {
   flushes?: number;
   uninstalls?: number;
   chargeSpent?: number;
+  /** Tiles you set on fire (IGNITED). */
+  ignites?: number;
   scrapUsed?: number;
   /** Chain-Fuses you landed, by fuse id. */
   fused?: string[];
@@ -84,7 +86,7 @@ export function summarise(r: MatchResult, rig: RigId, t: Telemetry | undefined, 
   extra: Pick<MatchSummary, 'played' | 'rival' | 'masteryXp'> = {}): MatchSummary {
   return {
     ...extra,
-    flushes: t?.flush?.p1 ?? 0, uninstalls: t?.uninstall?.p1 ?? 0, chargeSpent: t?.chargeSpent?.p1 ?? 0,
+    flushes: t?.flush?.p1 ?? 0, uninstalls: t?.uninstall?.p1 ?? 0, chargeSpent: t?.chargeSpent?.p1 ?? 0, ignites: t?.ignites?.p1 ?? 0,
     scrapUsed: t?.scrapConsumed?.p1 ?? 0, fused: t?.fused?.p1 ?? [],
     mode, power: r.scores.p1, margin: r.scores.p1 - r.scores.p2,
     rig, won: r.winner === 'p1', finished: !(r.reason === 'disconnect' && r.winner === 'p2'), stakes: r.stakes, overclock: r.overclock ?? r.stakes,

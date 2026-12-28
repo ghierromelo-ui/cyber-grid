@@ -69,7 +69,8 @@
         "haptics",
         "emblem",
         "banner",
-        "frame"
+        "frame",
+        "skin:torch"
       ]
     },
     "rig": {
@@ -79,7 +80,8 @@
         "aegis",
         "chrono",
         "salvage",
-        "zenith"
+        "zenith",
+        "torch"
       ]
     },
     "requires": {

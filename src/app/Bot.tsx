@@ -21,6 +21,10 @@ import zenithStand from './assets/zenith-stand.webp';
 import zenithFight from './assets/zenith-fight.webp';
 import zenithWin from './assets/zenith-win.webp';
 import zenithLose from './assets/zenith-lose.webp';
+import torchStand from './assets/torch-stand.webp';
+import torchFight from './assets/torch-fight.webp';
+import torchWin from './assets/torch-win.webp';
+import torchLose from './assets/torch-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 import { useRemapped } from './remap';
 import { SOLAR_PRIME, VISORS } from './cosmetics';
@@ -256,7 +260,40 @@ function Zenith({ k, pose }: { k: Kit; pose: Pose }) {
   );
 }
 
-export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | null;
+// ── TORCH-23: the player's own character art ──
+// Fur-collared, caped fire knight. Mirrored so it faces right like the other bots.
+// Battle pose: the right fist raised and burning at (112, 16).
+const TORCH_BOX = { x: 14, y: -12, width: 132, height: 176 };
+function Torch({ k, pose }: { k: Kit; pose: Pose }) {
+  return (
+    <>
+      <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <image className="art defeat" href={torchLose} {...TORCH_BOX} />}
+      {pose === 'win' && <image className="art victory" href={torchWin} {...TORCH_BOX} />}
+      {pose === 'stand' && <image className="art stand" href={torchStand} {...TORCH_BOX} />}
+      <g className="battlepose">
+        <image className="art" href={torchFight} {...TORCH_BOX} />
+        <circle className="muzzleglow" cx={112} cy={16} r={7} fill="#ffd27a" opacity={0.8} filter={k.glow} />
+      </g>
+      {pose === 'stand' && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Flame Burst, the raised fist flares and hurls a fireball */}
+      <g className="torchfx" aria-hidden="true">
+        <circle className="tflare" cx={112} cy={16} r={16} fill="#ff8a1f" opacity={0.75} filter={k.glow} />
+        <g className="tball">
+          <circle cx={112} cy={16} r={11} fill="#ff5a1f" filter={k.glow} />
+          <circle cx={112} cy={16} r={6} fill="#ffe7a3" />
+        </g>
+        <circle className="tring" cx={112} cy={16} r={10} fill="none" stroke="#ff6a1f" strokeWidth={3} filter={k.glow} />
+        <circle className="tring t2" cx={112} cy={16} r={10} fill="none" stroke="#ffd27a" strokeWidth={1.4} />
+        <g className="tembers" fill="#ffb347">
+          <circle cx={120} cy={10} r={1.8} /><circle cx={104} cy={6} r={1.4} /><circle cx={126} cy={22} r={1.2} /><circle cx={108} cy={28} r={1.5} />
+        </g>
+      </g>
+    </>
+  );
+}
+
+export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | 'flame' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
@@ -274,7 +311,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : rig === 'torch' ? <Torch k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

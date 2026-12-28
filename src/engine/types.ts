@@ -6,7 +6,7 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith';
+export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith' | 'torch';
 /** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
 export type Tag =
   | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
@@ -16,7 +16,9 @@ export type Tag =
   // ZENITH-05: Beam (line damage; Laser counts too) and Charge (stored Bandwidth)
   | 'beam' | 'charge'
   // Neutral Modules v2 (geometry, bounce, clog, timing…). 'timing' is not CHRONO-07's 'time'.
-  | 'geometry' | 'bounce' | 'clog' | 'economy' | 'move' | 'scrap' | 'timing' | 'fortify' | 'ongoing' | 'swarm';
+  | 'geometry' | 'bounce' | 'clog' | 'economy' | 'move' | 'scrap' | 'timing' | 'fortify' | 'ongoing' | 'swarm'
+  // TORCH-23 (Pyro: IGNITED tiles) and the terrain / movement neutrals
+  | 'pyro' | 'terrain' | 'spread' | 'strike' | 'trick';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
@@ -25,12 +27,14 @@ export type RevealEffect =
   | 'arc' | 'cryo' | 'drain' | 'scout' | 'virus' | 'ocmod' | 'emp' | 'laser' | 'ticklock' | 'echo' | 'rewind'
   | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost'
   | 'visor' | 'crimson' | 'capacitor' | 'overload'
-  | 'gbuffer' | 'packet' | 'siphon' | 'shieldcap' | 'corner';
+  | 'gbuffer' | 'packet' | 'siphon' | 'shieldcap' | 'corner'
+  | 'cinder' | 'flare' | 'backdraft' | 'slag' | 'scrub' | 'mirage' | 'magnet' | 'vent';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
   | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon'
-  | 'prism' | 'dynamo' | 'shifter' | 'decoy' | 'anchor' | 'relay' | 'parity';
-export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith';
+  | 'prism' | 'dynamo' | 'shifter' | 'decoy' | 'anchor' | 'relay' | 'parity'
+  | 'ember' | 'conduit' | 'ash';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith' | 'supernova';
 
 export interface ModuleDef {
   id: string;
@@ -63,6 +67,8 @@ export interface FuseDef {
   rig: RigId | null;
   keywords: Keyword[];
   onFuse: FuseEffect;
+  /** 'line': only forms in a straight line (row, column or diagonal), never a bent chain. */
+  shape?: 'line';
   text: string;
 }
 
@@ -133,6 +139,10 @@ export interface Unit {
   trapUntil?: number;
   /** Phase-Shifter: turn it last triggered (once per turn). */
   shiftTurn?: number;
+  /** Thermal-Conduit: turn it last stamped a tile (once per turn). */
+  conduitTurn?: number;
+  /** Backdraft-Valve: turn this unit last took the forced-onto-fire hit (once per turn per target). */
+  backdraftTurn?: number;
 }
 
 /** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
@@ -162,11 +172,26 @@ export interface Telemetry {
   /** Chain-Link draws (the missing fuse piece pulled to the top of the deck). */
   links?: Record<PlayerId, number>;
   chargeSpent?: Record<PlayerId, number>;
+  /** Tiles each player set on fire (IGNITED), refreshes included. */
+  ignites?: Record<PlayerId, number>;
 }
 
-export type TileStateKind = 'scorched' | 'overcharged';
-/** A 1-turn terrain mark: the next Module placed here gets the delta, then it is gone. */
-export interface TileState { kind: TileStateKind; until: number; by: string }
+export type TileStateKind = 'scorched' | 'overcharged' | 'ignited';
+/**
+ * Terrain on a tile. SCORCHED / OVERCHARGED: the next Module placed here gets the delta, then the mark is gone.
+ * IGNITED: lasts `turns` end-of-turn ticks; each tick burns the enemy (of `owner`) standing on it for -1.
+ */
+export interface TileState {
+  kind: TileStateKind;
+  until: number;
+  by: string;
+  /** IGNITED: the player whose fire it is (their Modules are not burned). */
+  owner?: PlayerId;
+  /** IGNITED: end-of-turn ticks left (2, then 1). */
+  turns?: number;
+  /** IGNITED: when it was lit, for the oldest-first cap (lower = older). */
+  seq?: number;
+}
 export interface Tile {
   id: TileId;
   unit: string | null; // Unit uid
@@ -233,6 +258,9 @@ export interface PlayerState {
   // ── ZENITH-05 (Visor Overcharge) ──
   /** Charges stored from unspent Bandwidth and Capacitor-Belt (up to MAX_CHARGE). */
   charge?: number;
+  // ── TORCH-23 (Afterburner Core) ──
+  /** Turn on which Afterburner Core last gave its +1 (once per turn). */
+  afterburnTurn?: number;
 }
 
 export interface MatchResult {
@@ -285,6 +313,10 @@ export interface MatchState {
   depth?: 2;
   /** Who holds the Priority Crown this turn: the higher board Power (seeded coin on Turn 1 and ties). */
   priority?: PlayerId;
+  /** IGNITED tiles lit so far this match (gives each new fire its place in the oldest-first queue). */
+  igniteSeq?: number;
+  /** Modules destroyed or UNINSTALLed since Ash-Harvester last counted (cleared within the turn). */
+  ashPending?: number;
   telemetry?: Telemetry;
 }
 
@@ -368,4 +400,11 @@ export const MIN_BOUNCE_COST = 1;
 export const CORNERS: TileId[] = [1, 3, 7, 9];
 export const CENTER: TileId = 5;
 /** Tile-state Power deltas for the next Module placed. */
-export const TILE_STATE_DELTA: Record<TileStateKind, number> = { scorched: -1, overcharged: 1 };
+export const TILE_STATE_DELTA: Record<'scorched' | 'overcharged', number> = { scorched: -1, overcharged: 1 };
+// ── IGNITED (TORCH-23 and the terrain neutrals) ──
+/** End-of-turn ticks an IGNITED tile lasts. */
+export const IGNITE_TURNS = 2;
+/** Most IGNITED tiles on the grid at once: lighting a 5th puts out the oldest. */
+export const MAX_IGNITED = 4;
+/** Burn per end-of-turn tick to the enemy standing on an IGNITED tile. */
+export const BURN_DAMAGE = 1;

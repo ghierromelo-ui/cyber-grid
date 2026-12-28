@@ -38,7 +38,7 @@ export interface ShopItem {
 }
 
 const skin = (rig: RigId, id: string, name: string, desc: string, look: string, cred: number, rarity: ShopRarity = 'rare'): ShopItem => ({
-  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' || rig === 'salvage' || rig === 'zenith' ? [`rig-${rig}`] : undefined,
+  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' || rig === 'salvage' || rig === 'zenith' || rig === 'torch' ? [`rig-${rig}`] : undefined,
 });
 const emblem = (id: string, name: string, look: string, cred: number, rarity: ShopRarity = 'common'): ShopItem => ({
   id, name, category: 'profile', slot: 'emblem', look, price: { cred }, rarity, desc: 'Shown next to your handle and in the VS screen.',
@@ -51,6 +51,8 @@ export const CATALOG: ShopItem[] = [
     desc: 'Recycle Rig: 3 Bandwidth from Turn 1, free first UNINSTALL, Scrap Charges and the ZERO-WASTE fuse. Earned with Cred only.' },
   { id: 'rig-zenith', name: 'ZENITH-05', category: 'rig', rig: 'zenith', price: { cred: 1500 }, rarity: 'legendary',
     desc: 'Charge Rig: banks unspent Bandwidth as Charges, fires Beams down rows and columns, and the ZENITH-RAY fuse. Earned with Cred only.' },
+  { id: 'rig-torch', name: 'TORCH-23', category: 'rig', rig: 'torch', price: { cred: 1500 }, rarity: 'legendary',
+    desc: 'Wildfire Rig: sets tiles on fire that burn Rival Modules every turn, walks through its own flames, and the SUPERNOVA-DRIVE fuse. Earned with Cred only.' },
 
   skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
   skin('striker', 'skin-striker-solar', 'Solar Gold', 'Gold plating and amber visor for STRIKER-01.', 'hue-rotate(205deg) saturate(1.4) brightness(1.08)', 240),
@@ -66,6 +68,8 @@ export const CATALOG: ShopItem[] = [
   skin('salvage', 'skin-salvage-rust', 'Rust Bucket', 'Weathered orange plating for SALVAGE-04.', 'hue-rotate(-170deg) saturate(1.2)', 240),
   skin('salvage', 'skin-salvage-chrome', 'Polished Chrome', 'Mirror-bright chassis for SALVAGE-04.', 'saturate(.3) brightness(1.2) contrast(1.1)', 280),
   skin('zenith', 'skin-zenith-cobalt', 'Cobalt Visor', 'Blue-lit suit and an ice visor for ZENITH-05.', 'hue-rotate(200deg) saturate(1.2)', 240),
+  skin('torch', 'skin-torch-bluefire', 'Blue Flame', 'Cobalt armour and a white-blue blaze for TORCH-23.', 'hue-rotate(195deg) saturate(1.3)', 240),
+  skin('torch', 'skin-torch-obsidian', 'Obsidian Ash', 'Charred black armour with embers for TORCH-23.', 'grayscale(.75) brightness(.8) contrast(1.3)', 280),
   skin('zenith', 'skin-zenith-stealth', 'Stealth Ops', 'Matte grey armour with a dim visor for ZENITH-05.', 'grayscale(.85) brightness(.85) contrast(1.2)', 280),
   skin('chrono', 'skin-chrono-void', 'Void Dial', 'Near-black chassis with a starlit core for CHRONO-07.', 'brightness(.7) contrast(1.4) saturate(1.3)', 320, 'epic'),
 
@@ -116,6 +120,7 @@ export const CATALOG: ShopItem[] = [
   { id: 'back-chrono', name: 'Clockwork', category: 'cardback', slot: 'cardback', look: 'back-chrono', price: { cred: 180 }, rarity: 'rare', desc: 'Turning dials in CHRONO-07 violet.' },
   { id: 'back-salvage', name: 'Scrap Yard', category: 'cardback', slot: 'cardback', look: 'back-salvage', price: { cred: 180 }, rarity: 'rare', desc: 'Hazard chevrons in SALVAGE-04 pink.' },
   { id: 'back-zenith', name: 'Visor Flare', category: 'cardback', slot: 'cardback', look: 'back-zenith', price: { cred: 180 }, rarity: 'rare', desc: 'Red beams on black and gold, for ZENITH-05.' },
+  { id: 'back-torch', name: 'Wildfire', category: 'cardback', slot: 'cardback', look: 'back-torch', price: { cred: 180 }, rarity: 'rare', desc: 'Flame rays on black and crimson, for TORCH-23.' },
   { id: 'back-ember', name: 'Ember Core', category: 'cardback', slot: 'cardback', look: 'back-ember', price: { cred: 240 }, rarity: 'epic', desc: 'Molten rays around a burning core.' },
   { id: 'back-signal', name: 'Deep Signal', category: 'cardback', slot: 'cardback', look: 'back-signal', price: { cred: 400 }, rarity: 'legendary', desc: 'A starfield with a slow neon shimmer.' },
 

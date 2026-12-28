@@ -13,7 +13,8 @@
     "passives": "vite-node scripts/passives.ts",
     "build:artifact": "tsc --noEmit && vite build -c vite.artifact.config.ts",
     "salvage-json": "vite-node scripts/salvage-json.ts",
-    "neutral-json": "vite-node scripts/neutral-json.ts"
+    "neutral-json": "vite-node scripts/neutral-json.ts",
+    "torch-json": "vite-node scripts/torch-json.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

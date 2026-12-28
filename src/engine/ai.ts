@@ -10,6 +10,7 @@ import { resolveTurn } from './resolve';
 import { rollInt } from './rng';
 import type { MatchState, Play, PlayerId, TileId } from './types';
 import { FUSE_SHAPES, TILES, lastTurn } from './types';
+import { fuseFits } from './terrain';
 
 /** samples: plans tried (search breadth). noise: random value added per plan (0 = sharpest), for weaker bots. */
 export interface AiOptions { samples?: number; seed?: number; noise?: number; /** Consider an UNINSTALL (chooseTurn only). */ uninstall?: boolean }
@@ -33,6 +34,16 @@ export function evaluate(s: MatchState, p: PlayerId): number {
     const turnsLeft = lastTurn(s) - s.turn + 1;
     if (q.ticks <= turnsLeft) v += sign * Math.min(q.power, 3) * 0.8;
   }
+  // IGNITED tiles still burning: each tick left will hit the enemy standing there; an empty fire is fuel
+  // (Slag-Furnace, Flare-Knuckle, Afterburner Core, SUPERNOVA-DRIVE).
+  if (s.phase !== 'ended') for (const t of TILES) {
+    const st = s.tiles[t].state;
+    if (st?.kind !== 'ignited' || !st.owner) continue;
+    const sign = st.owner === p ? 1 : -1;
+    const ticks = Math.min(st.turns ?? 1, lastTurn(s) - s.turn + 1);
+    const e = unitAt(s, t);
+    v += sign * (e && e.owner !== st.owner ? FIRE_W.burn * ticks : FIRE_W.fuel);
+  }
   // Bandwidth banked for next turn (Adrenaline Bus, Overclock-Mod, Epoch-Rewind) is worth playing for
   if (s.turn <= lastTurn(s) && s.phase !== 'ended') v += 1.5 * s.players[p].bonusBandwidthNext;
   // ZENITH-05: stored Charges feed the final-turn boost and its big Beams
@@ -43,6 +54,8 @@ export function evaluate(s: MatchState, p: PlayerId): number {
   return v;
 }
 
+/** A fire's worth to its owner: per future burn tick on an enemy, or as fuel when empty. */
+const FIRE_W = { burn: 1.4, fuel: 0.9 };
 /** Pieces of a Chain-Fuse this player can still put down (in hand), or will draw (in deck). */
 const FUSE_W = { hand: 1, deck: 0.55 };
 const FUSE_SETUP = { two: 3, one: 1 };
@@ -71,6 +84,7 @@ function fusePotential(s: MatchState, p: PlayerId, known = true): number {
     if (broken || !open || !mine.length) continue;
     let best = 0;
     for (const f of FUSES) {
+      if (!fuseFits(f, line)) continue;
       const left = [...f.pieces] as string[];
       if (!mine.every((m) => { const i = left.indexOf(m); if (i < 0) return false; left.splice(i, 1); return true; })) continue;
       const w = (x: string) => (hand.includes(x) ? FUSE_W.hand : deck.includes(x) ? FUSE_W.deck : 0);

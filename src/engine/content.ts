@@ -134,6 +134,35 @@ export const MODULES: ModuleDef[] = [
     text: 'Ongoing: your Modules tied for your highest Power get +2. Worked out once, after every other effect.' }),
   M({ id: 'corner-node', name: 'Corner-Node', cost: 1, power: 1, rig: null, tags: ['geometry', 'swarm'], onReveal: 'corner', counterTag: 'Cryo-Spike',
     text: 'On-Reveal: +2 Power on a corner tile. Hold all 4 corners with a Corner-Node among them: Cross-Grid Surge, +1 Power to all your Modules (once per match).' }),
+  // TORCH-23: Pyro. IGNITED tiles burn the enemy on them for -1 at the end of each turn, for 2 turns (4 on the grid at most).
+  M({ id: 'cinder-vent', name: 'Cinder-Vent', cost: 1, power: 2, rig: 'torch', tags: ['pyro', 'terrain'], fusePiece: true, onReveal: 'cinder',
+    counterTag: 'Cryo-Scrubber',
+    text: 'On-Reveal: IGNITE the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6) for 2 turns.' }),
+  M({ id: 'ember-cloak', name: 'Ember-Cloak', cost: 2, power: 2, rig: 'torch', tags: ['pyro', 'spread'], fusePiece: true, ongoing: 'ember',
+    counterTag: 'EMP-Pulse',
+    text: 'End of turn: if this tile or a tile next to it is IGNITED, spread IGNITED to 1 neighbouring tile (an enemy\'s first) and get +1 Power (at most +3).' }),
+  M({ id: 'flare-knuckle', name: 'Flare-Knuckle', cost: 2, power: 3, rig: 'torch', tags: ['pyro', 'strike'], fusePiece: true, onReveal: 'flare',
+    counterTag: 'Shield-Capacitor',
+    text: 'On-Reveal: -2 Power to the enemy on the mirrored tile. If that tile is IGNITED: -3 instead, put the fire out and get +1 Bandwidth next turn.' }),
+  M({ id: 'backdraft-valve', name: 'Backdraft-Valve', cost: 3, power: 3, rig: 'torch', tags: ['pyro', 'control'], onReveal: 'backdraft',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: pull 1 enemy in this row 1 tile toward an IGNITED tile (if the way is empty). Pulled onto the fire: -2 Power.' }),
+  M({ id: 'slag-furnace', name: 'Slag-Furnace', cost: 4, power: 4, rig: 'torch', tags: ['pyro', 'scaling'], onReveal: 'slag',
+    counterTag: 'Cryo-Scrubber',
+    text: 'On-Reveal: +2 Power for each IGNITED tile on the grid (at most +6), then put every fire out.' }),
+  // Terrain and movement neutrals (any Rig).
+  M({ id: 'cryo-scrubber', name: 'Cryo-Scrubber', cost: 1, power: 2, rig: null, tags: ['utility', 'terrain'], onReveal: 'scrub', counterTag: 'Virus-Bug',
+    text: 'On-Reveal: clear every tile state (IGNITED, Scorched, Overcharged) in this row. +2 Power if it cleared any.' }),
+  M({ id: 'mirage-relay', name: 'Mirage-Relay', cost: 1, power: 1, rig: null, tags: ['timing', 'trick'], onReveal: 'mirage', counterTag: 'Cryo-Scrubber',
+    text: 'On-Reveal: swap the tile states of this tile and the mirrored tile, turns left included.' }),
+  M({ id: 'thermal-conduit', name: 'Thermal-Conduit', cost: 2, power: 1, rig: null, tags: ['terrain', 'economy'], ongoing: 'conduit', counterTag: 'EMP-Pulse',
+    text: 'Ongoing: when another effect puts a tile state on this tile, Overcharge an empty tile next to it (the next Module placed there gets +1). Once per turn.' }),
+  M({ id: 'magnet-rail', name: 'Magnet-Rail', cost: 2, power: 2, rig: null, tags: ['move', 'geometry'], onReveal: 'magnet', counterTag: 'Relay-Anchor',
+    text: 'On-Reveal: pull the weakest enemy in this column (not in Stasis) 1 tile toward this row, if the way is empty.' }),
+  M({ id: 'ash-harvester', name: 'Ash-Harvester', cost: 2, power: 2, rig: null, tags: ['scrap', 'scaling'], ongoing: 'ash', counterTag: 'Virus-Bug',
+    text: 'Ongoing: whenever any Module on the grid is destroyed or UNINSTALLed, +1 Power (at most +4).' }),
+  M({ id: 'overload-vent', name: 'Overload-Vent', cost: 3, power: 3, rig: null, tags: ['charge', 'pyro'], onReveal: 'vent', counterTag: 'Shield-Capacitor',
+    text: 'On-Reveal: spend up to 2 Charges or put out up to 2 IGNITED tiles (whichever you have more of): -2 Power per one spent to the strongest enemy, at most -4.' }),
   // Token: made by Corrupt-Cache, never in a deck.
   M({ id: 'dead-sector', name: 'DEAD-SECTOR', cost: 1, power: 0, rig: null, tags: ['token'], token: true, copyCap: 1,
     text: 'Corrupted data. 0 Power. FLUSH it (always 1 Bandwidth) to delete it.' }),
@@ -152,6 +181,8 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'zerowaste', text: 'On-Fuse (once per match): spends all your Scrap Charges. Every enemy in its row gets -(4 + 2 per Charge) Power, at most -10.' },
   { id: 'zenith-ray', name: 'ZENITH-RAY', pieces: ['visor-shot', 'arm-cannon', 'crimson-beam'], power: 10, rig: 'zenith',
     keywords: [], onFuse: 'zenith', text: 'On-Fuse: spends all your Charges. Every enemy in its row and column gets -(3 + 1 per Charge) Power.' },
+  { id: 'supernova-drive', name: 'SUPERNOVA-DRIVE', pieces: ['cinder-vent', 'ember-cloak', 'flare-knuckle'], power: 9, rig: 'torch', shape: 'line',
+    keywords: [], onFuse: 'supernova', text: 'Straight lines only. On-Fuse: IGNITE the tiles in its row and column (enemies\' first), then every enemy on an IGNITED tile gets -(2 + 1 per IGNITED tile) Power, at most -6.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
@@ -185,6 +216,12 @@ export const RIGS: Record<RigId, RigDef> = {
     signature: ['visor-shot', 'arm-cannon', 'crimson-beam', 'capacitor-belt', 'overload-burst'], openingHand: 4, baseBandwidth: 1,
     counterPlay: 'It skips plays to charge up, so take the board early while it banks. Spread out: its Beams hit along rows and columns. Tick-Lock or EMP-Pulse the Arm-Cannon before it grows. Barrier-Bit stops most beams, but not Overload-Burst.',
   },
+  torch: {
+    id: 'torch', name: 'TORCH-23', style: 'Thermal Area-Denial / Wildfire', passiveName: 'Afterburner Core',
+    passiveText: 'IGNITED tiles never burn your Modules. The first Module you play onto an IGNITED tile each turn gets +1 Power.',
+    signature: ['cinder-vent', 'ember-cloak', 'flare-knuckle', 'backdraft-valve', 'slag-furnace'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
+    counterPlay: 'Its fires burn for only 2 turns and at most 4 burn at once. Cryo-Scrubber clears a whole row, Shields soak the burn, and Tick-Lock or Relay-Anchor on the centre stop Backdraft-Valve pulling you in. Keep off the mirrored tiles of its Cinder-Vents.',
+  },
 };
 
 /** Modules a player can own and put in a deck (tokens are made during a match). */
@@ -215,6 +252,7 @@ export const PRESETS: Record<RigId, string[]> = {
   chrono: ['pulse-2', 'pulse-3', 'cadence-blade', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
   salvage: ['pulse-2', 'pulse-3', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
   zenith: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
+  torch: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
 };
 
 /** Neutral slots a rig's deck has (12 cards in all). */

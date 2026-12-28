@@ -1,0 +1,328 @@
+{
+  "$comment": "Generated from src/engine/content.ts by npm run torch-json. Do not edit by hand.",
+  "schemaVersion": "2.1.0",
+  "tileStates": {
+    "IGNITED": {
+      "durationTurns": 2,
+      "globalMaxActiveTiles": 4,
+      "overflowPolicy": "EXTINGUISH_OLDEST_FIFO",
+      "endOfTurn": {
+        "targetScope": "ENEMY_OCCUPANT",
+        "damage": 1,
+        "stripsShieldFirst": true,
+        "destroyAtZeroPower": true
+      }
+    }
+  },
+  "rigs": [
+    {
+      "id": "TORCH-23",
+      "name": "TORCH-23",
+      "archetype": "Thermal Area-Denial / Wildfire",
+      "stats": {
+        "hp": 100,
+        "handLimit": 6,
+        "baseEnergyPerTurn": 3
+      },
+      "passive": {
+        "id": "AFTERBURNER_CORE",
+        "name": "Afterburner Core",
+        "effects": [
+          {
+            "type": "IMMUNE_TO_TILE_STATE_DAMAGE",
+            "tileState": "IGNITED",
+            "targetScope": "FRIENDLY_MODULES"
+          },
+          {
+            "type": "ON_PLAY_ONTO_TILE_STATE_BUFF",
+            "tileState": "IGNITED",
+            "powerBonus": 1,
+            "maxTriggersPerTurn": 1
+          }
+        ],
+        "text": "IGNITED tiles never burn your Modules. The first Module you play onto an IGNITED tile each turn gets +1 Power."
+      }
+    }
+  ],
+  "rigModules": [
+    {
+      "id": "CINDER-VENT",
+      "name": "Cinder-Vent",
+      "rigId": "TORCH-23",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Pyro",
+        "Terrain"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "APPLY_TILE_STATE",
+        "tileState": "IGNITED",
+        "targetScope": "OPPONENT_MIRROR_TILE",
+        "durationTurns": 2
+      },
+      "text": "On-Reveal: IGNITE the mirrored tile (1↔9, 2↔8, 3↔7, 4↔6) for 2 turns."
+    },
+    {
+      "id": "EMBER-CLOAK",
+      "name": "Ember-Cloak",
+      "rigId": "TORCH-23",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Pyro",
+        "Spread"
+      ],
+      "timing": "END_OF_TURN",
+      "effect": {
+        "type": "CONDITIONAL_SPREAD_TILE_STATE_AND_BUFF",
+        "condition": "SELF_OR_ORTHOGONAL_ADJACENT_HAS_IGNITED",
+        "spreadTileState": "IGNITED",
+        "spreadTargetScope": "ORTHOGONAL_ADJACENT_ENEMY_TILE",
+        "priority": "NON_IGNITED_OCCUPIED_FIRST",
+        "selfPowerGain": 1,
+        "maxTotalBonusPower": 3
+      },
+      "text": "End of turn: if this tile or a tile next to it is IGNITED, spread IGNITED to 1 neighbouring tile (an enemy's first) and get +1 Power (at most +3)."
+    },
+    {
+      "id": "FLARE-KNUCKLE",
+      "name": "Flare-Knuckle",
+      "rigId": "TORCH-23",
+      "cost": 2,
+      "basePower": 3,
+      "tags": [
+        "Pyro",
+        "Strike"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "STRIKE_ACROSS_WITH_IGNITED_CASHOUT",
+        "targetScope": "ENEMY_DIRECTLY_ACROSS",
+        "baseDamage": 2,
+        "ifTargetTileState": "IGNITED",
+        "enhancedDamage": 3,
+        "extinguishTargetTile": true,
+        "nextTurnBandwidthGain": 1,
+        "respectGlobalBandwidthCap": true
+      },
+      "text": "On-Reveal: -2 Power to the enemy on the mirrored tile. If that tile is IGNITED: -3 instead, put the fire out and get +1 Bandwidth next turn."
+    },
+    {
+      "id": "BACKDRAFT-VALVE",
+      "name": "Backdraft-Valve",
+      "rigId": "TORCH-23",
+      "cost": 3,
+      "basePower": 3,
+      "tags": [
+        "Pyro",
+        "Control"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "PULL_ENEMY_TOWARD_TILE_STATE",
+        "targetScope": "ENEMY_SAME_ROW",
+        "excludeStatuses": [
+          "STASIS",
+          "IMMUNE_MOVE"
+        ],
+        "pullDirectionTargetState": "IGNITED",
+        "pullDistance": 1,
+        "requireEmptyDestination": true,
+        "onForcedOntoIgnitedDamage": 2,
+        "maxCollisionDamagePerTargetPerTurn": 1
+      },
+      "text": "On-Reveal: pull 1 enemy in this row 1 tile toward an IGNITED tile (if the way is empty). Pulled onto the fire: -2 Power."
+    },
+    {
+      "id": "SLAG-FURNACE",
+      "name": "Slag-Furnace",
+      "rigId": "TORCH-23",
+      "cost": 4,
+      "basePower": 4,
+      "tags": [
+        "Pyro",
+        "Scaling"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "CONSUME_ALL_TILE_STATE_FOR_POWER",
+        "tileState": "IGNITED",
+        "powerPerTile": 2,
+        "maxTotalBonusPower": 6,
+        "extinguishAllAfterCount": true
+      },
+      "text": "On-Reveal: +2 Power for each IGNITED tile on the grid (at most +6), then put every fire out."
+    },
+    {
+      "id": "SUPERNOVA-DRIVE",
+      "name": "SUPERNOVA-DRIVE",
+      "rigId": "TORCH-23",
+      "cost": 0,
+      "basePower": 9,
+      "tags": [
+        "Fuse",
+        "Pyro",
+        "Ultimate"
+      ],
+      "timing": "CHAIN_FUSE_ULTIMATE",
+      "fuseRecipe": {
+        "components": [
+          "CINDER-VENT",
+          "EMBER-CLOAK",
+          "FLARE-KNUCKLE"
+        ],
+        "geometry": "ANY_STRAIGHT_LINE"
+      },
+      "effect": {
+        "type": "IGNITE_CROSS_AND_DETONATE",
+        "igniteScope": "ROW_AND_COLUMN",
+        "ignitePriority": "ENEMY_OCCUPIED_FIRST",
+        "respectGlobalIgnitedCap": true,
+        "damageBase": 2,
+        "damagePerIgnitedTile": 1,
+        "maxDamage": 6,
+        "damageTargetScope": "ALL_ENEMIES_ON_IGNITED_TILES"
+      },
+      "text": "Straight lines only. On-Fuse: IGNITE the tiles in its row and column (enemies' first), then every enemy on an IGNITED tile gets -(2 + 1 per IGNITED tile) Power, at most -6."
+    }
+  ],
+  "neutralModules": [
+    {
+      "id": "CRYO-SCRUBBER",
+      "name": "Cryo-Scrubber",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Utility",
+        "Terrain"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "CLEANSE_ROW_TILE_STATES",
+        "targetScope": "ENTIRE_ROW",
+        "cleansableStates": [
+          "IGNITED",
+          "SCORCHED",
+          "OVERCHARGED"
+        ],
+        "bonusPowerIfAnyCleansed": 2
+      },
+      "text": "On-Reveal: clear every tile state (IGNITED, Scorched, Overcharged) in this row. +2 Power if it cleared any."
+    },
+    {
+      "id": "MIRAGE-RELAY",
+      "name": "Mirage-Relay",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 1,
+      "tags": [
+        "Timing",
+        "Trick"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SWAP_TILE_STATES",
+        "targetScope": "SELF_AND_OPPONENT_MIRROR_TILE",
+        "preserveRemainingDuration": true
+      },
+      "text": "On-Reveal: swap the tile states of this tile and the mirrored tile, turns left included."
+    },
+    {
+      "id": "THERMAL-CONDUIT",
+      "name": "Thermal-Conduit",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 1,
+      "tags": [
+        "Terrain",
+        "Economy"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "ON_TILE_STATE_APPLIED_STAMP_ADJACENT",
+        "ignoreSourceIds": [
+          "THERMAL-CONDUIT"
+        ],
+        "stampTileState": "OVERCHARGED",
+        "stampDurationTurns": 1,
+        "stampTargetScope": "ORTHOGONAL_ADJACENT_FRIENDLY_TILE",
+        "maxTriggersPerTurn": 1
+      },
+      "text": "Ongoing: when another effect puts a tile state on this tile, Overcharge an empty tile next to it (the next Module placed there gets +1). Once per turn."
+    },
+    {
+      "id": "MAGNET-RAIL",
+      "name": "Magnet-Rail",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Move",
+        "Geometry"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "PULL_LOWEST_POWER_ENEMY_IN_COLUMN",
+        "targetScope": "ENEMY_SAME_COLUMN",
+        "selectionRule": "LOWEST_CURRENT_POWER",
+        "excludeStatuses": [
+          "STASIS",
+          "IMMUNE_MOVE"
+        ],
+        "pullDistance": 1,
+        "requireEmptyDestination": true
+      },
+      "text": "On-Reveal: pull the weakest enemy in this column (not in Stasis) 1 tile toward this row, if the way is empty."
+    },
+    {
+      "id": "ASH-HARVESTER",
+      "name": "Ash-Harvester",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Scrap",
+        "Scaling"
+      ],
+      "timing": "TRIGGERED",
+      "effect": {
+        "type": "GAIN_POWER_ON_BOARD_EXIT",
+        "triggers": [
+          "ANY_MODULE_DESTROYED_AT_ZERO_POWER",
+          "ANY_MODULE_UNINSTALLED"
+        ],
+        "powerGain": 1,
+        "maxTotalBonusPower": 4
+      },
+      "text": "Ongoing: whenever any Module on the grid is destroyed or UNINSTALLed, +1 Power (at most +4)."
+    },
+    {
+      "id": "OVERLOAD-VENT",
+      "name": "Overload-Vent",
+      "rigId": "NEUTRAL",
+      "cost": 3,
+      "basePower": 3,
+      "tags": [
+        "Charge",
+        "Pyro"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SPEND_RESOURCE_FOR_TARGET_DAMAGE",
+        "resourceOptions": [
+          "RIG_CHARGES",
+          "IGNITED_TILES"
+        ],
+        "allowMixedResources": false,
+        "maxUnitsSpent": 2,
+        "damagePerUnit": 2,
+        "maxDamage": 4,
+        "targetScope": "SINGLE_ENEMY_MODULE"
+      },
+      "text": "On-Reveal: spend up to 2 Charges or put out up to 2 IGNITED tiles (whichever you have more of): -2 Power per one spent to the strongest enemy, at most -4."
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import zenithStill from './assets/banners/zenith-banner.webp';
 import salvageStill from './assets/banners/salvage-banner.webp';
 import strikerStill from './assets/banners/striker-banner.webp';
 import chronoStill from './assets/banners/chrono-banner.webp';
+import torchStill from './assets/banners/torch-banner.webp';
 import zenithLoop from './assets/banners/zenith-banner-loop.mp4';
 import salvageLoop from './assets/banners/salvage-banner-loop.mp4';
 
@@ -17,6 +18,7 @@ export const RIG_BANNER: Partial<Record<RigId, { still: string; loop?: string }>
   salvage: { still: salvageStill, loop: salvageLoop },
   striker: { still: strikerStill },
   chrono: { still: chronoStill },
+  torch: { still: torchStill },
 };
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;

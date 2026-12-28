@@ -30,7 +30,7 @@ const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp' };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp', torch: './media/torch-banner.webp' };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },

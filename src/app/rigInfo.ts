@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam', torch: 'flame' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire', torch: 'fire' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d', torch: '#ff6a1f' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -95,6 +95,21 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'Visor-Shot, Arm-Cannon and Crimson-Beam chain into ZENITH-RAY, which fires down its row and column.',
     ],
     rivalLines: ['Charging. Hold still.', 'One shot. That is all I need.'],
+  },
+  torch: {
+    title: 'Wildfire-frame Knight',
+    bio: 'Caped fire knight in red armour and a black fur mantle. It sets the grid alight, walks through its own flames and herds rivals into the burn.',
+    move: 'Flame Burst',
+    moveText: 'Raises a burning fist, the flames flare white-hot, and it hurls a fireball across the grid. Your bot strikes whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    ratings: [['Power', 4], ['Defense', 3], ['Control', 4], ['Combo', 4]],
+    passiveTiles: [1, 3, 7, 9],
+    tips: [
+      'Cinder-Vent sets the mirrored tile on fire (1↔9, 3↔7, 2↔8, 4↔6). A Rival Module there burns for -1 at the end of each of the next 2 turns.',
+      'Your own Modules never burn, and the first one you play onto a fire each turn gets +1.',
+      'At most 4 tiles burn at once: lighting a 5th puts out the oldest. Slag-Furnace cashes every fire in for +2 each.',
+      'Cinder-Vent, Ember-Cloak and Flare-Knuckle in a straight line chain into SUPERNOVA-DRIVE, which lights its row and column and blasts every enemy standing in the fire.',
+    ],
+    rivalLines: ['Everything burns.', 'Step into the fire. I will wait.'],
   },
 };
 

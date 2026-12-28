@@ -9,9 +9,10 @@ import { countPassive, hasPassive } from './passives';
 import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, temporalLinked, tileCounts, unitCost, unitName,
   crownHolder, firstToResolve, hiddenFrom, isArmedTrap, isImmovable } from './power';
 import { rollInt } from './rng';
-import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, TileStateKind, Unit } from './types';
+import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, TileState, TileStateKind, Unit } from './types';
 import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn,
-  BOUNCE_HAND_LIMIT, CORNERS, TILE_STATE_DELTA } from './types';
+  BOUNCE_HAND_LIMIT, CORNERS, TILE_STATE_DELTA, BURN_DAMAGE, MAX_IGNITED } from './types';
+import { extinguishTiles, fuseFits, ignitedTiles, isIgnited, lightTile } from './terrain';
 import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
 export interface Resolution { state: MatchState; events: GameEvent[] }
@@ -32,6 +33,7 @@ const shown = (u: Unit) => (hiddenFrom(u, VIEW) ? 'face-down Module' : unitName(
 const whose = (u: Unit) => `${ownerOf(u.owner)} ${shown(u)}`;
 const at = (u: Unit) => `${whose(u)} on tile ${u.tile}`;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const mine0 = (p: PlayerId, a: string, b: string) => (p === VIEW ? a : b);
 const PLAYERS: PlayerId[] = ['p1', 'p2'];
 
 /** Fill in fields that saves from older versions may lack. */
@@ -143,13 +145,22 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     if (moduleDef(card.defId).ongoing === 'decoy') { u.faceDown = true; u.trapUntil = t + 1; }
     // Tile states: the next Module placed on a Scorched (-1) or Overcharged (+1) tile takes the mark.
     const st = s.depth ? s.tiles[play.tile].state : undefined;
-    if (st) {
+    // TORCH-23 Afterburner Core: the first Module it plays onto an IGNITED tile each turn gets +1. Fires keep burning.
+    if (st?.kind === 'ignited') {
+      const ps = s.players[p];
+      if (hasPassive(s, p, 'torch.afterburn') && ps.afterburnTurn !== t) {
+        ps.afterburnTurn = t;
+        u.permMods.push({ amount: 1, source: 'Afterburner Core', turn: t });
+        afterburn.push(u);
+      }
+    } else if (st) {
       u.permMods.push({ amount: TILE_STATE_DELTA[st.kind], source: st.kind === 'scorched' ? 'Scorched tile' : 'Overcharged tile', turn: t });
       delete s.tiles[play.tile].state;
       marked.push([u, st.kind]);
     }
   };
   const marked: [Unit, TileStateKind][] = [];
+  const afterburn: Unit[] = [];
   const bounce = (p: PlayerId, card: Card) => {
     s.players[p].hand.push(card);
     s.players[p].bonusBandwidthNext += moduleDef(card.defId).cost;
@@ -185,6 +196,12 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   for (const [u, kind] of marked) {
     emit({ kind: kind === 'scorched' ? 'debuff' : 'buff', text: `${kind === 'scorched' ? 'Scorched' : 'Overcharged'} tile ${u.tile}: ${shown(u)} ${kind === 'scorched' ? '-1' : '+1'}`, tiles: [u.tile], owner: u.owner,
       detail: `Tile ${u.tile} was ${kind === 'scorched' ? 'Scorched' : 'Overcharged'}, so ${at(u)} lands with ${kind === 'scorched' ? '-1' : '+1'} Power. The mark is used up.` });
+  }
+
+  for (const u of afterburn) {
+    countPassive(s, u.owner, 'torch.afterburn');
+    emit({ kind: 'passive', text: `Afterburner Core: ${shown(u)} +1`, tiles: [u.tile], owner: u.owner, badge: '🔥 +1 Power',
+      detail: `TORCH-23's passive: ${at(u)} was played onto a burning tile, so it gets +1 Power (once per turn). The fire keeps burning, and it never burns ${mine0(u.owner, 'your', "Rival's")} Modules.` });
   }
 
   // ── Phase-Shifter: a friendly play or UNINSTALL in its row slides it 1 tile toward it (if empty), +1 Power ──
@@ -327,10 +344,53 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     return c;
   };
 
+  const conduit = (x: TileId, by: string) => conduitFire(s, x, by, emit);
+  /** Every tile state goes on through here, so Thermal-Conduit sees it. */
+  const setState = (x: TileId, st: TileState | undefined, by: string) => {
+    if (st) s.tiles[x].state = st; else delete s.tiles[x].state;
+    if (st) conduit(x, by);
+  };
+  /** IGNITE tiles (4 at most on the grid: the oldest goes out to make room). Returns the tiles lit. */
+  const ignite = (tiles: TileId[], by: string, owner: PlayerId): TileId[] => {
+    if (!s.depth || !tiles.length) return [];
+    const out: TileId[] = [];
+    for (const x of tiles) {
+      const o = lightTile(s, x, by, owner);
+      if (o != null) out.push(o);
+      conduit(x, by);
+    }
+    const lit = tiles.filter((x) => isIgnited(s, x));
+    tel.ignites ??= { p1: 0, p2: 0 }; tel.ignites[owner] += lit.length;
+    const gone2 = out.filter((x) => !lit.includes(x));
+    emit({ kind: 'tile', text: `${by}: tile${lit.length > 1 ? 's' : ''} ${lit.join(', ')} IGNITED`, tiles: [...lit, ...gone2], owner,
+      detail: `${by} sets tile${lit.length > 1 ? 's' : ''} ${lit.join(', ')} on fire for 2 turns: at the end of each turn the ${mine(owner, "Rival's", 'your')} Module standing there takes -${BURN_DAMAGE} Power.${gone2.length ? ` At most ${MAX_IGNITED} tiles burn at once, so the oldest fire${gone2.length > 1 ? 's' : ''} (tile ${gone2.join(', ')}) went out.` : ''}` });
+    return lit;
+  };
+  /** Put fires out; returns how many. */
+  const douse = (tiles: TileId[], by: string, owner: PlayerId, quiet = false) => {
+    const hot = tiles.filter((x) => isIgnited(s, x));
+    const n = extinguishTiles(s, hot);
+    if (n && !quiet) emit({ kind: 'tile', text: `${by} puts out ${n} fire${n > 1 ? 's' : ''}`, tiles: hot, owner, detail: `${by} puts out the fire on tile${n > 1 ? 's' : ''} ${hot.join(', ')}.` });
+    return n;
+  };
+  /** Ash-Harvester: Modules destroyed or UNINSTALLed since the last count → +1 each (at most +4 in all). */
+  const ash = (extra = 0) => {
+    const n = (s.ashPending ?? 0) + extra;
+    s.ashPending = 0;
+    if (!n) return;
+    for (const h of Object.values(s.units).filter((x) => ongoingOf(x, s) === 'ash').sort((a, b) => a.tile - b.tile)) {
+      const got = h.permMods.filter((m) => m.source === 'Ash-Harvester').reduce((a, m) => a + m.amount, 0);
+      const add = Math.min(n, 4 - got);
+      if (add <= 0) continue;
+      h.permMods.push({ amount: add, source: 'Ash-Harvester', turn: t });
+      emit({ kind: 'buff', text: `Ash-Harvester +${add}`, tiles: [h.tile], owner: h.owner,
+        detail: `${n} Module${n > 1 ? 's' : ''} left the grid (destroyed or UNINSTALLed), so ${at(h)} gets +${add} Power (${got + add} of +4).` });
+    }
+  };
   /** Depth Engine tile states: stamp a 1-turn mark (it lasts until the end of next turn). */
   const stamp = (tiles: TileId[], kind: TileStateKind, by: string, owner: PlayerId) => {
     if (!s.depth || !tiles.length) return;
-    for (const x of tiles) s.tiles[x].state = { kind, until: t + 1, by };
+    for (const x of tiles) setState(x, { kind, until: t + 1, by }, by);
     emit({ kind: 'tile', text: `${by}: tile${tiles.length > 1 ? 's' : ''} ${tiles.join(', ')} ${kind === 'scorched' ? 'Scorched' : 'Overcharged'}`, tiles, owner,
       detail: `${by} ${kind === 'scorched' ? 'scorches' : 'overcharges'} tile${tiles.length > 1 ? 's' : ''} ${tiles.join(', ')}. The next Module placed there by the end of next turn gets ${kind === 'scorched' ? '-1' : '+1'} Power.` });
   };
@@ -612,6 +672,109 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         if (CORNERS.includes(u.tile)) applyDelta(u, 2, name);
         else emit({ kind: 'info', text: `${name}: not on a corner`, tiles: [u.tile], owner: u.owner });
         break;
+      // ── TORCH-23 ──
+      case 'cinder': {
+        const mt = mirrorTile(u.tile);
+        if (mt == null) { emit({ kind: 'info', text: `${name}: no mirrored tile from the centre`, tiles: [u.tile], owner: u.owner }); break; }
+        ignite([mt], name, u.owner);
+        break;
+      }
+      case 'flare': {
+        const mt = mirrorTile(u.tile);
+        const v = mt != null ? unitAt(s, mt) : null;
+        if (!v || v.owner === u.owner) { emit({ kind: 'info', text: `${name}: no enemy across`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} has ${mt == null ? 'no mirrored tile (the centre)' : `no enemy on the mirrored tile ${mt}`} to hit.` }); break; }
+        const hot = isIgnited(s, mt!);
+        applyDelta(v, hot ? -3 : -2, name);
+        if (hot) {
+          douse([mt!], name, u.owner);
+          if (p.effectBonusTurn !== t) {
+            p.effectBonusTurn = t; p.bonusBandwidthNext++;
+            emit({ kind: 'info', text: `${name}: +1 Bandwidth next turn`, tiles: [u.tile], owner: u.owner, detail: `${cap(whose(u))} cashed in the fire: ${mine(u.owner, 'you have', 'Rival has')} 1 extra Bandwidth next turn.` });
+          } else emit({ kind: 'info', text: `${name}: Bandwidth bonus already used this turn`, tiles: [u.tile], owner: u.owner, detail: 'At most +1 bonus Bandwidth per turn comes from these effects.' });
+        }
+        break;
+      }
+      case 'backdraft': {
+        const fires = TILES.filter((x) => row(x) === row(u.tile) && isIgnited(s, x));
+        if (!fires.length) { emit({ kind: 'info', text: `${name}: no fire in its row`, tiles: [u.tile], owner: u.owner }); break; }
+        const opts = unitsOf(s, opponent(u.owner))
+          .filter((e) => row(e.tile) === row(u.tile) && !inStasis(s, e) && !isImmovable(s, e) && !isIgnited(s, e.tile))
+          .map((e) => {
+            const f = fires.slice().sort((a, b) => Math.abs(column(a) - column(e.tile)) - Math.abs(column(b) - column(e.tile)) || a - b)[0];
+            const dest = (e.tile + Math.sign(column(f) - column(e.tile))) as TileId;
+            return { e, dest, onto: dest === f };
+          })
+          .filter((o) => !s.tiles[o.dest].unit && s.tiles[o.dest].lockedOnTurn !== t)
+          .sort((a, b) => Number(b.onto) - Number(a.onto) || power(s, b.e) - power(s, a.e) || a.e.tile - b.e.tile);
+        const o = opts[0];
+        if (!o) { emit({ kind: 'info', text: `${name}: nobody to pull`, tiles: [u.tile], owner: u.owner, detail: `No enemy in row ${row(u.tile) + 1} can be pulled toward the fire (Stasis, an immovable Module or a blocked way).` }); break; }
+        const from = o.e.tile;
+        moveUnit(s, o.e, o.dest);
+        emit({ kind: 'move', text: `${name} pulls ${whose(o.e)} ${from} → ${o.dest}`, tiles: [from, o.dest], owner: o.e.owner, from: u.tile,
+          detail: `${cap(whose(u))} drags ${whose(o.e)} from tile ${from} to tile ${o.dest}${o.onto ? ', straight into the fire' : ', closer to the fire'}.` });
+        if (o.onto && o.e.backdraftTurn !== t) { o.e.backdraftTurn = t; applyDelta(o.e, -2, name); }
+        break;
+      }
+      case 'slag': {
+        const n = ignitedTiles(s).length;
+        const bonus = Math.min(6, 2 * n);
+        if (bonus) applyDelta(u, bonus, name);
+        else emit({ kind: 'info', text: `${name}: no fires to feed on`, tiles: [u.tile], owner: u.owner });
+        douse(ignitedTiles(s), name, u.owner);
+        break;
+      }
+      // ── Terrain / movement neutrals ──
+      case 'scrub': {
+        const rowTiles = TILES.filter((x) => row(x) === row(u.tile) && s.tiles[x].state);
+        for (const x of rowTiles) setState(x, undefined, name);
+        if (!rowTiles.length) { emit({ kind: 'info', text: `${name}: nothing to clear in its row`, tiles: [u.tile], owner: u.owner }); break; }
+        emit({ kind: 'tile', text: `${name} clears tile${rowTiles.length > 1 ? 's' : ''} ${rowTiles.join(', ')}`, tiles: rowTiles, owner: u.owner,
+          detail: `${cap(whose(u))} wipes every tile state in row ${row(u.tile) + 1} (tile${rowTiles.length > 1 ? 's' : ''} ${rowTiles.join(', ')}).` });
+        applyDelta(u, 2, name);
+        break;
+      }
+      case 'mirage': {
+        const mt = mirrorTile(u.tile);
+        if (mt == null) { emit({ kind: 'info', text: `${name}: no mirrored tile from the centre`, tiles: [u.tile], owner: u.owner }); break; }
+        const a = s.tiles[u.tile].state, b = s.tiles[mt].state;
+        if (!a && !b) { emit({ kind: 'info', text: `${name}: no tile state to swap`, tiles: [u.tile, mt], owner: u.owner }); break; }
+        setState(u.tile, b && { ...b }, name);
+        setState(mt, a && { ...a }, name);
+        emit({ kind: 'tile', text: `${name} swaps tiles ${u.tile} ⇄ ${mt}`, tiles: [u.tile, mt], owner: u.owner,
+          detail: `${cap(whose(u))} swaps the tile states of tile ${u.tile} and tile ${mt}, turns left and all.` });
+        break;
+      }
+      case 'magnet': {
+        const foes = unitsOf(s, opponent(u.owner)).filter((e) => column(e.tile) === column(u.tile) && !inStasis(s, e) && !isImmovable(s, e))
+          .sort((a, b) => power(s, a) - power(s, b) || a.tile - b.tile);
+        const v = foes[0];
+        if (!v) { emit({ kind: 'info', text: `${name}: no enemy it can pull in its column`, tiles: [u.tile], owner: u.owner }); break; }
+        const dest = (v.tile + 3 * Math.sign(row(u.tile) - row(v.tile))) as TileId;
+        if (s.tiles[dest].unit || s.tiles[dest].lockedOnTurn === t) { emit({ kind: 'info', text: `${name}: the way is blocked`, tiles: [u.tile, v.tile], owner: u.owner, detail: `${cap(at(v))} cannot be pulled: tile ${dest} is taken.` }); break; }
+        const from = v.tile;
+        moveUnit(s, v, dest);
+        emit({ kind: 'move', text: `${name} pulls ${whose(v)} ${from} → ${dest}`, tiles: [from, dest], owner: v.owner, from: u.tile,
+          detail: `${cap(whose(u))} pulls the weakest enemy in its column, ${whose(v)}, from tile ${from} to tile ${dest}.` });
+        break;
+      }
+      case 'vent': {
+        const v = unitsOf(s, opponent(u.owner)).sort((a, b) => power(s, b) - power(s, a) || a.tile - b.tile)[0];
+        const ch = Math.min(2, p.charge ?? 0);
+        const fires = ignitedTiles(s).sort((a, b) => Number(s.tiles[a].state!.owner === u.owner) - Number(s.tiles[b].state!.owner === u.owner));
+        const fi = Math.min(2, fires.length);
+        const useCharge = ch > 0 && ch >= fi;
+        const n = useCharge ? ch : fi;
+        if (!v || !n) { emit({ kind: 'info', text: `${name}: ${!v ? 'no enemy to hit' : 'no Charges or fires to spend'}`, tiles: [u.tile], owner: u.owner }); break; }
+        if (useCharge) {
+          p.charge = (p.charge ?? 0) - n;
+          tel.chargeSpent ??= { p1: 0, p2: 0 }; tel.chargeSpent[u.owner] += n;
+        } else douse(fires.slice(0, n), name, u.owner, true);
+        const dmg = Math.min(4, 2 * n);
+        emit({ kind: 'info', text: `${name} vents ${n} ${useCharge ? `Charge${n > 1 ? 's' : ''}` : `fire${n > 1 ? 's' : ''}`}: -${dmg}`, tiles: useCharge ? [u.tile, v.tile] : [u.tile, v.tile, ...fires.slice(0, n)], owner: u.owner,
+          detail: `${cap(whose(u))} ${useCharge ? `spends ${n} Charge${n > 1 ? 's' : ''}` : `puts out ${n} fire${n > 1 ? 's' : ''} (tile ${fires.slice(0, n).join(', ')})`} for a -${dmg} hit on the strongest enemy (-2 each, at most -4).` });
+        applyDelta(v, -dmg, name);
+        break;
+      }
       case 'overload': {
         const v = crosshair(s, u.tile, u.owner)[0];
         if (!v) { emit({ kind: 'info', text: `${name}: no enemy in its row or column`, tiles: [u.tile], owner: u.owner }); break; }
@@ -665,6 +828,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     resolvedBy.add(u.owner);
   }
   destroyCheck(s, emit, gone);
+  ash();
   crossSurge();
 
   // ── Overclock-Decoy: unsprung traps flip at the Chain-Fuse beat of the turn after they land, and are spent ──
@@ -683,7 +847,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
       const us = line.map((tt) => unitAt(s, tt));
       if (us.some((x) => !x || x.owner !== p || x.kind !== 'module' || used.has(x.uid) || x.echoed || x.echoOf || inStasis(s, x))) continue;
       const ids = us.map((x) => x!.defId).sort().join();
-      const f = FUSES.find((fd) => [...fd.pieces].sort().join() === ids);
+      const f = FUSES.find((fd) => [...fd.pieces].sort().join() === ids && fuseFits(fd, line));
       if (!f) continue;
       us.forEach((x) => used.add(x!.uid));
       fusions.push({ p, fuseId: f.id, line });
@@ -760,6 +924,21 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         split(fu.owner, sweep(fu, 'row'), 'row', dmg, 'all', 'ZENITH-RAY', false, bent);
         split(fu.owner, sweep(fu, 'col'), 'col', dmg, 'all', 'ZENITH-RAY', false, bent);
       });
+    } else if (fd.onFuse === 'supernova') {
+      fuseActions.push(() => {
+        // Enemy-occupied tiles first (strongest first), then empty ones, then your own. Lit lowest priority first so the
+        // most important fires are the newest and the last to go out under the 4-tile cap.
+        const pri = (x: TileId) => { const e = unitAt(s, x); return e ? (e.owner !== fu.owner ? 2 : 0) : 1; };
+        const cross = [...sweep(fu, 'row'), ...sweep(fu, 'col')]
+          .sort((a, b) => pri(b) - pri(a) || (unitAt(s, b) ? power(s, unitAt(s, b)!) : 0) - (unitAt(s, a) ? power(s, unitAt(s, a)!) : 0) || a - b);
+        ignite(cross.slice(0, MAX_IGNITED).reverse(), 'SUPERNOVA-DRIVE', fu.owner);
+        const hot = ignitedTiles(s);
+        const dmg = Math.min(6, 2 + hot.length);
+        const victims = hot.map((x) => unitAt(s, x)).filter((e): e is Unit => !!e && e.owner !== fu.owner);
+        emit({ kind: 'info', text: `SUPERNOVA-DRIVE detonates: -${dmg} on every burning enemy`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
+          detail: `${hot.length} tile${hot.length === 1 ? ' is' : 's are'} burning, so every enemy on an IGNITED tile gets -${dmg} Power (2 + 1 per IGNITED tile, at most -6)${victims.length ? '' : ', but none is standing in the fire'}.` });
+        for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'SUPERNOVA-DRIVE');
+      });
     } else if (fd.onFuse === 'paradox') {
       fuseActions.push(() => {
         const v = crosshair(s, fu.tile, fu.owner)[0];
@@ -771,7 +950,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   }
   for (const [tile, f] of fuseActs) { actor = tile; actorUid = s.tiles[tile].unit; f(); }
   actor = null; actorUid = null;
-  if (fused.length) destroyCheck(s, emit, gone);
+  if (fused.length) { destroyCheck(s, emit, gone); ash(); }
   announceTemporal(s, emit, fired);
 
   // ── 4. Timers: every delayed effect ticks down; at 0 it fires ──
@@ -823,6 +1002,49 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     actor = null; actorUid = null;
     s.queue = keep.filter((q) => !q.unit || s.units[q.unit]);
     destroyCheck(s, emit, gone);
+    ash();
+  }
+
+  // ── Ember-Cloak: next to a fire at the end of the turn, it spreads 1 tile (an enemy's first) and gets +1 (at most +3) ──
+  if (s.depth) for (const c of Object.values(s.units).filter((x) => ongoingOf(x, s) === 'ember').sort((a, b) => a.tile - b.tile)) {
+    if (![c.tile, ...adjacent(c.tile)].some((x) => isIgnited(s, x))) continue;
+    const cand = adjacent(c.tile).filter((x) => !isIgnited(s, x)).map((x) => ({ x, e: unitAt(s, x) })).filter((o) => !o.e || o.e.owner !== c.owner)
+      .sort((a, b) => Number(!!b.e) - Number(!!a.e) || (b.e ? power(s, b.e) : 0) - (a.e ? power(s, a.e) : 0) || a.x - b.x);
+    if (!cand.length) continue;
+    actor = c.tile; actorUid = c.uid;
+    ignite([cand[0].x], 'Ember-Cloak', c.owner);
+    const got = c.permMods.filter((m) => m.source === 'Ember-Cloak').reduce((a, m) => a + m.amount, 0);
+    if (got < 3) applyDelta(c, 1, 'Ember-Cloak');
+    actor = null; actorUid = null;
+  }
+
+  // ── IGNITED: each burning tile hits the enemy standing on it (Shields soak it first), then ticks down ──
+  const burning = ignitedTiles(s);
+  if (burning.length) {
+    emit({ kind: 'step', text: 'Burn', tiles: [] });
+    const spared = new Set<PlayerId>();
+    for (const x of burning) {
+      const st = s.tiles[x].state!;
+      const e = unitAt(s, x);
+      if (e && e.owner !== st.owner) {
+        if (hasPassive(s, e.owner, 'torch.immune')) { spared.add(e.owner); fired(e.owner, 'torch.immune'); }
+        else { actor = x; actorUid = null; applyDelta(e, -BURN_DAMAGE, 'IGNITED burn'); }
+      }
+    }
+    actor = null;
+    for (const p of spared) emit({ kind: 'passive', text: 'Afterburner Core: fire-proof', tiles: burning.filter((x) => unitAt(s, x)?.owner === p), owner: p, badge: '🔥 No burn',
+      detail: `TORCH-23's passive: ${mine(p, 'your', "Rival's")} Modules never take IGNITED burn.` });
+    const out: TileId[] = [];
+    for (const x of burning) {
+      const st = s.tiles[x].state;
+      if (!st || st.kind !== 'ignited') continue;
+      st.turns = (st.turns ?? 1) - 1;
+      if (st.turns <= 0) { delete s.tiles[x].state; out.push(x); }
+    }
+    if (out.length) emit({ kind: 'tile', text: `Fire${out.length > 1 ? 's' : ''} out on tile${out.length > 1 ? 's' : ''} ${out.join(', ')}`, tiles: out,
+      detail: `The fire${out.length > 1 ? 's' : ''} on tile${out.length > 1 ? 's' : ''} ${out.join(', ')} burned for 2 turns and ${out.length > 1 ? 'go' : 'goes'} out.` });
+    destroyCheck(s, emit, gone);
+    ash();
   }
 
   // ── Adrenaline Bus: first full line of three (or Chain-Fuse) refunds 1 Bandwidth ──
@@ -856,7 +1078,8 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   crossSurge();
 
   // ── 5. Cleanup ──
-  for (const tile of Object.values(s.tiles)) if (tile.state && tile.state.until <= t) delete tile.state;
+  for (const tile of Object.values(s.tiles)) if (tile.state && tile.state.kind !== 'ignited' && tile.state.until <= t) delete tile.state;
+  delete s.ashPending;
   for (const p of PLAYERS) s.players[p].lastPlaced = placed.filter((u) => u.owner === p).sort((a, b) => a.tile - b.tile).map((u) => u.defId);
   for (const tile of Object.values(s.tiles)) if (tile.lockedOnTurn !== null && tile.lockedOnTurn <= t) tile.lockedOnTurn = null;
   if (t >= lastTurn(s)) {
@@ -970,6 +1193,7 @@ export function findChainLink(s: MatchState, p: PlayerId): { fuseId: string; pie
     }
     if (bad || !open.length || !mine.length || (best && best.have >= mine.length)) continue;
     for (const f of FUSES) {
+      if (!fuseFits(f, line)) continue;
       const left = [...f.pieces] as string[];
       if (!mine.every((m) => { const i = left.indexOf(m); if (i < 0) return false; left.splice(i, 1); return true; })) continue;
       // Pieces still needed that are not in hand; draw one if it is in the deck.
@@ -1015,6 +1239,23 @@ function removeUnit(s: MatchState, u: Unit, gone: Unit[] | null) {
   gone?.push(u);
 }
 
+/**
+ * Thermal-Conduit: another effect (not a Thermal-Conduit, so two can never feed each other) put a tile state on its
+ * tile → Overcharge an empty tile next to it, the lowest-numbered one with no state (the next Module placed there gets
+ * +1). Once per Conduit per turn. Returns the tile it Overcharged.
+ */
+export function conduitFire(s: MatchState, x: TileId, by: string, emit: (e: GameEvent) => void): TileId | null {
+  const c = unitAt(s, x);
+  if (!c || by === 'Thermal-Conduit' || ongoingOf(c, s) !== 'conduit' || c.conduitTurn === s.turn) return null;
+  const dest = emptyAdjacent(s, x).filter((y) => !s.tiles[y].state).sort((a, b) => a - b)[0];
+  if (dest == null) return null;
+  c.conduitTurn = s.turn;
+  s.tiles[dest].state = { kind: 'overcharged', until: s.turn + 1, by: 'Thermal-Conduit' };
+  emit({ kind: 'tile', text: `Thermal-Conduit: tile ${dest} Overcharged`, tiles: [x, dest], owner: c.owner, from: x,
+    detail: `${by} changed the tile under ${c.owner === VIEW ? 'your' : "Rival's"} Thermal-Conduit (tile ${x}), so it routes the energy next door: tile ${dest} is Overcharged (the next Module placed there gets +1). Once per turn.` });
+  return dest;
+}
+
 /** Slide or jump a unit to an empty tile (its timers follow it). */
 function moveUnit(s: MatchState, u: Unit, to: TileId) {
   s.tiles[u.tile].unit = null;
@@ -1029,6 +1270,7 @@ function scrap(s: MatchState, u: Unit) {
   delete s.units[u.uid];
   if (s.queue) s.queue = s.queue.filter((q) => q.unit !== u.uid);
   (s.players[u.owner].scrapHeap ??= []).push({ uid: `s${u.uid}`, defId: u.defId, via: 'uninstall', turn: s.turn });
+  s.ashPending = (s.ashPending ?? 0) + 1;
 }
 
 /** Units at ≤0 power (ignoring ongoing debuffs) are destroyed unless protected. Armed Hourglass-Mines are Traps and stay. */
@@ -1042,6 +1284,7 @@ function destroyCheck(s: MatchState, emit: (e: GameEvent) => void, gone: Unit[])
   for (const u of doomed) {
     if (isIndestructible(s, u)) continue;
     removeUnit(s, u, gone);
+    if (u.kind === 'module') s.ashPending = (s.ashPending ?? 0) + 1; // Ash-Harvester: destroyed at 0 Power
     emit({ kind: 'destroy', text: `${cap(whose(u))} is destroyed`, tiles: [u.tile], owner: u.owner, detail: `${cap(at(u))} fell to 0 Power or below and is removed from the grid.${s.tiles[u.tile].state?.by === 'Relay-Anchor' ? ` Its tile is now Overcharged: the next Module placed there gets +1.` : ''}` });
   }
 }

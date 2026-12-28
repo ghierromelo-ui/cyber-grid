@@ -5,6 +5,7 @@ import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
   abortStakes, cardCost, firstToResolve, hiddenFrom, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   frameState, type Card, type GameEvent, type Loadout, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
+  type TileState,
 } from '../engine';
 import { CardPic, Glyph } from './Art';
 import { Bot, type BotAction, type Mood } from './Bot';
@@ -79,9 +80,11 @@ function Meter({ n, fx, kind }: { n: number; fx?: MeterFx; kind: 'scrap' | 'char
 const ScrapMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="scrap" />;
 const ChargeMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="charge" />;
 const TILE_TIP = {
-  scorched: (by: string) => `Scorched by ${by}: the next Module placed here gets -1 Power. Fades at the end of next turn.`,
-  overcharged: (by: string) => `Overcharged by ${by}: the next Module placed here gets +1 Power. Fades at the end of next turn.`,
+  scorched: (st: TileState) => `Scorched by ${st.by}: the next Module placed here gets -1 Power. Fades at the end of next turn.`,
+  overcharged: (st: TileState) => `Overcharged by ${st.by}: the next Module placed here gets +1 Power. Fades at the end of next turn.`,
+  ignited: (st: TileState) => `IGNITED by ${st.owner === 'p1' ? 'your' : "Rival's"} ${st.by}: at the end of each turn, ${st.owner === 'p1' ? 'a Rival' : 'your'} Module standing here takes -1 Power (Shields soak it first). ${st.turns ?? 1} turn${(st.turns ?? 1) === 1 ? '' : 's'} left. At most 4 tiles burn at once.`,
 } as const;
+const tileBadge = (st: TileState) => (st.kind === 'ignited' ? `🔥 ${st.turns ?? 1}T` : st.kind === 'scorched' ? '🔥 −1' : '⚡ +1');
 /** Priority Crown: who resolves first this turn. */
 function Crown({ on, why }: { on: boolean; why: string }) {
   return on ? <span className="pcrown" role="img" aria-label={`Priority Crown: ${why}`} title={why}>♛</span> : null;
@@ -946,10 +949,11 @@ export function MatchScreen(props: MatchProps) {
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
                     aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${hiddenFrom(u, 'p1') ? 'face-down card' : describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}${view.tiles[t].state ? `, ${view.tiles[t].state!.kind}` : ''}`}
-                    title={view.tiles[t].state ? TILE_TIP[view.tiles[t].state!.kind](view.tiles[t].state!.by) : undefined}
+                    title={view.tiles[t].state ? TILE_TIP[view.tiles[t].state!.kind](view.tiles[t].state!) : undefined}
 >
                     <span className="tnum">{t}</span>
-                    {view.tiles[t].state && <span className={`tstate ${view.tiles[t].state!.kind}`} aria-hidden="true">{view.tiles[t].state!.kind === 'scorched' ? '🔥 −1' : '⚡ +1'}</span>}
+                    {view.tiles[t].state && <span className={`tstate ${view.tiles[t].state!.kind} ${view.tiles[t].state!.owner ?? ''}`} aria-hidden="true">{tileBadge(view.tiles[t].state!)}</span>}
+                    {view.tiles[t].state?.kind === 'ignited' && <span className="embers" aria-hidden="true"><i /><i /><i /><i /></span>}
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}
                     {ev?.kind === 'passive' && !ev.payoff && lit && ev.badge && <span key={`pb${playback?.idx}`} className={`passtag ${ev.owner ?? ''}`}>★ {ev.badge}</span>}
                     {ev?.kind === 'passive' && !ev.payoff && lit && u && !ev.badge && (() => {

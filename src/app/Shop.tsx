@@ -20,7 +20,7 @@ import { maxLoadouts, newLoadoutId, walletOf, withWallet, type Profile } from '.
 import { CATALOG, DEAL_OFF, dailyDeals, entitlement, priceOf, shopReduce, type ShopCategory, type ShopItem } from './shop';
 
 /** Items from the latest content drop, shown first on the Featured shelf. */
-const NEW_ARRIVALS = ['banner-chrono-barrage', 'board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
+const NEW_ARRIVALS = ['rig-torch', 'skin-torch-bluefire', 'back-torch', 'banner-chrono-barrage', 'board-skyline', 'board-railyard', 'skin-zenith-gilded', 'skin-salvage-neon', 'foil-crimson', 'back-beam', 'back-railgun',
   'frame-visor', 'frame-rail', 'skin-striker-midnight', 'skin-aegis-cobalt', 'banner-skyline', 'emblem-z', 'emblem-target'];
 
 export type ShopCat = ShopCategory | 'featured' | 'mastery' | 'event' | 'hub';

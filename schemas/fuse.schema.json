@@ -45,7 +45,8 @@
             "aegis",
             "chrono",
             "salvage",
-            "zenith"
+            "zenith",
+            "torch"
           ]
         },
         {
@@ -69,11 +70,19 @@
         "rail",
         "paradox",
         "zerowaste",
-        "zenith"
+        "zenith",
+        "torch",
+        "supernova"
       ]
     },
     "text": {
       "type": "string"
+    },
+    "shape": {
+      "enum": [
+        "line"
+      ],
+      "description": "'line': only forms in a straight row, column or diagonal"
     }
   }
 }

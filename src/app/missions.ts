@@ -8,9 +8,9 @@ import { MODULES, PRESETS, type RigId } from '../engine';
 import type { MatchSummary, RewardMode } from './economy';
 
 export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds'
-  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins'
+  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins' | 'torchWins'
   // Added with the content update: cycling, Rig mechanics, specific Modules and Chain-Fuses, rivals, mastery.
-  | 'flushes' | 'uninstalls' | 'chargeSpent' | 'scrapUsed'
+  | 'flushes' | 'uninstalls' | 'chargeSpent' | 'scrapUsed' | 'ignites'
   | 'rigPlays' | 'cardPlays' | 'fuseHits' | 'beatRig' | 'rigFinished' | 'masteryXp' | 'dailiesClaimed'
   // Mode missions: finish or win in one Battle Hub mode (the mission's `mode`).
   | 'modeFinished' | 'modeWins';
@@ -71,6 +71,10 @@ export const DAILY: MissionDef[] = [
   D('charge', 'Spend 3 Charges with ZENITH-05', 'chargeSpent', 3, 50, { needsRig: 'zenith' }),
   D('crimson', 'Play Crimson-Beam twice', 'cardPlays', 2, 40, { card: 'crimson-beam', needsRig: 'zenith' }),
   D('overload', 'Play Overload-Burst', 'cardPlays', 1, 40, { card: 'overload-burst', needsRig: 'zenith' }),
+  D('vs-torch', 'Beat a TORCH-23 rival', 'beatRig', 1, 45, { vs: 'torch' }),
+  D('torch', 'Win a match with TORCH-23', 'torchWins', 1, 50, { needsRig: 'torch' }),
+  D('ignite', 'Set 4 tiles on fire with TORCH-23', 'ignites', 4, 50, { needsRig: 'torch' }),
+  D('flare', 'Play Flare-Knuckle twice', 'cardPlays', 2, 40, { card: 'flare-knuckle', needsRig: 'torch' }),
 ];
 /** Weeklies are sized for a week of ten dailies: bigger goals, bigger rewards. */
 export const WEEKLY: MissionDef[] = [
@@ -100,6 +104,10 @@ export const WEEKLY: MissionDef[] = [
   W('zenith', 'Win 5 matches with ZENITH-05', 'zenithWins', 5, 240, { needsRig: 'zenith' }),
   W('zray', 'Land ZENITH-RAY', 'fuseHits', 1, 240, { fuse: 'zenith-ray', needsRig: 'zenith' }),
   W('charge12', 'Spend 12 Charges with ZENITH-05', 'chargeSpent', 12, 220, { needsRig: 'zenith' }),
+  W('vs-torch', 'Beat 3 TORCH-23 rivals', 'beatRig', 3, 200, { vs: 'torch' }),
+  W('torch', 'Win 5 matches with TORCH-23', 'torchWins', 5, 240, { needsRig: 'torch' }),
+  W('supernova', 'Land SUPERNOVA-DRIVE', 'fuseHits', 1, 240, { fuse: 'supernova-drive', needsRig: 'torch' }),
+  W('ignite16', 'Set 16 tiles on fire with TORCH-23', 'ignites', 16, 220, { needsRig: 'torch' }),
 ];
 /**
  * Mode missions: every day and every week, one per Battle Hub mode (Pulse Ladder, Sandbox Link, Firewall Breach,
@@ -318,10 +326,12 @@ const gain = (m: Metric, x: MatchSummary): number => {
     case 'chronoWins': return x.won && x.rig === 'chrono' ? 1 : 0;
     case 'salvageWins': return x.won && x.rig === 'salvage' ? 1 : 0;
     case 'zenithWins': return x.won && x.rig === 'zenith' ? 1 : 0;
+    case 'torchWins': return x.won && x.rig === 'torch' ? 1 : 0;
     case 'flushes': return x.flushes ?? 0;
     case 'uninstalls': return x.uninstalls ?? 0;
     case 'chargeSpent': return x.chargeSpent ?? 0;
     case 'scrapUsed': return x.scrapUsed ?? 0;
+    case 'ignites': return x.ignites ?? 0;
     case 'dailiesClaimed': return 0; // counted on claim
   }
   return 0;

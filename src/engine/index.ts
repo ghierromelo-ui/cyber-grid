@@ -9,3 +9,4 @@ export * from './tutorial';
 export * from './replay';
 export * from './passives';
 export * from './mirror';
+export * from './terrain';

@@ -1,6 +1,7 @@
 // ─── Battle presentation: Chain-Fuse cinematic, passive cut-ins, live feed ───
 import { FUSES, RIGS, fuseDef, moduleDef, type GameEvent, type PlayerId, type RigId } from '../engine';
 import { CardPic } from './Art';
+import torchUlt from './assets/torch-ult.webp';
 import { Bot } from './Bot';
 import { RIVAL_COLOR, SIG_ACTION } from './rigInfo';
 
@@ -20,6 +21,8 @@ export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: 
     <div className={`fusecine ${ev.owner ?? ''}`} role="status" aria-label={ev.text} onClick={onDone} style={hold ? { ['--hold' as string]: `${hold}ms` } : undefined}>
       <div className="fc-bg" />
       <div className="fc-rays" />
+      {/* SUPERNOVA-DRIVE: TORCH-23's ultimate pose erupts behind the fuse */}
+      {fd.id === 'supernova-drive' && <img className={`fc-ult ${mine ? '' : 'flip'}`} src={torchUlt} alt="" aria-hidden="true" />}
       <div className="fc-pieces" aria-hidden="true">
         {fd.pieces.map((p, i) => (
           <span key={p} className={`fc-piece k${i}`}><CardPic id={p} size={64} /><b>{moduleDef(p).name}</b></span>

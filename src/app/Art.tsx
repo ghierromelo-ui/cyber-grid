@@ -88,6 +88,19 @@ const G: Record<string, ReactElement> = {
   'relay-anchor': <>{P('M16 3 V29 M3 16 H29')}<circle cx="16" cy="16" r="5" />{P('M16 3 L13 6 M16 3 L19 6 M29 16 L26 13 M29 16 L26 19')}</>,
   'parity-core': <>{P('M6 22 V12 M12 22 V8 M18 22 V8 M24 22 V14')}{P('M9 5 L12 2 L15 5 M15 5 L18 2 L21 5')}{P('M4 27 H28')}</>,
   'corner-node': <>{P('M4 11 V4 H11 M21 4 H28 V11 M28 21 V28 H21 M11 28 H4 V21')}<circle cx="16" cy="16" r="4" fill="currentColor" /></>,
+  // TORCH-23 and the terrain neutrals
+  'cinder-vent': <>{P('M6 28 H26 M9 28 V22 H23 V28')}{P('M16 4 C18 9 21 10 21 15 A5 5 0 0 1 11 15 C11 12 13 11 13.5 8 C14.5 10 15.5 10.5 16 11 C15.5 9 15.5 6 16 4 Z')}</>,
+  'ember-cloak': <>{P('M8 6 Q16 3 24 6 L27 27 Q21 24 16 28 Q11 24 5 27 Z')}{P('M16 12 C17 15 19 16 19 19 A3 3 0 0 1 13 19 C13 17 14.5 16 16 12 Z')}</>,
+  'flare-knuckle': <>{P('M8 14 H22 A3 3 0 0 1 25 17 V22 A6 6 0 0 1 19 28 H13 A5 5 0 0 1 8 23 Z M12 14 V10 M16 14 V9 M20 14 V10')}{P('M24 8 L29 4 M26 12 L31 11 M20 5 L22 1')}</>,
+  'backdraft-valve': <><circle cx="16" cy="16" r="11" /><circle cx="16" cy="16" r="3" />{P('M16 5 V13 M16 19 V27 M5 16 H13 M19 16 H27')}</>,
+  'slag-furnace': <>{P('M6 28 V12 L16 5 L26 12 V28 Z')}{P('M11 28 V19 A5 5 0 0 1 21 19 V28')}{P('M16 22 C17 24 18 24.5 18 26 A2 2 0 0 1 14 26 C14 25 15 24 16 22 Z')}</>,
+  'supernova-drive': <><circle cx="16" cy="16" r="6" />{P('M16 2 V8 M16 24 V30 M2 16 H8 M24 16 H30 M6 6 L10 10 M22 22 L26 26 M26 6 L22 10 M10 22 L6 26')}</>,
+  'cryo-scrubber': <>{P('M4 20 H28 M7 20 V26 H25 V20')}{P('M16 4 V16 M10.8 7 L21.2 13 M10.8 13 L21.2 7')}</>,
+  'mirage-relay': <>{P('M4 11 H24 L20 7 M28 21 H8 L12 25')}{P('M6 28 Q11 26 16 28 Q21 30 26 28')}</>,
+  'thermal-conduit': <>{P('M4 16 H10 L13 9 L19 23 L22 16 H28')}<circle cx="4" cy="16" r="2" fill="currentColor" /><circle cx="28" cy="16" r="2" fill="currentColor" /></>,
+  'magnet-rail': <>{P('M8 4 V16 A8 8 0 0 0 24 16 V4 H19 V16 A3 3 0 0 1 13 16 V4 Z')}{P('M8 9 H13 M19 9 H24 M16 26 V30')}</>,
+  'ash-harvester': <>{P('M6 26 Q16 22 26 26')}{P('M10 22 L12 12 M16 21 V9 M22 22 L20 12')}{P('M11 6 H11.5 M16 4 H16.5 M21 6 H21.5')}</>,
+  'overload-vent': <>{P('M5 8 H27 V24 H5 Z M10 8 V24 M16 8 V24 M22 8 V24')}{P('M13 4 L16 1 L19 4 M8 28 L11 31 M24 28 L21 31')}</>,
   'rail-beam': <>{P('M3 11 H29 M3 16 H29 M3 21 H29')}{P('M24 6 L29 11 M24 26 L29 21')}<circle cx="6" cy="16" r="3" fill="currentColor" /></>,
 };
 

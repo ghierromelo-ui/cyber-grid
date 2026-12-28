@@ -961,7 +961,7 @@ h1,h2{margin:0;line-height:1.05}
 .bot.pose-stand.act-warp .stand{animation:pose-out 1.9s linear both}
 .bot.pose-stand.act-warp .battlepose{animation:pose-in 1.9s linear both}
 .bot.pose-stand.act-warp .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
-.bot.pose-stand:not(.act-fire):not(.act-draw):not(.act-warp):not(.act-scrap):not(.act-beam) .stand{animation:pose-back .45s ease-out}
+.bot.pose-stand:not(.act-fire):not(.act-draw):not(.act-warp):not(.act-scrap):not(.act-beam):not(.act-flame) .stand{animation:pose-back .45s ease-out}
 @media(prefers-reduced-motion:reduce){.bot .compassglow{animation:none}}
 .rigcard.r-chrono.on,.dossier.r-chrono{--rig:#c3a6ff}
 .rigcard.r-salvage.on,.dossier.r-salvage{--rig:#ff6ad5}
@@ -1322,6 +1322,10 @@ details.more > :not(summary){margin-top:6px}
 .feedbtn{justify-content:center;align-items:center;text-align:center}
 @media(min-width:900px){.feedbtn{display:none}}
 @media(prefers-reduced-motion:reduce){.fusecine,.cutin{animation:none}}
+.fc-ult{position:absolute;left:50%;bottom:0;height:min(88vh,760px);width:auto;max-width:none;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 0 40px rgba(255,90,20,.6));animation:fc-ult 3.6s .5s ease-out both}
+.fc-ult.flip{transform:translateX(-50%) scaleX(-1)}
+@keyframes fc-ult{0%{opacity:0;scale:.82;translate:0 6%}18%{opacity:.95;scale:1.04;translate:0 0}70%{opacity:.8;scale:1}100%{opacity:.55;scale:1}}
+@media(prefers-reduced-motion:reduce){.fc-ult{animation:none;opacity:.7}}
 
 /* ═══ v7 paints, tips ═══ */
 .paintbtn{position:absolute;top:12px;right:12px;z-index:3;display:grid;place-items:center;color:var(--gold);border-color:rgba(255,225,77,.5);background:rgba(4,7,44,.6)}
@@ -2669,6 +2673,28 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 @keyframes salv-beam{0%,30%{stroke-dashoffset:60}45%{stroke-dashoffset:0}100%{stroke-dashoffset:0}}
 @keyframes salv-ring{0%,30%{transform:scale(.4);opacity:0}40%{opacity:1}100%{transform:scale(3.2);opacity:0}}
 @keyframes salv-bits{0%,35%{translate:0 0;opacity:0}45%{opacity:1}100%{translate:26px -4px;opacity:0}}
+/* ── TORCH-23: Flame Burst ── */
+.bot .torchfx{opacity:0}
+.bot.act-flame .torchfx{animation:salv-fx 1.9s linear both}
+.bot.act-flame .tflare{transform-box:fill-box;transform-origin:50% 50%;animation:torch-flare 1.9s ease-out both}
+.bot.act-flame .tball{animation:torch-ball 1.9s cubic-bezier(.3,.1,.5,1) both}
+.bot.act-flame .tring{transform-box:fill-box;transform-origin:50% 50%;animation:salv-ring 1.9s ease-out both}
+.bot.act-flame .tring.t2{animation-delay:.18s}
+.bot.act-flame .tembers{animation:torch-embers 1.9s ease-out both}
+.bot.act-flame .bbody{animation:zen-recoil 1.9s ease-out both}
+.bot.pose-stand.act-flame .stand{animation:pose-out 1.9s linear both}
+.bot.pose-stand.act-flame .battlepose{animation:pose-in 1.9s linear both}
+.bot.pose-stand.act-flame .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
+@keyframes torch-flare{0%,28%{transform:scale(.3);opacity:0}38%{transform:scale(1.4);opacity:.9}70%{transform:scale(1);opacity:.7}100%{transform:scale(.6);opacity:0}}
+@keyframes torch-ball{0%,36%{translate:0 0;opacity:0}42%{opacity:1}80%{translate:70px 30px;opacity:1}100%{translate:86px 36px;opacity:0}}
+@keyframes torch-embers{0%,35%{translate:0 0;opacity:0}45%{opacity:1}100%{translate:18px -14px;opacity:0}}
+.rigcard.r-torch.on,.dossier.r-torch{--rig:#ff6a1f}
+.ob-bot.r-torch{background:radial-gradient(60% 70% at 50% 60%,rgba(255,106,31,.26),transparent 70%),rgba(4,7,44,.6)}
+.stagehero.r-torch{background:radial-gradient(70% 55% at 50% 38%,rgba(255,106,31,.32),transparent 70%),linear-gradient(180deg,#3a140a,#0d0620)}
+.bigcard.r-torch{--rc:#ff6a1f}.inspector.r-torch{--rc:#ff6a1f}.bcv.r-torch{--rc:#ff6a1f}
+.fehead.r-torch{border-color:rgba(255,106,31,.6);box-shadow:0 0 30px rgba(255,106,31,.22)}
+.hs-chip.fe.r-torch{border-color:rgba(255,106,31,.7)}
+.fereveal.r-torch .fer-card{border-color:#ff6a1f;box-shadow:0 0 60px rgba(255,106,31,.45)}
 @media (prefers-reduced-motion:reduce){.bot .muzzleglow{animation:none}}
 
 /* ── FLUSH / UNINSTALL / Scrap Charges ── */
