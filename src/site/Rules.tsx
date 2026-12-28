@@ -35,7 +35,7 @@ const WORDS: [string, string][] = [
 ];
 
 /** One plain line for how each frame plays and what its passive does. A new frame without one shows its own text. */
-const PLAN: Partial<Record<RigId, { plan: string; passive: string }>> = {
+export const PLAN: Partial<Record<RigId, { plan: string; passive: string }>> = {
   striker: { plan: 'Fast and aggressive. Fill rows with Blades and fuse early.', passive: 'Fill a line or fuse early: +1 Bandwidth next turn. Final turn: Blades next to Blades get +1.' },
   aegis: { plan: 'Control. Shields, Stasis and traps. Hold the centre.', passive: 'Blocks the first enemy hit on you each match. Final turn: untouched Modules on the centre cross get +1.' },
   chrono: { plan: 'Plays the long game with timers and mines that go off later.', passive: 'From Turn 3, Time cards next to a friend get +1. Once a match, a loss by 3 or less becomes a tie (most tiles wins).' },

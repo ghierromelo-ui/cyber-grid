@@ -11,6 +11,7 @@ import {
 } from '../net/backend';
 import { RIG_PORTRAIT } from '../app/rigArt';
 import { Rules } from './Rules';
+import { CardList } from './CardList';
 import { FREE_RIGS, itemById } from '../app/shop';
 import { featuredWindow, type FeaturedWindow } from '../app/missions';
 import { topPvp, type PvpRow } from '../net/pvp';
@@ -489,7 +490,7 @@ export function Site() {
   }, [acct.session]);
   const season = seasonAt(new Date());
   const counts = { modules: COLLECTIBLE.length, fuses: FUSES.length };
-  const nav = [['#events', 'Events'], ['#rules', 'How to play'], ['#frames', 'Frames'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const nav = [['#events', 'Events'], ['#rules', 'How to play'], ['#frames', 'Frames'], ['#library', 'Cards'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
 
   return (
     <>
@@ -590,6 +591,11 @@ export function Site() {
               <span key={id} className="s-card" style={{ ['--i' as string]: i - 3 }}><img src={art(id)} alt="" loading="lazy" /></span>
             ))}
           </div>
+        </Section>
+
+        {/* Every card, by archetype */}
+        <Section id="library" kicker="Card list" title={<>Every card. <span>Every archetype.</span></>} lead="All Modules and Chain-Fuses in the game, grouped by frame. Filter by archetype or search.">
+          <CardList />
         </Section>
 
         {/* Modes */}
