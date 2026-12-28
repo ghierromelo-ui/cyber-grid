@@ -1006,3 +1006,38 @@ body.noscroll{overflow:hidden}
   .opl-bot{height:128%;align-self:flex-start;margin-left:28%}
 }
 @media(max-width:699px){.opl-right{position:relative}}
+/* ── v2: waist-up avatar takes the stage, compact menu ── */
+.opl{--step:clamp(50px,7.6vh,66px);grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.opl-avatar{overflow:hidden;align-items:flex-start;justify-content:flex-start}
+.opl-bot{position:absolute;left:46%;top:3%;width:auto;height:205%;aspect-ratio:1;translate:-50% 0;margin:0}
+.opl-bot svg{max-height:none!important;width:100%!important;height:100%!important}
+.opl-item{left:26px;padding:0 50px 0 24px}
+.opl-item b{font-size:calc(var(--step) * .44)}
+.opl-item small{font-size:12px}
+.opl-holo{left:4%;top:auto;bottom:10%}
+.opl-right{padding:10px 22px 16px 0}
+@media(max-width:699px){
+  /* Upright phone: the avatar fills the screen, the menu sits small at the bottom right */
+  .opl{--step:44px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .opl-avatar{grid-column:1;grid-row:2;padding:0;min-height:0}
+  .opl-bot{left:40%;top:2%;height:150%;margin:0;align-self:auto}
+  .opl-holo{left:auto;right:4%;top:5%;bottom:auto;transform:perspective(700px) rotateY(-14deg) rotateZ(2deg);animation:none;padding:8px 12px}
+  .opl-holo b{font-size:15px}.opl-holo em{font-size:11px}
+  .opl-right{grid-column:1;grid-row:2;align-self:end;justify-self:end;width:min(62%,250px);padding:0 10px 10px 0;gap:6px;z-index:2}
+  .opl-wheel{height:calc(var(--step) * 3.6)}
+  .opl-item{left:20px;padding:0 34px 0 14px;gap:8px}.opl-item b{font-size:19px}.opl-ic svg{width:22px;height:22px}
+  .opl-ticks{right:12px}.opl-ticks i{width:9px;height:3px}.opl-badge{right:30px;top:2px;min-width:20px;height:20px;font-size:12px}
+  .opl-cursor{width:13px;height:18px}
+  .opl-keys{padding:4px 8px;gap:10px}.opl-k{font-size:12px}.opl-k i{min-width:20px;height:20px;font-size:11px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .opl{--step:42px}
+  .opl-bot{height:215%;top:4%}
+  .opl-item b{font-size:19px}
+}
+/* Per-frame framing: each art sits differently in its box, so line the head up near the top. */
+.opl.r-aegis .opl-bot{top:11%}.opl.r-torch .opl-bot{top:7%}.opl.r-salvage .opl-bot{top:6%}
+@media(max-width:699px){
+  .opl-bot{height:205%;left:42%;top:3%}
+  .opl.r-aegis .opl-bot{top:9%}.opl.r-torch .opl-bot{top:6%}.opl.r-salvage .opl-bot{top:5%}
+}

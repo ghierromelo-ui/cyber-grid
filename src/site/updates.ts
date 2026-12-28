@@ -20,10 +20,11 @@ export const UPDATES: DevUpdate[] = [
   {
     id: '1-8-0', version: '1.8.0', date: '2026-12-28', title: 'OP-LINK main menu', tags: ['Feature'],
     image: './media/still-striker-dash.webp',
-    summary: 'The game opens on a new main menu built like a handheld Operator device: your bot stands big on the left, and every section turns on a scroll wheel on the right.',
+    summary: 'The game opens on a new main menu built like a handheld Operator device: your bot takes the stage from the waist up, and every section turns on a compact scroll wheel beside it.',
     sections: [
       { heading: 'Main menu', items: [
-        'Your bot stands big on the left in its current skin, palette and visor, with a floating card showing its name, frame, rank and Cred. Tap your bot to open your Profile.',
+        'Your bot fills the screen from the waist up in its current skin, palette and visor, with a floating card showing its name, frame, rank and Cred. Tap your bot to open your Profile.',
+        'The menu stays compact on the right so your bot gets the spotlight, on desktop and on phones held upright.',
         'Battle, Live PvP, Missions, Collection, Shop and Profile turn on a scroll wheel. Scroll, swipe or use the arrow keys to turn it; tap a button to bring it to the middle, then tap it again or press Open.',
         'The wheel remembers where you left it when you come back from a section.',
         'Missions and Shop still show a badge when something is ready to claim.',
