@@ -3043,3 +3043,18 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .pl-code small{font-size:11px;letter-spacing:.1em;color:var(--dim,#9aa3d6)}
 .pvplobby .err{color:var(--pink);font-weight:700}
 .bh-pvp a.primary{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px;padding:10px 16px;text-align:center}
+/* Mastery reward previews: the look itself, not a glyph */
+.r-prev{position:relative;display:grid;place-items:center}
+.r-prev.bot svg{display:block;filter:drop-shadow(0 0 10px rgba(255,216,107,.25))}
+.r-prev.card .card.mini{width:var(--pw,74px);pointer-events:none}
+.r-prev.card .sparkburst{position:absolute;left:50%;top:50%}
+.r-prev.sound{width:46px;height:46px;border-radius:50%;background:rgba(255,216,107,.16);border:2px solid #ffd86b;color:#ffd86b;cursor:pointer;grid-template-rows:auto auto;gap:0}
+.r-prev.sound b{font-size:16px;line-height:1}.r-prev.sound small{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.mt-node .r-prev.bot{height:62px;overflow:visible}.mt-node .r-prev.card{height:62px}
+.mt-node .r-prev.card .card.mini{width:44px}
+.mt-node.locked .r-prev{filter:grayscale(1) brightness(.8)}
+.mr-preview{display:grid;place-items:center;margin:4px auto 10px;padding:12px 18px;border-radius:18px;
+  background:radial-gradient(circle at 50% 60%,rgba(255,216,107,.18),transparent 70%),rgba(255,255,255,.03);border:1px solid var(--edge)}
+.mr-preview .r-prev.sound{width:84px;height:84px}.mr-preview .r-prev.sound b{font-size:30px}.mr-preview .r-prev.sound small{font-size:12px}
+.r-prev.card.sp-card{width:auto;height:auto;background:none;overflow:visible;border-radius:0}
+.r-prev.card.sp-card .card.mini{width:var(--pw,74px)}

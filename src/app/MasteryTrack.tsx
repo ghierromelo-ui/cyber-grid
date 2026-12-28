@@ -1,9 +1,12 @@
 // ─── Rig Mastery track UI: progress, 30 reward nodes, Claim All, cosmetics ───
 import { useEffect, useRef, useState } from 'react';
 import { RIGS, moduleDef, type RigId } from '../engine';
-import { audio } from './audio';
+import { audio, type Sfx } from './audio';
+import { Bot } from './Bot';
+import { CardFace } from './CardView';
+import { SparkBurst } from './Particles';
 import { Portal } from './Fx';
-import { BADGES, bootLogId, CRESTS, EMOTES, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
+import { BADGES, bootLogId, CRESTS, EMOTES, HIT_FX, MASTERS, TITLES, TOGGLES, TYPE_LABEL, VISORS, assetJson, assetUrl } from './cosmetics';
 import { claim, claimAll, godForkOptions, masteryOf, needsChoice, pendingLevels, progress, rewardById, trackFor, type RewardDef } from './mastery';
 import { moduleSlotsOf, type Profile, type Wear } from './profile';
 
@@ -19,6 +22,43 @@ export function RewardIcon({ r }: { r: RewardDef }) {
     if (pk) src = assetUrl(`asset:cosmetics/emotes/${pk.stickers[0].sprite}`);
   }
   return src ? <img className="r-ico" src={src} alt="" draggable={false} /> : <i className="r-ico g" aria-hidden="true">{CAT_ICON[r.category] ?? '◆'}</i>;
+}
+const unlockOf = (r: RewardDef) => r.grants?.find((g) => g.kind === 'unlock')?.id;
+/** Rewards with a look you can see (on the bot, on a card, or a sound): previewed live, not as a glyph. */
+export const hasPreview = (r: RewardDef) => ['RIG_VISOR', 'RIG_PALETTE', 'RIG_MASTER_SKIN', 'HIT_VFX', 'FORK_FINISH', 'AUDIO_STINGER'].includes(r.category);
+export function RewardPreview({ r, rig, size = 120 }: { r: RewardDef; rig: RigId; size?: number }) {
+  const id = unlockOf(r) ?? '';
+  const [n, setN] = useState(0);
+  const loop = r.category === 'HIT_VFX';
+  useEffect(() => { if (!loop) return; const t = setInterval(() => setN((x) => x + 1), 1700); return () => clearInterval(t); }, [loop]);
+  switch (r.category) {
+    case 'RIG_VISOR': return <span className="r-prev bot"><Bot rig={rig} mood="happy" size={size} pose="stand" visor={id} /></span>;
+    case 'RIG_PALETTE': return <span className="r-prev bot"><Bot rig={rig} mood="happy" size={size} pose="stand" palette={id.replace(/^palette\./, '')} /></span>;
+    case 'RIG_MASTER_SKIN': {
+      const m = MASTERS[id];
+      return <span className="r-prev bot"><Bot rig={rig} mood="hype" size={size} pose="stand" palette={m?.palette} aura={m?.aura} /></span>;
+    }
+    case 'HIT_VFX': {
+      const fx = HIT_FX[id];
+      return (
+        <span className="r-prev card" style={{ ['--pw' as string]: `${size * 0.62}px` }}>
+          <span className="card mini"><CardFace defId={fx?.cards[0] ?? 'edge-blade'} /></span>
+          {fx && <SparkBurst key={n} cfg={fx.emitter} seed={n + 7} />}
+        </span>
+      );
+    }
+    case 'FORK_FINISH':
+      return <span className={`r-prev card sp-card fk-${id.replace(/^fork\./, '')}`} style={{ ['--pw' as string]: `${size * 0.62}px` }}><span className="card mini"><CardFace defId="edge-blade" /></span></span>;
+    case 'AUDIO_STINGER':
+      return (
+        <span className="r-prev sound" role="button" tabIndex={0} aria-label={`Play ${r.name}`}
+          onClick={(e) => { e.stopPropagation(); audio.sfx(r.assetRef.replace(/^sfx:/, '') as Sfx); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); audio.sfx(r.assetRef.replace(/^sfx:/, '') as Sfx); } }}>
+          <b aria-hidden="true">▶</b><small>Play</small>
+        </span>
+      );
+    default: return <RewardIcon r={r} />;
+  }
 }
 /** Avatar badge (front) layered over an animated crest (back). */
 export function BadgeStack({ badge, crest, big }: { badge?: string; crest?: string; big?: boolean }) {
@@ -139,7 +179,7 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
               <button className={`mt-node ${state} t-${l.rewardType.toLowerCase()} ${l.level % 10 === 0 ? 'big' : ''}`} id={`mt-${l.level}`} onClick={() => { setOpen(l.level); setErr(''); }}
                 aria-label={`Level ${l.level}: ${r.name}. ${got ? 'Claimed' : reached ? 'Ready to claim' : 'Locked'}`}>
                 <span className="mn-lv">{l.level}</span>
-                <RewardIcon r={r} />
+                {r.category.startsWith('RIG_') && hasPreview(r) ? <RewardPreview r={r} rig={rig} size={56} /> : <RewardIcon r={r} />}
                 <small>{r.name}</small>
                 {state === 'ready' && <em className="mn-dot" aria-hidden="true" />}
                 {got && <span className="mn-check" aria-hidden="true">✓</span>}
@@ -154,7 +194,8 @@ export function MasteryTrack({ profile, save, rig }: { profile: Profile; save: (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mr-title" onClick={() => setOpen(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <span className="p-kicker">Level {sel.level} · {TYPE_LABEL[sel.rewardType]}</span>
-            <h2 id="mr-title"><RewardIcon r={selR} /> {selR.name}</h2>
+            <h2 id="mr-title">{!hasPreview(selR) && <RewardIcon r={selR} />} {selR.name}</h2>
+            {hasPreview(selR) && <div className="mr-preview"><RewardPreview r={selR} rig={rig} size={150} /></div>}
             <p>{selR.desc}</p>
             <p className="dim small mr-meta"><span className={`rar ${selR.rarity}`}>{selR.rarity}</span> · {selR.rigRestriction ?? 'Any Rig'}{selR.isAnimated ? ' · Animated' : ''}</p>
             {m.claimed.includes(sel.level) ? <p className="mint">Claimed.</p>
