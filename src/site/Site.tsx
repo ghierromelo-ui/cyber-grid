@@ -30,7 +30,9 @@ const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
 /** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
  *  A frame without its own still gets the general battle shot. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp', torch: './media/torch-banner.webp' };
+const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp', torch: './media/torch-hero.webp' };
+/** Frames with several banners: the frame panel crossfades through them. */
+const RIG_GALLERY: Partial<Record<RigId, string[]>> = { torch: ['./media/torch-hero.webp', './media/torch-punch.webp', './media/torch-eyes.webp'] };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },
@@ -252,6 +254,7 @@ function Section({ id, kicker, title, lead, children, className = '' }: { id: st
 function Frames() {
   const [rig, setRig] = useState<RigId>(RIG_ORDER[0]);
   const r = RIGS[rig], info = RIG_INFO[rig];
+  const scene = useScene(rig);
   return (
     <div className="s-frames rv" style={{ ['--rc' as string]: RIG_COLOR[rig] }}>
       <div className="s-frame-tabs" role="tablist" aria-label="Bot frames">
@@ -261,7 +264,7 @@ function Frames() {
           </button>
         ))}
       </div>
-      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(sceneFor(rig)) }}>
+      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(scene) }}>
         <div className="s-frame-art"><span className="s-frame-glow" /><img src={RIG_PORTRAIT[rig].win} alt={`${r.name} in its victory pose`} loading="lazy" /></div>
         <div className="s-frame-info">
           <span className="s-chip">{unlockLabel(rig)} · {r.style}</span>
@@ -315,6 +318,46 @@ function HeroVideo() {
 }
 
 /** The newest frame's reveal trailer: still + play button until clicked, then plays with sound and controls. */
+/** The newest frame: its banners crossfade in a wide showcase, with a way to meet it in the frames list. */
+function TorchSpotlight() {
+  const g = RIG_GALLERY.torch!;
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => setI((n) => (n + 1) % g.length), 5200);
+    return () => clearInterval(t);
+  }, [g.length]);
+  const meet = () => {
+    document.getElementById('frame-torch')?.click();
+    document.getElementById('frames')?.scrollIntoView({ behavior: 'smooth' });
+  };
+  return (
+    <div className="s-spot rv">
+      <div className="s-spot-media" aria-hidden="true">
+        {g.map((src, n) => <img key={src} src={src} alt="" className={n === i ? 'on' : ''} loading={n ? 'lazy' : undefined} />)}
+        <span className="s-spot-dots">{g.map((src, n) => <i key={src} className={n === i ? 'on' : ''} />)}</span>
+      </div>
+      <div className="s-reveal-cta">
+        <button className="s-btn primary" id="spot-meet" onClick={meet}>Meet TORCH-23</button>
+        <a className="s-btn ghost" href={PLAY}>Play free now</a>
+      </div>
+    </div>
+  );
+}
+
+/** Crossfades a frame panel's backdrop when the frame has several banners. */
+function useScene(rig: RigId) {
+  const g = RIG_GALLERY[rig];
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    if (!g || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => setI((n) => (n + 1) % g.length), 6000);
+    return () => clearInterval(t);
+  }, [rig, g]);
+  return g ? g[i % g.length] : sceneFor(rig);
+}
+
 function Reveal() {
   const v = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
@@ -495,7 +538,11 @@ export function Site() {
         </section>
 
         {/* Newest frame */}
-        <Section id="reveal" kicker="New frame" title={<>A new challenger <span>has jacked in.</span></>} lead="ZENITH-05 holds its fire to charge up, then burns whole rows and columns off the grid. Watch the reveal.">
+        <Section id="spotlight" kicker="New frame" title={<>TORCH-23 <span>sets the grid on fire.</span></>} lead="Ignite tiles, burn whatever stands on them, then cash the fires in. Unlock it free with Cred you earn in matches.">
+          <TorchSpotlight />
+        </Section>
+
+        <Section id="reveal" kicker="Reveal trailer" title={<>A new challenger <span>has jacked in.</span></>} lead="ZENITH-05 holds its fire to charge up, then burns whole rows and columns off the grid. Watch the reveal.">
           <Reveal />
         </Section>
 

@@ -12,6 +12,7 @@ import { CardBack } from './CardBack';
 import { TITLES } from './cosmetics';
 import { RIVAL_COLOR } from './rigInfo';
 import { RIG_PORTRAIT } from './rigArt';
+import { RIG_BANNER } from './Events';
 import type { Looks } from './shop';
 
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,11 +91,13 @@ export function VsSplash({ name, rig, looks, rivalName, rivalRig, modeLabel, onD
     <div className="vsx" role="dialog" aria-label={`${name} versus ${rivalName}`} onClick={onDone}>
       <div className="vsx-stage">
         <div className={`vsx-half p1 r-${rig}`}>
+          {RIG_BANNER[rig]?.strip && <img className="vsx-strip" src={RIG_BANNER[rig]!.strip} alt="" aria-hidden="true" />}
           <span className="vsx-embers" aria-hidden="true" />
           <img className="vsx-art" src={RIG_PORTRAIT[rig].win} alt="" aria-hidden="true" style={l.skin ? { filter: `${l.skin} drop-shadow(0 14px 24px rgba(0,0,0,.55))` } : undefined} />
           <div className="vsx-id"><span className="vsx-tag">You</span><b className="vsx-name">{name}</b><small className="vsx-rig">{RIGS[rig].name}</small></div>
         </div>
         <div className={`vsx-half p2 r-${rivalRig}`}>
+          {RIG_BANNER[rivalRig]?.strip && <img className="vsx-strip" src={RIG_BANNER[rivalRig]!.strip} alt="" aria-hidden="true" />}
           <span className="vsx-embers" aria-hidden="true" />
           <img className="vsx-art" src={RIG_PORTRAIT[rivalRig].win} alt="" aria-hidden="true" />
           <div className="vsx-id"><span className="vsx-tag">Rival</span><b className="vsx-name">{rivalName}</b><small className="vsx-rig">{RIGS[rivalRig].name}</small></div>

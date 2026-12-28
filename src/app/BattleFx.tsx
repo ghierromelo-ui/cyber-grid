@@ -3,6 +3,7 @@ import { FUSES, RIGS, fuseDef, moduleDef, type GameEvent, type PlayerId, type Ri
 import { CardPic } from './Art';
 import torchUlt from './assets/torch-ult.webp';
 import { Bot } from './Bot';
+import { RIG_BANNER } from './Events';
 import { RIVAL_COLOR, SIG_ACTION } from './rigInfo';
 
 /** How long each event stays on screen (ms): enough to read it. */
@@ -23,6 +24,8 @@ export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: 
       <div className="fc-rays" />
       {/* SUPERNOVA-DRIVE: TORCH-23's ultimate pose erupts behind the fuse */}
       {fd.id === 'supernova-drive' && <img className={`fc-ult ${mine ? '' : 'flip'}`} src={torchUlt} alt="" aria-hidden="true" />}
+      {/* ...after its eyes flash across the screen */}
+      {fd.id === 'supernova-drive' && RIG_BANNER.torch?.strip && <img className={`fc-eyes ${mine ? '' : 'flip'}`} src={RIG_BANNER.torch.strip} alt="" aria-hidden="true" />}
       <div className="fc-pieces" aria-hidden="true">
         {fd.pieces.map((p, i) => (
           <span key={p} className={`fc-piece k${i}`}><CardPic id={p} size={64} /><b>{moduleDef(p).name}</b></span>
@@ -49,8 +52,10 @@ export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: 
 export function CutIn({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: RigId; skin?: string; hold?: number; onDone: () => void }) {
   const mine = ev.owner === 'p1';
   const name = ev.kind === 'rewind' ? RIGS[rig].passiveName : ev.text.split(':')[0];
+  const action = RIG_BANNER[rig]?.action;
   return (
-    <div className={`cutin ${ev.kind} ${ev.owner ?? ''}`} role="status" onClick={onDone} style={hold ? { ['--hold' as string]: `${hold}ms` } : undefined}>
+    <div className={`cutin ${ev.kind} ${ev.owner ?? ''} ${action ? 'has-action' : ''}`} role="status" onClick={onDone} style={hold ? { ['--hold' as string]: `${hold}ms` } : undefined}>
+      {action && <img className="ci-action" src={action} alt="" aria-hidden="true" />}
       <span className="ci-bot"><Bot rig={rig} color={mine ? undefined : RIVAL_COLOR} skin={mine ? skin : undefined} mood="hype" size={120} flip={!mine} /></span>
       <div className="ci-text">
         <small>{mine ? 'Your passive' : 'Rival passive'} · {RIGS[rig].name}</small>

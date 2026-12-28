@@ -9,7 +9,7 @@ import { CardBack } from './CardBack';
 import { CardFace } from './CardView';
 import { Emblem } from './Emblem';
 import { EVENTS, activeEvent, featuredEvent } from './missions';
-import { RIG_BANNER } from './Events';
+import { BannerShow, RIG_BANNER } from './Events';
 import { RIG_PORTRAIT } from './rigArt';
 import { SCENE, rigScene } from './scenes';
 import { LUTO } from './luto';
@@ -126,7 +126,7 @@ function ShowArt({ item }: { item: ShopItem }) {
   switch (item.category) {
     case 'rig': {
       const b = RIG_BANNER[rig!];
-      return b
+      return b?.gallery ? <BannerShow srcs={b.gallery} className="sc-wide sc-show" /> : b
         ? (b.loop && !reducedMotion() ? <video className="sc-wide" src={b.loop} poster={b.still} autoPlay muted loop playsInline aria-hidden="true" /> : <img className="sc-wide" src={b.still} alt="" />)
         : <img className="sc-tall" src={RIG_PORTRAIT[rig!].win} alt="" />;
     }

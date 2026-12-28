@@ -8,24 +8,46 @@ import zenithStill from './assets/banners/zenith-banner.webp';
 import salvageStill from './assets/banners/salvage-banner.webp';
 import strikerStill from './assets/banners/striker-banner.webp';
 import chronoStill from './assets/banners/chrono-banner.webp';
-import torchStill from './assets/banners/torch-banner.webp';
+import torchHero from './assets/banners/torch-hero.webp';
+import torchPunch from './assets/banners/torch-punch.webp';
+import torchEyes from './assets/banners/torch-eyes.webp';
 import zenithLoop from './assets/banners/zenith-banner-loop.mp4';
 import salvageLoop from './assets/banners/salvage-banner-loop.mp4';
 
-/** Banner art per spotlit Rig: a still, and a short loop where there is one. */
-export const RIG_BANNER: Partial<Record<RigId, { still: string; loop?: string }>> = {
+/** Banner art per spotlit Rig: a still, and a short loop where there is one. A Rig with several banners
+ *  lists them in `gallery` (shown as a slow crossfade), plus an eye-line `strip` for the VS screen and
+ *  the fusion cinematic, and an `action` shot behind its passive cut-in. */
+export interface RigBanner { still: string; loop?: string; gallery?: string[]; strip?: string; action?: string }
+export const RIG_BANNER: Partial<Record<RigId, RigBanner>> = {
   zenith: { still: zenithStill, loop: zenithLoop },
   salvage: { still: salvageStill, loop: salvageLoop },
   striker: { still: strikerStill },
   chrono: { still: chronoStill },
-  torch: { still: torchStill },
+  torch: { still: torchHero, gallery: [torchHero, torchPunch, torchEyes], strip: torchEyes, action: torchPunch },
 };
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Several banners in one frame: each holds for a few seconds with a slow push-in, then crossfades to the next. */
+export function BannerShow({ srcs, className = '', every = 5200 }: { srcs: string[]; className?: string; every?: number }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (srcs.length < 2 || reduced()) return;
+    const t = setInterval(() => setI((n) => (n + 1) % srcs.length), every);
+    return () => clearInterval(t);
+  }, [srcs.length, every]);
+  return (
+    <span className={`bshow ${className}`} aria-hidden="true">
+      {srcs.map((src, n) => <img key={src} src={src} alt="" className={n === i ? 'on' : ''} loading={n ? 'lazy' : undefined} />)}
+      {srcs.length > 1 && <span className="bshow-dots">{srcs.map((src, n) => <i key={src} className={n === i ? 'on' : ''} />)}</span>}
+    </span>
+  );
+}
+
 /** The event's art: the Rig's banner loop (or still), or its victory portrait on its colours. */
 export function EventArt({ rig, className = '' }: { rig?: RigId; className?: string }) {
   const b = rig ? RIG_BANNER[rig] : undefined;
+  if (b?.gallery) return <BannerShow srcs={b.gallery} className={`ev-art ${className}`} />;
   if (b) {
     return b.loop && !reduced()
       ? <video className={`ev-art ${className}`} src={b.loop} poster={b.still} autoPlay muted loop playsInline aria-hidden="true" />
