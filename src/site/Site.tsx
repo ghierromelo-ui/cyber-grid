@@ -69,7 +69,8 @@ function useReveal() {
       const all = () => document.querySelectorAll('.rv:not([data-in])').forEach(show);
       all(); const mo = new MutationObserver(all); mo.observe(document.body, { childList: true, subtree: true }); return () => mo.disconnect();
     }
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } }), { threshold: 0.12 });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } }), // Any part on screen counts: a tall block (the card list) can never show 12% of itself on a phone.
+      { threshold: 0, rootMargin: '0px 0px -8% 0px' });
     const seen = new WeakSet<Element>();
     const scan = () => document.querySelectorAll('.rv:not([data-in])').forEach((e) => { if (!seen.has(e)) { seen.add(e); io.observe(e); } });
     scan();
