@@ -2,6 +2,7 @@
 // Every cosmetic slot is here: owned items equip with one tap, the rest show as
 // locked with their price (or event) and a way to the Shop. A live profile card
 // at the top shows the result as you go.
+import { Emblem } from './Emblem';
 import { useState, type ReactNode } from 'react';
 import { RIGS, type RigId } from '../engine';
 import { audio } from './audio';
@@ -26,7 +27,7 @@ export function ProfileCard({ profile, compact }: { profile: Profile; compact?: 
       </span>
       <div className="pc-id">
         <span className="pc-rig">{RIGS[rig].name}</span>
-        <b className="pc-name">{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></b>
+        <b className="pc-name"><Emblem look={looks.emblem} />{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></b>
         <span className="pc-handle">@{profile.handle}</span>
         {looks.title && TITLES[looks.title] && <span className="ptitle">{TITLES[looks.title]}</span>}
         {profile.tagline && <q className="pc-tag">{profile.tagline}</q>}

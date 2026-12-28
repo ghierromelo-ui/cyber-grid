@@ -1,3 +1,5 @@
+import { Emblem } from './Emblem';
+import { PvpSelect } from './PvpSelect';
 import { BadgeStack, DamageCounter } from './MasteryTrack';
 import { LOGO_EMBLEM, LOGO_WORD } from './brand';
 import { TRACKS, hasUnlock, levelOf, masteryOf, trackFor } from './mastery';
@@ -33,10 +35,10 @@ import { SPEEDS, SPEED_NAME, setBattlePrefs, useBattlePrefs } from './battlePref
 import { freeRigs, itemById, shopReduce } from './shop';
 import { watchStatus } from './fuseWatch';
 
-export type Tab = 'top' | 'home' | 'missions' | 'collection' | 'shop' | 'profile';
+export type Tab = 'top' | 'home' | 'pvp' | 'missions' | 'collection' | 'shop' | 'profile';
 /** Older saves stored other tab names. */
 export const normTab = (t: string | undefined): Tab =>
-  t === 'decks' || t === 'library' ? 'collection' : t === 'home' || t === 'missions' || t === 'collection' || t === 'shop' || t === 'profile' ? t : 'top';
+  t === 'decks' || t === 'library' ? 'collection' : t === 'home' || t === 'pvp' || t === 'missions' || t === 'collection' || t === 'shop' || t === 'profile' ? t : 'top';
 
 
 export function SaveBadge({ mode, saving, status }: { mode: LinkMode; saving: boolean; status: string }) {
@@ -401,7 +403,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
         {bootLog && !profile.wear?.rig?.[rig]?.hideCounter && <DamageCounter profile={profile} rig={rig} onOpen={() => go('shop', 'mastery')} onHide={() => save({ ...profile, wear: { ...(profile.wear ?? {}), rig: { ...(profile.wear?.rig ?? {}), [rig]: { ...(profile.wear?.rig?.[rig] ?? {}), hideCounter: true } } } })} />}
         <div className="sh-id">
           <span className="sh-rig">{RIGS[rig].name}</span>
-          <h2>{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
+          <h2><Emblem look={looks.emblem} />{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
           {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" id="home-title" title="Change title" onClick={() => go('profile', 'style')}>{TITLES[looks.title]}</button>}
         </div>
       </section>
@@ -503,7 +505,7 @@ function BotView({ profile, save, onEdit, onStyle }: { profile: Profile; save: (
         </button>
         <div className="d-id">
           <span className="d-rig">{RIGS[rig].name} · {info.title}</span>
-          <h2 className="d-name">{looks.emblem && <span className="emblem" aria-hidden="true">{looks.emblem}</span>}{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
+          <h2 className="d-name"><Emblem look={looks.emblem} />{profile.botName}<BadgeStack badge={looks.badge} crest={looks.crest} /></h2>
           {looks.title && TITLES[looks.title] && <button type="button" className="ptitle" onClick={onStyle} title="Change title">{TITLES[looks.title]}</button>}
           <span className="dim">Operated by <b>{profile.handle}</b> · since {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
           {profile.tagline && <q className="d-tag">{profile.tagline}</q>}
@@ -718,7 +720,7 @@ export function Hub(props: {
   const ready = readyMissions(profile);
   const [hover, setHover] = useState<string | null>(null);
   useEffect(() => { setHover(null); }, [tab]);
-  const sec: Section = tab === 'home' ? (profile.mode === 'pvp' ? 'pvp' : 'battle') : tab === 'top' ? 'battle' : tab;
+  const sec: Section = tab === 'home' || tab === 'top' ? 'battle' : tab;
   return (
     <div className={`device at-${tab} sec-${sec}`}>
       <Backdrop />
@@ -735,10 +737,11 @@ export function Hub(props: {
           onTop={() => setTab('top')} onProfile={() => go('profile', 'bot')} onNews={() => go('missions', 'event')} onSettings={() => go('profile', 'settings')} onHelp={() => setGuide(true)} />
         <div className={`screen sec-${sec}`} key={tab}>
           {tab === 'top' && <TopMenu profile={profile} missionsReady={ready} shopReady={shopReady} hint={setHover}
-            open={(x) => { if (x === 'pvp') { props.save({ ...profile, mode: 'pvp' }); setTab('home'); } else if (x === 'battle') { if (profile.mode === 'pvp') props.save({ ...profile, mode: 'ladder' }); setTab('home'); } else if (x === 'shop') go('shop', 'hub'); else go(x as Tab); }} />}
+            open={(x) => { if (x === 'pvp') setTab('pvp'); else if (x === 'battle') setTab('home'); else if (x === 'shop') go('shop', 'hub'); else go(x as Tab); }} />}
           {tab !== 'top' && <SubHead s={sec} trail={tab === 'shop' && subs.shop !== 'hub' ? SHOP_CAT_LABEL[subs.shop] : undefined}
-            onBack={() => (tab === 'shop' && subs.shop !== 'hub' ? go('shop', 'hub') : setTab('top'))} />}
+            onBack={() => setTab('top')} />}
           {tab === 'home' && <Home profile={profile} save={props.save} onPlay={props.onPlay} onTutorial={props.onTutorial} go={go} jump={props.jump} clearJump={props.clearJump} mode={props.mode} link={props.link} />}
+          {tab === 'pvp' && <PvpSelect profile={profile} save={props.save} onPlay={props.onPlay} />}
           {tab === 'missions' && <MissionsTab profile={profile} save={props.save} sub={subs.missions} setSub={set('missions')} onShop={() => go('shop', 'rig')} onTutorial={props.onTutorial}
             onMode={(m) => { props.save({ ...profile, mode: m as Profile['mode'] }); go('home'); }} />}
           {tab === 'collection' && <Collection profile={profile} save={props.save} sub={subs.collection} setSub={set('collection')} />}

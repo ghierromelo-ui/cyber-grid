@@ -127,7 +127,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
   // Rematch: same mode; a new Rival and seed (Port Direct replays the same lobby).
   const rematch = () => {
     // PvP: back to the hub's PvP panel to find the next Rival.
-    if (setup?.mode === 'pvp') { setTab('home'); setScreen('hub'); setMatch(null); return; }
+    if (setup?.mode === 'pvp') { setTab('pvp'); setScreen('hub'); setMatch(null); return; }
     play(setup?.request ?? { mode: 'ladder' });
   };
   const startTutorial = () => { setTutReward(!profile.tutorialReward); setTutorial(true); setReplay(null); setMatch(createTutorialMatch()); setMatchId((n) => n + 1); setScreen('match'); };

@@ -391,27 +391,55 @@ body.noscroll{overflow:hidden}
 }
 
 /* ═══ VS split screen ═══ */
-.vsx{position:fixed;inset:0;z-index:72;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;background:#000;cursor:pointer}
-.vsx-half{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 22px 0}
-.vsx-half.p1{background:radial-gradient(80% 70% at 40% 60%,#ff5a2a,#a40d14 55%,#2a0306);clip-path:polygon(0 0,100% 0,calc(100% - 60px) 100%,0 100%);margin-right:-30px;animation:vsx-l .45s cubic-bezier(.2,1.1,.3,1) both}
-.vsx-half.p2{background:radial-gradient(80% 70% at 60% 60%,#9a9aa8,#3a3a46 55%,#0c0c12);clip-path:polygon(60px 0,100% 0,100% 100%,0 100%);margin-left:-30px;align-items:flex-end;text-align:right;animation:vsx-r .45s cubic-bezier(.2,1.1,.3,1) both}
-.vsx-half.p2.r-zenith,.vsx-half.p2.r-salvage,.vsx-half.p2.r-chrono,.vsx-half.p2.r-aegis,.vsx-half.p2.r-striker{background:radial-gradient(80% 70% at 60% 60%,#5f7dff,#1b2a8a 55%,#050a30)}
-@keyframes vsx-l{from{transform:translateX(-100%)}to{transform:none}}
-@keyframes vsx-r{from{transform:translateX(100%)}to{transform:none}}
-.vsx-embers{position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,200,90,.9) 0 1.5px,transparent 2px) 0 0/70px 90px,radial-gradient(circle,rgba(255,140,60,.7) 0 1px,transparent 1.5px) 30px 40px/50px 60px;animation:vsx-ember 3s linear infinite;opacity:.8}
+/* VS: two halves slam together, the screen shakes and flashes, VS stamps down. */
+.vsx{position:fixed;inset:0;z-index:72;overflow:hidden;background:#000;cursor:pointer}
+.vsx-stage{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;animation:vsx-shake .42s .42s both}
+.vsx-half{position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0}
+.vsx-half.p1{background:radial-gradient(80% 70% at 45% 55%,#ff5a2a,#a40d14 55%,#2a0306);clip-path:polygon(0 0,100% 0,calc(100% - 70px) 100%,0 100%);margin-right:-35px;animation:vsx-l .48s cubic-bezier(.5,0,.75,0) both,vsx-settle-l .3s .48s ease-out both}
+.vsx-half.p2{background:radial-gradient(80% 70% at 55% 55%,#5f7dff,#1b2a8a 55%,#050a30);clip-path:polygon(70px 0,100% 0,100% 100%,0 100%);margin-left:-35px;animation:vsx-r .48s cubic-bezier(.5,0,.75,0) both,vsx-settle-r .3s .48s ease-out both}
+@keyframes vsx-l{from{transform:translateX(-105%)}to{transform:translateX(2.5%)}}
+@keyframes vsx-r{from{transform:translateX(105%)}to{transform:translateX(-2.5%)}}
+@keyframes vsx-settle-l{from{transform:translateX(2.5%)}to{transform:none}}
+@keyframes vsx-settle-r{from{transform:translateX(-2.5%)}to{transform:none}}
+@keyframes vsx-shake{0%,100%{transform:none}15%{transform:translate(-14px,6px)}30%{transform:translate(12px,-8px)}45%{transform:translate(-9px,4px)}60%{transform:translate(7px,-3px)}80%{transform:translate(-3px,2px)}}
+.vsx-embers{position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,200,90,.9) 0 1.5px,transparent 2px) 0 0/70px 90px,radial-gradient(circle,rgba(255,140,60,.7) 0 1px,transparent 1.5px) 30px 40px/50px 60px;animation:vsx-ember 3s linear infinite}
+.vsx-half.p2 .vsx-embers{filter:hue-rotate(190deg)}
 @keyframes vsx-ember{to{background-position:0 -180px,30px -80px}}
+/* The frame's art: centered in its half, as big as the half allows, in any orientation. */
+.vsx-art{position:absolute;left:50%;top:50%;height:92%;width:auto;max-width:92%;object-fit:contain;transform:translate(-50%,-50%);filter:drop-shadow(0 14px 24px rgba(0,0,0,.55));animation:vsx-zoom 4.2s ease-out both}
+.vsx-half.p1 .vsx-art{left:calc(50% - 18px)}
+.vsx-half.p2 .vsx-art{left:calc(50% + 18px)}
+@keyframes vsx-zoom{from{transform:translate(-50%,-50%) scale(1.18)}to{transform:translate(-50%,-50%) scale(1)}}
+.vsx-id{position:absolute;z-index:2;display:flex;flex-direction:column;max-width:80%}
+.vsx-half.p1 .vsx-id{left:22px;bottom:calc(84px + env(safe-area-inset-bottom))}
+.vsx-half.p2 .vsx-id{right:22px;top:calc(22px + env(safe-area-inset-top));align-items:flex-end;text-align:right}
 .vsx-tag{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
-.vsx-name{position:relative;z-index:2;font-size:clamp(30px,6vw,72px);font-weight:700;font-style:italic;text-transform:uppercase;line-height:.95;-webkit-text-stroke:2px rgba(0,0,0,.5);paint-order:stroke fill;text-shadow:0 5px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
-.vsx-rig{position:relative;z-index:2;font-weight:700;font-style:italic;letter-spacing:.08em;color:var(--hi)}
-.vsx-art{position:absolute;left:0;right:0;bottom:-4%;display:grid;place-items:end center;z-index:1;animation:vsx-zoom 2.6s ease-out both}
-.vsx-art svg{width:min(95%,520px)!important;height:auto!important;filter:drop-shadow(0 14px 24px rgba(0,0,0,.55))}
-@keyframes vsx-zoom{from{transform:scale(1.15)}to{transform:scale(1)}}
-.vsx-vs{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%) skewX(-8deg);z-index:5;font-size:clamp(70px,14vw,170px);font-weight:700;font-style:italic;color:#fff;
-  -webkit-text-stroke:4px #1a1a1a;paint-order:stroke fill;text-shadow:0 0 40px rgba(255,255,255,.6);animation:vsx-hit .5s .3s cubic-bezier(.2,1.6,.4,1) both}
-@keyframes vsx-hit{from{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(2.4)}to{opacity:1;transform:translate(-50%,-50%) skewX(-8deg)}}
-.vsx-mode{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;padding:4px 18px;background:#000;color:#fff;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;font-size:13px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);white-space:nowrap}
+.vsx-name{font-size:clamp(28px,5.5vw,68px);font-weight:700;font-style:italic;text-transform:uppercase;line-height:.95;-webkit-text-stroke:2px rgba(0,0,0,.5);paint-order:stroke fill;text-shadow:0 5px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
+.vsx-rig{font-weight:700;font-style:italic;letter-spacing:.08em;color:var(--hi)}
+.vsx-flash{position:absolute;inset:0;z-index:4;background:#fff;pointer-events:none;opacity:0;animation:vsx-flash .5s .44s ease-out both}
+@keyframes vsx-flash{0%{opacity:.95}100%{opacity:0}}
+.vsx-vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(-8deg);z-index:5;font-size:clamp(80px,15vmin,180px);font-weight:700;font-style:italic;color:#fff;
+  -webkit-text-stroke:5px #1a1a1a;paint-order:stroke fill;text-shadow:0 0 40px rgba(255,255,255,.7),0 0 90px rgba(255,226,58,.6);animation:vsx-hit .45s .46s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes vsx-hit{from{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(4)}to{opacity:1;transform:translate(-50%,-50%) skewX(-8deg)}}
+.vsx-mode{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;padding:4px 18px;background:#000;color:#fff;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;font-size:14px;white-space:nowrap}
 .vsx-skip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;font-size:12px;color:#fff;opacity:.75}
-@media(prefers-reduced-motion:reduce){.vsx-half,.vsx-art,.vsx-vs,.vsx-embers{animation:none}}
+/* Portrait: stack the halves, top and bottom, and slam them in vertically. */
+@media(orientation:portrait){
+  .vsx-stage{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .vsx-half.p1{clip-path:polygon(0 0,100% 0,100% calc(100% - 46px),0 100%);margin:0 0 -23px;animation:vsx-t .48s cubic-bezier(.5,0,.75,0) both,vsx-settle-t .3s .48s ease-out both}
+  .vsx-half.p2{clip-path:polygon(0 46px,100% 0,100% 100%,0 100%);margin:-23px 0 0;animation:vsx-b .48s cubic-bezier(.5,0,.75,0) both,vsx-settle-b .3s .48s ease-out both}
+  .vsx-half.p1 .vsx-art,.vsx-half.p2 .vsx-art{left:50%}
+  .vsx-half.p1 .vsx-art{top:calc(50% + 4px)}
+  .vsx-half.p2 .vsx-art{top:calc(50% + 10px)}
+  .vsx-half.p1 .vsx-id{left:16px;top:calc(14px + env(safe-area-inset-top));bottom:auto}
+  .vsx-half.p2 .vsx-id{right:16px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom))}
+  .vsx-name{font-size:clamp(24px,8vw,44px)}
+}
+@keyframes vsx-t{from{transform:translateY(-105%)}to{transform:translateY(3%)}}
+@keyframes vsx-b{from{transform:translateY(105%)}to{transform:translateY(-3%)}}
+@keyframes vsx-settle-t{from{transform:translateY(3%)}to{transform:none}}
+@keyframes vsx-settle-b{from{transform:translateY(-3%)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.vsx-stage,.vsx-half,.vsx-art,.vsx-vs,.vsx-embers,.vsx-flash{animation:none!important}.vsx-flash{display:none}}
 /* placement fixes for the top-menu board */
 @media(min-width:900px){.topmenu .tm-hub{position:absolute!important;left:54.5%;top:50%;transform:translate(-50%,-50%)}
   .topmenu .tm-hub:active{transform:translate(-50%,-50%) scale(.97)}}
@@ -500,3 +528,170 @@ body.noscroll{overflow:hidden}
 .st-say p{margin:0;font-size:16px;font-weight:600}
 .st-name{position:absolute;top:-12px;left:14px;padding:2px 14px;background:#1d8a8f;color:#fff;font-weight:700;font-size:13px;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 @media(max-width:600px){.st-bot{width:100px;height:120px}.st-bot svg{height:140px!important}.st-say p{font-size:14px}}
+
+
+/* ── Emblems: SVG badges ─────────────────────────────────────────────── */
+.emblem.em-svg{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.18em;margin-right:.3em;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));text-shadow:none}
+.emblem.em-svg.big{width:96px;height:96px;margin:0;vertical-align:middle}
+.emblem.em-svg svg{display:block}
+.sp-prof.bare{background:none}
+
+/* ── Bare item art: just the banner, the frame, the card back ─────────── */
+.bare-banner{display:block;width:100%;aspect-ratio:3/1;border-radius:6px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);background-color:#141a4a}
+.bare-frame{display:grid;place-items:center;width:100%;height:100%}
+.bare-frame .portrait{width:62%;aspect-ratio:1;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.35) 70%)}
+.bare-back{display:grid;place-items:center;width:100%;height:100%}
+.bare-back .cback{width:70%}
+.bare-back.big .cback{width:150px}
+.foilcard{display:grid;place-items:center;width:100%;height:100%;background:none!important;overflow:visible}
+.foilcard .card{width:68%;aspect-ratio:4/5;padding-top:24px}
+.foilcard .card .cname{font-size:clamp(10px,2.8cqw,15px)}
+.scd-pic{container-type:inline-size}
+.scd-pic .bare-banner{width:92%}
+.lk-prev .bare-banner{width:82px;aspect-ratio:2/1}
+.lk-prev .bare-frame .portrait{width:56px}
+.lk-prev .bare-back .cback{width:46px}
+/* Big views of the same */
+.sc-banner.bare-banner{width:min(92vw,980px);aspect-ratio:3/1;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 0 0 3px rgba(255,255,255,.25)}
+.sc-frame.bare-frame{width:auto;height:auto}
+.sc-frame.bare-frame .portrait{width:min(56vmin,360px)}
+.sc-back .cback{width:min(48vmin,300px);filter:drop-shadow(0 20px 40px rgba(0,0,0,.5))}
+.sc-foil .foilcard .card{width:min(44vmin,280px);padding-top:40px}
+.sc-foil .foilcard .card .cname{font-size:22px}
+.sc-emblem{display:grid;place-items:center}
+.sx-art .sc-banner.bare-banner{width:100%}
+.sx-art .sc-frame.bare-frame .portrait{width:200px}
+.sx-art .sc-back .cback{width:170px}
+.sx-art .sc-foil .foilcard .card{width:170px}
+.sx-art .sc-emblem .emblem{width:170px!important;height:170px!important}
+/* Locked items stay a silhouette everywhere, even full screen. */
+.scard.locked .scd-pic>*:not(.scd-lock){filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.35))!important}
+.showcase.is-locked .sc-art>*:not(.sc-lock),.sx-detail.is-locked .sx-art>*:not(.sc-lock){filter:brightness(0) drop-shadow(0 0 2px rgba(255,255,255,.45))!important}
+.sc-lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(48px,10vmin,96px);z-index:2;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.sc-art,.sx-art{position:relative}
+/* Full-screen view: always closable. ✕ sits below any notch, Back sits with the buy button. */
+.showcase{z-index:200}
+.sc-close{z-index:6;top:calc(14px + env(safe-area-inset-top));width:54px;height:54px}
+.sc-back-btn{min-width:120px!important}
+
+/* ── Shop entrance: LUTO-10 and his energy cubes ───────────────────────── */
+.shopdoor{position:relative;isolation:isolate;overflow:hidden;flex:1 1 auto;min-height:min(78dvh,640px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:20px clamp(16px,4vw,48px);clip-path:var(--corner);background:#1a0b2e}
+.sd-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.55;filter:saturate(1.2)}
+.sd-grid{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(26,6,40,.92),rgba(26,6,40,.35) 60%,rgba(26,6,40,.1)),repeating-linear-gradient(0deg,rgba(95,240,255,.08) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(95,240,255,.08) 0 1px,transparent 1px 34px)}
+.sd-say{position:relative;display:flex;flex-direction:column;gap:10px;padding:18px 20px;background:rgba(6,8,40,.82);box-shadow:inset 0 0 0 2px rgba(95,240,255,.45),0 12px 30px rgba(0,0,0,.4);clip-path:var(--corner);max-width:460px;animation:sd-in .5s .2s both}
+.sd-name{font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;color:#5ff0ff}
+.sd-say p{margin:0;font-size:clamp(16px,2vw,20px);line-height:1.35}
+.sd-cred{align-self:flex-start;display:inline-flex;gap:6px;align-items:center;padding:6px 14px;background:#fff;color:#14142a;font-weight:700;clip-path:var(--slant,none)}
+.sd-cred i{color:#e8a91a;font-style:normal}
+@keyframes sd-in{from{opacity:0;transform:translateY(14px)}}
+.sd-luto{position:relative;justify-self:center;height:min(74dvh,600px);aspect-ratio:695/1100;animation:sd-luto .6s both}
+.sd-luto>img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 30px rgba(0,0,0,.55))}
+@keyframes sd-luto{from{opacity:0;transform:translateX(40px)}}
+/* The cubes in his raised hand. */
+.sd-cubes{position:absolute;left:4%;top:0;width:34%;height:30%;border-radius:50%;background:radial-gradient(circle,rgba(95,240,255,.35),transparent 65%);box-shadow:none;padding:0;cursor:pointer;animation:sd-pulse 1.6s ease-in-out infinite}
+.sd-cubes::before{content:'';position:absolute;inset:8%;border-radius:50%;border:3px solid rgba(95,240,255,.85);box-shadow:0 0 22px rgba(95,240,255,.8),inset 0 0 22px rgba(95,240,255,.5);animation:sd-ring 1.6s ease-out infinite}
+.sd-cubes i{position:absolute;width:12px;height:12px;background:#9ff8ff;box-shadow:0 0 12px #5ff0ff;animation:sd-bit 2.4s ease-in-out infinite}
+.sd-cubes i:nth-child(1){left:20%;top:30%}.sd-cubes i:nth-child(2){left:70%;top:20%;animation-delay:.6s}.sd-cubes i:nth-child(3){left:50%;top:75%;animation-delay:1.2s;width:9px;height:9px}
+.sd-tap{position:absolute;left:50%;bottom:-6px;transform:translate(-50%,100%);padding:4px 14px;background:var(--hi);color:#14142a;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:sd-bob 1.2s ease-in-out infinite}
+.sd-cubes:hover::before,.sd-cubes:focus-visible::before{border-color:#fff}
+@keyframes sd-pulse{50%{transform:scale(1.06)}}
+@keyframes sd-ring{from{transform:scale(.7);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes sd-bit{50%{transform:translateY(-14px) rotate(45deg)}}
+@keyframes sd-bob{50%{transform:translate(-50%,calc(100% - 5px))}}
+.sd-burst{position:absolute;left:21%;top:15%;width:0;height:0;pointer-events:none}
+.sd-burst i{position:absolute;width:14px;height:14px;background:#9ff8ff;box-shadow:0 0 14px #5ff0ff;animation:sd-fly .7s var(--d) cubic-bezier(.2,.8,.3,1) both}
+@keyframes sd-fly{from{transform:rotate(var(--a)) translateX(0) scale(1.4)}to{transform:rotate(var(--a)) translateX(60vmax) scale(.3);opacity:0}}
+.shopdoor.going::after{content:'';position:absolute;inset:0;z-index:5;background:radial-gradient(circle at 70% 25%,#fff,rgba(95,240,255,.9) 30%,rgba(95,240,255,0) 70%);animation:sd-white .75s ease-in both;pointer-events:none}
+@keyframes sd-white{from{opacity:0}to{opacity:1}}
+@media(max-width:720px){
+  .shopdoor{grid-template-columns:1fr;grid-template-rows:auto 1fr;min-height:calc(100dvh - 230px);padding:14px}
+  .sd-luto{height:min(56dvh,460px);order:2}
+  .sd-say{order:1;padding:14px 16px}
+  .sd-say p{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.sd-cubes,.sd-cubes::before,.sd-cubes i,.sd-tap,.sd-luto,.sd-say{animation:none}}
+/* The deals stall's keeper. */
+.st-luto{height:200px;width:auto;flex:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5));animation:sd-in .35s both}
+
+/* ── Live PvP: frame select ────────────────────────────────────────────── */
+.pvpsel{display:flex;flex-direction:column;gap:12px;flex:1 1 auto;position:relative}
+.ps-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ps-mode{display:flex;gap:0;background:#000;padding:3px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.ps-mode button{min-height:40px;padding:0 22px;background:transparent;box-shadow:none;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.04em;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.ps-mode button.on{background:var(--hi);color:#14142a}
+.ps-board{min-height:40px;padding:0 16px;font-weight:700}
+.ps-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px;background:#000}
+.ps-tile{position:relative;aspect-ratio:1/1.05;padding:0;overflow:hidden;border-radius:0;box-shadow:none;background:linear-gradient(180deg,#5a8de8,#1d3f9a);display:block;cursor:pointer}
+.ps-tile img{position:absolute;left:50%;top:4%;height:118%;width:auto;transform:translateX(-50%);object-fit:contain;transition:transform .15s}
+.ps-tile b{position:absolute;left:0;right:0;bottom:0;padding:3px 2px;background:#000;color:#fff;font-size:clamp(9px,1.3vw,13px);font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-tile:hover img,.ps-tile:focus-visible img{transform:translateX(-50%) scale(1.06)}
+.ps-tile.on{outline:4px solid var(--hi);outline-offset:-4px;z-index:1}
+.ps-tile.on::after{content:'';position:absolute;inset:0;background:rgba(255,226,58,.18)}
+.ps-tile.locked{background:#22263a;cursor:not-allowed}
+.ps-tile.locked img{filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.4))}
+.ps-tile.nodeck img{filter:grayscale(1) brightness(.6)}
+.ps-lock{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:26px}
+.ps-note{position:absolute;left:4px;top:4px;padding:1px 6px;background:#000;font-size:10px;font-weight:700;text-transform:uppercase}
+.ps-token{position:absolute;right:4px;top:4px;z-index:2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#e8212b;color:#fff;font-weight:700;font-style:italic;box-shadow:0 0 0 3px #fff,0 3px 8px rgba(0,0,0,.5);animation:ps-drop .3s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes ps-drop{from{transform:translateY(-20px) scale(1.6);opacity:0}}
+.ps-tile.random{background:linear-gradient(180deg,#9a9aa8,#4a4a58);display:grid;place-items:center}
+.ps-tile.random>span{font-size:clamp(34px,6vw,64px);font-weight:700;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;margin-bottom:16%}
+.ps-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1 1 auto;min-height:220px}
+.ps-p1,.ps-p2{position:relative;isolation:isolate;overflow:hidden;min-height:220px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);display:flex;align-items:flex-end}
+.ps-p1{background:linear-gradient(135deg,#ff5a2a,#c3121c 55%,#5a0408);clip-path:polygon(0 0,calc(100% - 30px) 0,100% 30px,100% 100%,0 100%)}
+.ps-p1::before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(-55deg,rgba(255,255,255,.07) 0 18px,transparent 18px 40px)}
+.ps-p2{background:linear-gradient(135deg,#9a9aa8,#4e4e5c 55%,#1e1e26);clip-path:polygon(30px 0,100% 0,100% 100%,0 100%,0 30px)}
+.ps-art{position:absolute;left:4%;bottom:-6%;height:118%;width:auto;max-width:62%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45));animation:ps-art .3s ease-out both}
+@keyframes ps-art{from{opacity:0;transform:translateX(-24px)}}
+.ps-p1 .ps-id{margin-left:auto;text-align:right;align-items:flex-end}
+.ps-id{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;padding:14px 16px;max-width:60%}
+.ps-name{font-size:clamp(20px,3vw,34px);font-weight:700;font-style:italic;text-transform:uppercase;line-height:1;-webkit-text-stroke:1.5px rgba(0,0,0,.45);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.ps-handle{padding:3px 12px;background:#fff;color:#14142a;font-weight:700;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.ps-tag{padding:3px 10px;background:#000;color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.ps-q{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:clamp(110px,16vw,200px);font-weight:700;color:#fff;-webkit-text-stroke:5px #222;paint-order:stroke fill;opacity:.95;z-index:1}
+.ps-p2 .ps-id{width:100%;max-width:none}
+.ps-code input{width:100%;min-height:42px;padding:0 12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.ps-msg{margin:0;padding:10px 14px;background:rgba(0,0,0,.55);font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* "Ready to fight": a banner across the screen once a frame is picked. */
+.ps-ready{position:sticky;bottom:8px;z-index:5;align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 20px;min-height:64px;
+  background:linear-gradient(180deg,#ffe23a,#ff9a14);color:#14142a;box-shadow:0 8px 24px rgba(0,0,0,.5);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);animation:ps-ready .35s cubic-bezier(.2,1.4,.4,1) both,ps-glow 1.4s 0.4s ease-in-out infinite}
+.ps-ready span{font-size:clamp(22px,4vw,38px);font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.04em;line-height:1}
+.ps-ready small{font-weight:700;font-size:13px;opacity:.8}
+@keyframes ps-ready{from{transform:translateX(-110%) skewX(-10deg)}}
+@keyframes ps-glow{50%{filter:brightness(1.15)}}
+@media(max-width:720px){
+  .ps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ps-panels{grid-template-columns:1fr;min-height:0}
+  .ps-p1,.ps-p2{min-height:170px}
+  .ps-p2{min-height:120px}
+  .ps-q{font-size:96px;left:24%}
+  .ps-p2 .ps-id{margin-left:42%;width:auto}
+  .ps-mode button{padding:0 14px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.ps-ready,.ps-token,.ps-art{animation:none}}
+
+/* ── Battle: the season chip at the top is the way into the ladder. ────── */
+.hs-rank{position:relative;animation:hs-glow 2.2s ease-in-out infinite;box-shadow:0 0 0 2px var(--hi),0 0 18px rgba(255,226,58,.55)!important}
+.hs-rank::after{content:'Tap for ladder ›';position:absolute;right:8px;top:6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--hi)}
+@keyframes hs-glow{50%{box-shadow:0 0 0 2px var(--hi),0 0 30px rgba(255,226,58,.85)}}
+@media(prefers-reduced-motion:reduce){.hs-rank{animation:none}}
+
+/* ── Phone top menu: the bot sits in the middle, where the four small tiles meet. ── */
+@media(max-width:899px){
+  .topmenu{grid-template-rows:minmax(150px,1.2fr) repeat(2,minmax(140px,1fr))!important}
+  .tm-tile.t-battle{grid-row:1!important}
+  .tm-tile.t-missions{grid-column:1;grid-row:2!important}.tm-tile.t-collection{grid-column:2;grid-row:2!important}
+  .tm-tile.t-shop{grid-column:1;grid-row:3!important}.tm-tile.t-pvp{grid-column:2;grid-row:3!important}
+  .topmenu .tm-hub{grid-column:1/-1!important;grid-row:2/4!important;place-self:center;z-index:3;width:132px!important;height:132px!important}
+  /* Keep each small tile's words clear of the circle: push them to the outer corner. */
+  .tm-tile.t-missions{align-content:start;justify-items:start;text-align:left}
+  .tm-tile.t-collection{align-content:start;justify-items:end;text-align:right}
+  .tm-tile.t-shop{align-content:end;justify-items:start;text-align:left}
+  .tm-tile.t-pvp{align-content:end;justify-items:end;text-align:right}
+  .tm-tile:not(.t-battle) .tm-sub{max-width:68%}
+}
+.bh-panel.p-ladder{display:none}
+@media(min-width:900px){.sc-banner.bare-banner{width:min(58vw,820px)}}
+@media(max-width:720px){.sd-luto{height:min(48dvh,420px)}.shopdoor{min-height:0}}
+@media(max-width:899px){.tm-tile.t-missions .tm-sub,.tm-tile.t-collection .tm-sub{max-width:52%}}
+@media(max-width:600px){.hs-rank{padding-right:22px!important}.hs-rank::after{content:'›';top:50%;right:8px;transform:translateY(-50%);font-size:22px;letter-spacing:0}}

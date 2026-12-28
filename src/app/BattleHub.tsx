@@ -25,10 +25,10 @@ const ICON: Record<ModeId, ReactNode> = {
 
 export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; deckChip: ReactNode }) {
   const now = new Date();
-  const mode: ModeId = profile.mode ?? 'ladder';
+  // Live PvP has its own screen now, so Battle only offers the other modes.
+  const mode = (!profile.mode || profile.mode === 'pvp' ? 'ladder' : profile.mode) as ModeId;
   const setMode = (m: ModeId) => { audio.sfx('tap'); save({ ...profile, mode: m }); };
   const ladder = profile.ladder ?? newLadder(seasonAt(now).id);
-  const season = seasonAt(now);
   const kl = kernelLevel(profile.collection);
   const nodes = breachNodes(now);
   const breach = freshBreach(profile.breach, now);
@@ -70,7 +70,7 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
   const picker = (
     <>
             <div className="bh-modes" role="radiogroup" aria-label="Mode">
-              {MODES.map((m) => (
+              {MODES.filter((m) => m.id !== 'pvp').map((m) => (
                 <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); setMode(m.id); }}>
                   <img className="bh-art" src={MODE_ART[m.id]} alt="" aria-hidden="true" loading="lazy" />
                   <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
@@ -79,18 +79,6 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
               ))}
             </div>
             <div className={`bh-panel p-${mode}`} key={mode}>
-              {mode === 'ladder' && (
-                <div className="bh-ladder">
-                  <RankBadge l={ladder} size={58} />
-                  <div className="bh-l-main">
-                    <span className="p-kicker">Season {season.id} · {season.name} · {daysLeft(season, now)} days left</span>
-                    <b>{rankLabel(ladder)}</b>
-                    <ShardBar l={ladder} />
-                    <span className="dim small">{ladder.rank >= MAX_RANK ? `${ladder.root} Root points: projected position #${rootPosition(ladder.root)}` : `${10 - ladder.shards} Clock-Shards to rank ${ladder.rank + 1}`}</span>
-                  </div>
-                  <button className="linkbtn" id="ladder-info" onClick={() => setLadderInfo(true)}>Tiers &amp; season</button>
-                </div>
-              )}
               {mode === 'sandbox' && (
                 <div className="bh-sandbox">
                   <p className="dim">Test any deck. Results never touch your rank; you still earn Cred, Sync-Bits and Flux-Dust.</p>
