@@ -21,7 +21,8 @@ export function PvpSelect({ profile, save, onPlay }: { profile: Profile; save: (
   const owned = rigsOf(profile);
   const deckOf = (r: RigId) => profile.loadouts.find((l) => l.id === profile.active && l.rig === r) ?? profile.loadouts.find((l) => l.rig === r);
   const active = profile.loadouts.find((l) => l.id === profile.active) ?? profile.loadouts[0];
-  const [picked, setPicked] = useState<RigId | null>(null);
+  // Your current deck's frame starts picked, so you can fight right away.
+  const [picked, setPicked] = useState<RigId | null>(active.rig);
   const [hover, setHover] = useState<RigId | null>(null);
   const [how, setHow] = useState<How>('quick');
   const [code, setCode] = useState('');
@@ -47,14 +48,10 @@ export function PvpSelect({ profile, save, onPlay }: { profile: Profile; save: (
   };
   const looks = looksFor(profile, show);
   const deck = deckOf(show);
-  const canFight = !!picked && !!uid && pvpEnabled;
-  const fight = () => {
-    if (!canFight) return;
-    audio.sfx('fuse');
-    if (how === 'quick') setLobby({ kind: 'quick' });
-    else if (code.trim().length >= 6) setLobby({ kind: 'join', code: code.trim() });
-    else setLobby({ kind: 'challenge' });
-  };
+  const online = !!uid && pvpEnabled;
+  const ready = !!picked && !!deck && online;
+  const start = (l: { kind: 'quick' } | { kind: 'challenge' } | { kind: 'join'; code: string }) => { if (!ready) return; audio.sfx('fuse'); setLobby(l); };
+  const codeOk = code.trim().length === 6;
 
   return (
     <div className="pvpsel">
@@ -99,24 +96,32 @@ export function PvpSelect({ profile, save, onPlay }: { profile: Profile; save: (
           <span className="ps-q" aria-hidden="true">?</span>
           <div className="ps-id">
             <b className="ps-name">{how === 'quick' ? 'Random Rival' : 'Your friend'}</b>
-            {how === 'friend' ? (
-              <form className="ps-code" onSubmit={(e) => { e.preventDefault(); fight(); }}>
-                <input id="pvp-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))} placeholder="Friend's code (or leave empty)" aria-label="Friend's match code" autoCapitalize="characters" />
-              </form>
-            ) : <span className="ps-tag">Real player · same rating band</span>}
+            <span className="ps-tag">{how === 'quick' ? 'Real player · same rating band' : 'Unrated · uses a 6-letter code'}</span>
           </div>
         </section>
       </div>
 
       {!pvpEnabled && <p className="ps-msg">Live PvP needs online accounts, which this build of the game does not have. Play it at the website version of Cyber-Grid.</p>}
       {pvpEnabled && uid === null && <p className="ps-msg">Live PvP needs a free account so your rating is yours. <a className="primary sm" id="pvp-signin" href={SITE_SIGNIN}>Sign in or create an account</a></p>}
-      {pvpEnabled && uid && !picked && <p className="ps-msg">Pick your frame.</p>}
 
-      {canFight && (
-        <button type="button" className="ps-ready" id="ps-ready" onClick={fight}>
-          <span>Ready to fight</span><small>{how === 'quick' ? 'Tap to find a Rival' : code.trim().length >= 6 ? `Join ${code.trim()}` : 'Tap to get a code for your friend'}</small>
-        </button>
-      )}
+      <div className="ps-actions">
+        {how === 'quick' ? (
+          <button type="button" className="ps-ready" id="ps-ready" disabled={!ready} onClick={() => start({ kind: 'quick' })}>
+            <span>Ready to fight</span><small>{ready ? 'Tap to find a real Rival' : online ? 'Pick a frame with a deck' : 'Needs an account'}</small>
+          </button>
+        ) : (
+          <div className="ps-friend">
+            <button type="button" className="ps-ready" id="pvp-challenge" disabled={!ready} onClick={() => start({ kind: 'challenge' })}>
+              <span>Get a friend code</span><small>{ready ? 'Share it; the match starts when they join' : online ? 'Pick a frame with a deck' : 'Needs an account'}</small>
+            </button>
+            <form className="ps-join" onSubmit={(e) => { e.preventDefault(); if (codeOk) start({ kind: 'join', code: code.trim() }); }}>
+              <label htmlFor="pvp-code">Have a code?</label>
+              <input id="pvp-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} placeholder="ABC123" aria-label="Friend's match code" autoCapitalize="characters" autoComplete="off" />
+              <button className="primary" id="pvp-join" disabled={!ready || !codeOk}>Join match</button>
+            </form>
+          </div>
+        )}
+      </div>
 
       {board && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pb-title" onClick={() => setBoard(false)}>

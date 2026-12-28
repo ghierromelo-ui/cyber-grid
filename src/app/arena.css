@@ -695,3 +695,30 @@ body.noscroll{overflow:hidden}
 @media(max-width:720px){.sd-luto{height:min(48dvh,420px)}.shopdoor{min-height:0}}
 @media(max-width:899px){.tm-tile.t-missions .tm-sub,.tm-tile.t-collection .tm-sub{max-width:52%}}
 @media(max-width:600px){.hs-rank{padding-right:22px!important}.hs-rank::after{content:'›';top:50%;right:8px;transform:translateY(-50%);font-size:22px;letter-spacing:0}}
+
+/* ── Live PvP: start buttons, always on screen ── */
+.ps-actions{position:sticky;bottom:8px;z-index:5}
+.ps-actions .ps-ready{position:relative;bottom:auto;width:100%;border:0;cursor:pointer}
+.ps-ready:disabled{filter:grayscale(1) brightness(.75);animation:ps-ready .35s both;cursor:not-allowed}
+.ps-friend{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.ps-join{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;gap:4px 8px;padding:8px 12px;background:rgba(0,0,0,.7);clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.ps-join label{grid-column:1/-1;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--hi);padding-left:10px}
+.ps-join input{min-height:44px;padding:0 12px;font-size:20px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;margin-left:8px}
+.ps-join .primary{min-height:44px;margin-right:8px}
+@media(max-width:720px){.ps-friend{grid-template-columns:1fr}}
+
+/* ── Featured: LUTO-10 floats in the stall, like a live photo ── */
+.st-luto{position:relative;display:block;height:220px;width:150px;flex:none;filter:none;animation:none}
+.st-luto img{position:absolute;left:50%;bottom:14px;height:200px;width:auto;transform:translateX(-50%);filter:drop-shadow(0 10px 18px rgba(0,0,0,.5));animation:stl-float 3.2s ease-in-out infinite}
+.stl-shadow{position:absolute;left:50%;bottom:4px;width:90px;height:14px;border-radius:50%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:stl-shadow 3.2s ease-in-out infinite}
+.stl-glow{position:absolute;left:50%;top:30%;width:150px;height:150px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(95,240,255,.32),transparent);animation:stl-glow 3.2s ease-in-out infinite}
+.st-luto i{position:absolute;width:8px;height:8px;background:#9ff8ff;box-shadow:0 0 10px #5ff0ff;animation:stl-bit 3.2s ease-in-out infinite;pointer-events:none}
+.st-luto i:nth-of-type(1){left:14%;top:22%}.st-luto i:nth-of-type(2){left:80%;top:30%;animation-delay:.8s}.st-luto i:nth-of-type(3){left:22%;top:60%;animation-delay:1.6s;width:6px;height:6px}.st-luto i:nth-of-type(4){left:74%;top:68%;animation-delay:2.4s;width:6px;height:6px}
+@keyframes stl-float{0%,100%{transform:translate(-50%,0) rotate(-1deg)}50%{transform:translate(-50%,-14px) rotate(1deg)}}
+@keyframes stl-shadow{0%,100%{transform:translateX(-50%) scale(1);opacity:1}50%{transform:translateX(-50%) scale(.72);opacity:.55}}
+@keyframes stl-glow{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes stl-bit{0%,100%{transform:translateY(0) rotate(0);opacity:.4}50%{transform:translateY(-22px) rotate(90deg);opacity:1}}
+@media(max-width:600px){.st-luto{height:170px;width:112px}.st-luto img{height:155px}}
+@media(prefers-reduced-motion:reduce){.st-luto img,.stl-shadow,.stl-glow,.st-luto i{animation:none}}
+.ps-actions{position:static}
+@media(max-width:720px){.ps-top{order:0}.ps-grid{order:1}.ps-actions{order:2}.ps-msg{order:3}.ps-panels{order:4}}

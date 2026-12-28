@@ -23,9 +23,9 @@ const ICON: Record<ModeId, ReactNode> = {
   pvp: <><path d="M6 6 L20 20 M20 20 L18 25 M20 20 L25 18" /><path d="M26 6 L12 20 M12 20 L14 25 M12 20 L7 18" /></>,
 };
 
-export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; deckChip: ReactNode }) {
+export function BattleHub({ profile, save, onPlay, deckChip, onPvp }: { profile: Profile; save: (p: Profile) => void; onPlay: (r: PlayRequest) => void; deckChip: ReactNode; onPvp: () => void }) {
   const now = new Date();
-  // Live PvP has its own screen now, so Battle only offers the other modes.
+  // Live PvP has its own screen: its tile here takes you there.
   const mode = (!profile.mode || profile.mode === 'pvp' ? 'ladder' : profile.mode) as ModeId;
   const setMode = (m: ModeId) => { audio.sfx('tap'); save({ ...profile, mode: m }); };
   const ladder = profile.ladder ?? newLadder(seasonAt(now).id);
@@ -47,7 +47,7 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
     sandbox: 'No Shards at stake',
     breach: `${breach.cleared.length}/${nodes.length} nodes`,
     port: 'Custom rules',
-    pvp: pvpUid ? 'Real players · rated' : 'Needs an account',
+    pvp: 'Opens the Live PvP screen ›',
   };
   const go = () => {
     audio.sfx('tap');
@@ -70,8 +70,8 @@ export function BattleHub({ profile, save, onPlay, deckChip }: { profile: Profil
   const picker = (
     <>
             <div className="bh-modes" role="radiogroup" aria-label="Mode">
-              {MODES.filter((m) => m.id !== 'pvp').map((m) => (
-                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); setMode(m.id); }}>
+              {MODES.map((m) => (
+                <button key={m.id} id={`mode-${m.id}`} role="radio" aria-checked={mode === m.id} className={`bh-mode m-${m.id} ${mode === m.id ? 'on' : ''}`} onClick={() => { audio.sfx('tap'); if (m.id === 'pvp') onPvp(); else setMode(m.id); }}>
                   <img className="bh-art" src={MODE_ART[m.id]} alt="" aria-hidden="true" loading="lazy" />
                   <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON[m.id]}</svg>
                   <span><small>{m.kicker}</small><b>{m.name}</b><em>{status[m.id]}</em></span>

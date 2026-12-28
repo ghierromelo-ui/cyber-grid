@@ -190,7 +190,7 @@ function Showcase({ item, ids, locked, onGo, onClose, action }: { item: ShopItem
 }
 
 /** The Shop's entrance: LUTO-10 holds out his energy cubes; touch them to step into the vault. */
-function ShopDoor({ cred, onCred, onEnter }: { cred: number; onCred: () => void; onEnter: () => void }) {
+function ShopDoor({ onEnter }: { onEnter: () => void }) {
   const [going, setGoing] = useState(false);
   const enterRef = useRef(onEnter); enterRef.current = onEnter;
   useEffect(() => { if (!going) return; const t = setTimeout(() => enterRef.current(), reducedMotion() ? 0 : 750); return () => clearTimeout(t); }, [going]);
@@ -202,7 +202,6 @@ function ShopDoor({ cred, onCred, onEnter }: { cred: number; onCred: () => void;
       <div className="sd-say">
         <span className="sd-name">LUTO-10 · Keeper of the Data Vault</span>
         <p>Welcome, Operator. Everything in my vault is earned, never bought. Touch the energy cubes and I'll open it for you.</p>
-        <button type="button" className="sd-cred" id="shop-cred" onClick={onCred} aria-label={`${cred} Cred. What is Cred?`}><i aria-hidden="true">◆</i>{cred.toLocaleString()} Cred</button>
       </div>
       <div className="sd-luto">
         <img src={going ? LUTO.bow : LUTO.offer} alt="LUTO-10, the shopkeeper" />
@@ -221,7 +220,7 @@ function hoursToMidnight(now: Date) {
   return Math.max(1, Math.ceil((m.getTime() - now.getTime()) / 36e5));
 }
 
-export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Profile; save: (p: Profile) => void; cat: ShopCat; setCat: (c: ShopCat) => void; onCurrency?: (id: string) => void }) {
+export function Shop({ profile, save, cat, setCat }: { profile: Profile; save: (p: Profile) => void; cat: ShopCat; setCat: (c: ShopCat) => void; onCurrency?: (id: string) => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState<{ item: ShopItem; after: Profile } | null>(null);
@@ -383,7 +382,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
 
   return (
     <div className="shop">
-      {cat === 'hub' && <ShopDoor cred={profile.cred} onCred={() => onCurrency?.('cred')} onEnter={() => setCat('featured')} />}
+      {cat === 'hub' && <ShopDoor onEnter={() => setCat('featured')} />}
       {cat !== 'hub' && (
         <div className="filters scroller shop-cats" role="tablist">
           {CATS.map((c) => (
@@ -409,7 +408,7 @@ export function Shop({ profile, save, cat, setCat, onCurrency }: { profile: Prof
                       : <Card key={d.id} item={d} tag={`−${pct}%`} />)}
                   </div>
                   <div className="st-keeper">
-                    <img className="st-luto" src={selDeal ? LUTO.offer : deals.every(sold) ? LUTO.bow : LUTO.idle} alt="" aria-hidden="true" key={selDeal ? 'o' : 'i'} />
+                    <span className="st-luto" aria-hidden="true"><span className="stl-glow" /><img src={selDeal ? LUTO.offer : deals.every(sold) ? LUTO.bow : LUTO.idle} alt="" key={selDeal ? 'o' : 'i'} /><span className="stl-shadow" /><i /><i /><i /><i /></span>
                     <div className="st-say" aria-live="polite"><span className="st-name">LUTO-10 · Shopkeeper</span><p>{keeperLine}</p></div>
                   </div>
                 </section>

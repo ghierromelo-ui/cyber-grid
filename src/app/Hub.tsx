@@ -408,7 +408,7 @@ function Home({ profile, save, onPlay, onTutorial, go, jump, clearJump, mode, li
         </div>
       </section>
 
-      <BattleHub profile={profile} save={save} onPlay={onPlay} deckChip={
+      <BattleHub profile={profile} save={save} onPlay={onPlay} onPvp={() => go('pvp')} deckChip={
         <button className="deckchip" id="deck-pick" onClick={() => setPick(true)} aria-label={`Active deck: ${active.name}. Change deck`}>
           <Bot rig={active.rig} mood="idle" size={34} pose="stand" />
           <span><small>Deck</small><b>{active.name}</b></span><i aria-hidden="true">▾</i>
