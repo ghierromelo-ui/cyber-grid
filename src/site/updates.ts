@@ -1,0 +1,143 @@
+// ─── Dev Updates: every patch, newest first ───────────────────────────────────
+// Add an entry here with every release that players can notice (new content, balance, fixes).
+// The website's Dev Updates page, the home page news strip and each frame's page read from this list.
+import type { RigId } from '../engine';
+
+export type UpdateTag = 'New frame' | 'Patch' | 'Balance' | 'Feature' | 'Website';
+export interface BalanceChange { rig?: RigId; card: string; before: string; after: string; dir: 'buff' | 'nerf' | 'change' }
+export interface UpdateSection { heading: string; items?: string[]; balance?: BalanceChange[] }
+export interface DevUpdate {
+  id: string; version: string; date: string; title: string; tags: UpdateTag[];
+  /** The frame this update is about, for its art and colour. */
+  rig?: RigId;
+  /** Art from /media (a banner or still). */
+  image?: string;
+  summary: string;
+  sections: UpdateSection[];
+}
+
+export const UPDATES: DevUpdate[] = [
+  {
+    id: '1-7-1', version: '1.7.1', date: '2026-12-28', title: 'Player feedback patch', tags: ['Patch', 'Feature', 'Website'],
+    image: './media/torch-punch.webp', rig: 'torch',
+    summary: 'Chain-Fuses now tear across the board as a cut-in, the Battle menu shows clearly what you picked, the Shop loses its stripes, and the website gets a rulebook, a full card list and this Dev Updates page.',
+    sections: [
+      { heading: 'Battle', items: [
+        'Chain-Fuse cut-in: a torn ribbon in the frame\'s own colour tears across the board with the bot, the fuse name and a double "!!". The board stays visible behind it.',
+        'Battle menu: the mode you pick gets a yellow border and a "Selected" tag; the others dim. Live PvP lights up before its screen opens.',
+      ] },
+      { heading: 'Shop', items: ['Plain backgrounds behind every item card, the stall and the shop screen. No more stripes or grid lines.'] },
+      { heading: 'Website', items: [
+        'New How to Play page: the basics, every card word and every frame in short lines.',
+        'New Cards page: every Module and Chain-Fuse, grouped by frame, with filters and search.',
+        'New character pages for every frame, and this Dev Updates page.',
+        'Fixed: the card list stayed invisible on phones.',
+      ] },
+    ],
+  },
+  {
+    id: '1-7-0', version: '1.7.0', date: '2026-12-28', title: 'TORCH-23: Wildfire', tags: ['New frame', 'Balance'],
+    image: './media/torch-hero.webp', rig: 'torch',
+    summary: 'A new frame sets the grid on fire. TORCH-23 brings IGNITED tiles, the SUPERNOVA-DRIVE fuse and six new neutral Modules that any deck can use.',
+    sections: [
+      { heading: 'New frame: TORCH-23', items: [
+        'Thermal Area-Denial frame. Unlock it with 1,500 Cred.',
+        'Passive, Afterburner Core: your Modules never burn, and the first Module you play onto a fire each turn gets +1 Power.',
+        'Signature Modules: Cinder-Vent, Ember-Cloak, Flare-Knuckle, Backdraft-Valve, Slag-Furnace.',
+        'Chain-Fuse: SUPERNOVA-DRIVE (9 Power). Straight lines only.',
+        'Flame Burst signature move, two skins, the Wildfire card back and new missions.',
+      ] },
+      { heading: 'New mechanic: IGNITED tiles', items: [
+        'A tile on fire burns the enemy standing on it for -1 Power at the end of each turn, for 2 turns. Shields soak it first.',
+        'At most 4 fires burn at once: lighting a fifth puts out the oldest.',
+      ] },
+      { heading: 'New neutral Modules', items: ['Cryo-Scrubber, Mirage-Relay, Thermal-Conduit, Magnet-Rail, Ash-Harvester and Overload-Vent.'] },
+      { heading: 'Balance', balance: [
+        { rig: 'torch', card: 'Cinder-Vent', before: '2 Power', after: '3 Power', dir: 'buff' },
+        { rig: 'torch', card: 'Flare-Knuckle', before: '-2 Power across (-3 on a fire)', after: '-3 Power across, fire or not', dir: 'buff' },
+      ] },
+      { heading: 'Balance notes', items: ['TORCH-23 tested at 48.8% with its recommended deck over 43,200 bot matches. Every frame sits between 47% and 53%.'] },
+    ],
+  },
+  {
+    id: '1-6-0', version: '1.6.0', date: '2026-12-28', title: 'Depth Engine', tags: ['Feature', 'Patch'],
+    image: './media/zenith-banner.webp', rig: 'zenith',
+    summary: 'Build any deck you like, 12 new neutral Modules, tile states, the Priority Crown and the Scrap Heap. ZENITH-05 gets full card artwork.',
+    sections: [
+      { heading: 'Deckbuilding', items: ['Unrestricted deckbuilding: one copy of any card, 12 cards a deck.', '12 new neutral Modules.'] },
+      { heading: 'New mechanics', items: [
+        'Tile states: a Scorched tile gives the next Module placed there -1, an Overcharged tile gives it +1.',
+        'Priority Crown: decides whose effects go first within each step.',
+        'Scrap Heap: UNINSTALLed Modules go here, and some cards use it.',
+      ] },
+      { heading: 'Art', items: ['ZENITH-05\'s cards get full artwork, the new direction for every card.'] },
+      { heading: 'Game', items: ['How to Play shortened to five one-picture cards.', 'Fixed: the deck save bar and the PvP start buttons.'] },
+    ],
+  },
+  {
+    id: '1-5-0', version: '1.5.0', date: '2026-12-28', title: 'Live PvP and the Arena UI', tags: ['Feature', 'Patch'],
+    image: './media/still-clash.webp',
+    summary: 'Play real Rivals in Live PvP with its own leaderboard. The whole game gets an arena look, LUTO-10 opens the Shop, and a slamming VS screen starts every match.',
+    sections: [
+      { heading: 'Live PvP', items: ['Quick Match against real players for PvP Rating, or challenge a friend with a code.', 'PvP leaderboard on the website.', 'New frame select screen for Live PvP.'] },
+      { heading: 'Arena UI', items: ['Full artwork on every tab, colour-coded menu tiles and a side rail.', 'LUTO-10, keeper of the data vault, runs the Shop.', 'Every passive now shows a visible callout when it triggers.'] },
+      { heading: 'Fixes', items: ['PvP turns no longer lock in empty after the first minute.'] },
+    ],
+  },
+  {
+    id: '1-4-0', version: '1.4.0', date: '2026-12-27', title: 'ZENITH-05 and Season 1', tags: ['New frame', 'Feature', 'Balance'],
+    image: './media/zenith-banner.webp', rig: 'zenith',
+    summary: 'ZENITH-05 charges up and burns rows off the grid. Season 1 begins, with featured frame events, ten daily missions and readable battles.',
+    sections: [
+      { heading: 'New frame: ZENITH-05', items: ['Charge / Beam Burst frame. End a turn with Bandwidth left to bank a Charge; its biggest Beam cashes them in on the final turn.', 'Chain-Fuse: ZENITH-RAY.'] },
+      { heading: 'Season 1', items: ['The first Pulse Ladder season starts.', 'Featured frame events with six reward tiers.', '60-second turns, ten daily and eight weekly missions.'] },
+      { heading: 'Battle', items: ['Every battle action stays on screen at least 10 seconds. Tap to skip.', 'Each attack is spotlit so you can follow it.', 'The tutorial is a step-by-step walkthrough, with FLUSH and UNINSTALL lessons. Finish it once for 200 Cred and the Cadet Emblem.'] },
+      { heading: 'Balance', items: ['Chain-Fuses land 3 to 5 times more often. Every frame stays in balance.'] },
+    ],
+  },
+  {
+    id: '1-3-0', version: '1.3.0', date: '2026-12-27', title: 'SALVAGE-04 and six turns', tags: ['New frame', 'Feature'],
+    image: './media/salvage-banner.webp', rig: 'salvage',
+    summary: 'Matches go to six turns, every frame gets FLUSH and UNINSTALL, and SALVAGE-04 turns them into a weapon.',
+    sections: [
+      { heading: 'New frame: SALVAGE-04', items: ['Recycle / Hand Control frame. Unlock it with 1,500 Cred.', 'Chain-Fuse: ZERO-WASTE.'] },
+      { heading: 'Rules', items: ['Matches last 6 turns.', 'FLUSH: send a card to the bottom of your deck and draw a new one. Once a turn; the first one is free.', 'UNINSTALL: scrap one of your own Modules to free its tile.'] },
+      { heading: 'Accounts', items: ['Guests can bind their profile to an account from inside the game.', 'New Cyber-Grid logo everywhere.'] },
+    ],
+  },
+  {
+    id: '1-2-0', version: '1.2.0', date: '2026-12-26', title: 'The website, accounts and leaderboards', tags: ['Website', 'Balance', 'Feature'],
+    image: './media/still-drill.webp',
+    summary: 'Cyber-Grid gets a home on the web, with accounts that save your progress on every device and a live leaderboard. Two Chain-Fuses are reworked.',
+    sections: [
+      { heading: 'Website and accounts', items: ['The Cyber-Grid website, with the trailer, every frame and the leaderboard.', 'Free accounts: your bot, decks and rank follow you to every device.'] },
+      { heading: 'Battle', items: ['Card backs, a matchmaking screen and the Bandwidth orb.', 'Slower turns with a recap and clearer Power.', 'Landscape layout for phones.'] },
+      { heading: 'Balance', balance: [
+        { card: 'OMNI-BLADE', before: 'Previous effect', after: 'Destroys every enemy in its row', dir: 'change' },
+        { card: 'RAIL-BEAM', before: 'Could not be debuffed', after: 'Can be debuffed and destroyed; lower Power', dir: 'nerf' },
+      ] },
+    ],
+  },
+  {
+    id: '1-1-0', version: '1.1.0', date: '2026-12-25', title: 'Progression', tags: ['Feature'],
+    image: './media/still-striker-dash.webp', rig: 'striker',
+    summary: 'The Battle Hub, the 100-rank Pulse Ladder, 30-level frame Mastery and the cosmetic rewards registry.',
+    sections: [
+      { heading: 'Progression', items: ['JACK-IN Battle Hub and the Pulse Ladder.', 'Frame Mastery: 30 free levels of looks per frame.', 'Rewards registry, wallet and cosmetic equip slots.'] },
+      { heading: 'Passives', items: ['Every frame passive audited: each part now triggers and matters.'] },
+    ],
+  },
+  {
+    id: '1-0-0', version: '1.0.0', date: '2026-12-21', title: 'CHRONO-07 expansion', tags: ['New frame', 'Feature'],
+    image: './media/chrono-banner.webp', rig: 'chrono',
+    summary: 'CHRONO-07 bends time with timers, mines and a once-a-match rewind. Cred missions and a fully free cosmetic shop arrive.',
+    sections: [
+      { heading: 'New frame: CHRONO-07', items: ['Time Control frame with timers and mines.', 'Chain-Fuse: PARADOX-EDGE.'] },
+      { heading: 'Economy', items: ['Cred missions and weekly events.', 'A cosmetic shop with no real-money prices.'] },
+    ],
+  },
+];
+
+export const updateById = (id: string) => UPDATES.find((u) => u.id === id);
+export const updatesFor = (rig: RigId) => UPDATES.filter((u) => u.rig === rig || u.sections.some((s) => s.balance?.some((b) => b.rig === rig)));
+export const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

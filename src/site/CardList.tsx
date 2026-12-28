@@ -11,7 +11,7 @@ const NEUTRAL_COLOR = '#9aa3d6';
 const rigs = Object.keys(RIGS) as RigId[];
 const byCost = <T extends { cost?: number; power: number; name: string }>(a: T, b: T) => (a.cost ?? 99) - (b.cost ?? 99) || a.power - b.power || a.name.localeCompare(b.name);
 
-function ModuleCard({ id }: { id: string }) {
+export function ModuleCard({ id }: { id: string }) {
   const m = COLLECTIBLE.find((x) => x.id === id)!;
   const c = m.rig ? RIG_COLOR[m.rig] : NEUTRAL_COLOR;
   return (
@@ -26,7 +26,7 @@ function ModuleCard({ id }: { id: string }) {
   );
 }
 
-function FuseCard({ id }: { id: string }) {
+export function FuseCard({ id }: { id: string }) {
   const f = FUSES.find((x) => x.id === id)!;
   const c = f.rig ? RIG_COLOR[f.rig] : NEUTRAL_COLOR;
   const names = f.pieces.map((p) => COLLECTIBLE.find((m) => m.id === p)?.name ?? p);

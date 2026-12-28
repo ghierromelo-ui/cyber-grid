@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { COLLECTIBLE, FUSES, RIGS, type RigId } from '../engine';
-import { RIG_INFO, RIG_COLOR } from '../app/rigInfo';
 import { MODES } from '../app/modes';
 import { TIERS, seasonAt, daysLeft } from '../app/ladder';
 import {
@@ -12,39 +11,32 @@ import {
 import { RIG_PORTRAIT } from '../app/rigArt';
 import { Rules } from './Rules';
 import { CardList } from './CardList';
-import { FREE_RIGS, itemById } from '../app/shop';
+import { CharacterPage, ROSTER, RosterGrid } from './Characters';
+import { UpdateCard, UpdatePage, UpdatesIndex } from './Updates';
+import { UPDATES } from './updates';
+import { href, useRoute, type Route } from './router';
+import { PLAY, bannerFor, bg, still } from './media';
+import { itemById } from '../app/shop';
 import { featuredWindow, type FeaturedWindow } from '../app/missions';
 import { topPvp, type PvpRow } from '../net/pvp';
 import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const art = (id: string) => cardArt[`../app/assets/cards/${id}.webp`];
-const PLAY = './play/';
 const TRAILER = './media/trailer.mp4';
 const TRAILER_SM = './media/trailer-sm.mp4';
 const TRAILER_POSTER = './media/trailer-poster.jpg';
 const REVEAL = './media/zenith-reveal.mp4';
 const REVEAL_SM = './media/zenith-reveal-sm.mp4';
 const REVEAL_POSTER = './media/zenith-reveal-poster.jpg';
-const still = (n: string) => `./media/still-${n}.webp`;
-/** CSS background from inline style: give the browser a full address, since a relative one would be read against the stylesheet's folder. */
-const bg = (path: string) => `url("${new URL(path, document.baseURI).href}")`;
-/** Trailer stills: one per game mode, and an action shot behind a frame where the trailer has one.
- *  A frame without its own still gets the general battle shot. */
+/** Trailer stills: one per game mode. */
 const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
-const RIG_SCENE: Partial<Record<RigId, string>> = { striker: still('striker-dash'), aegis: still('aegis-charge'), zenith: still('zenith-charge'), salvage: './media/salvage-banner.webp', chrono: './media/chrono-banner.webp', torch: './media/torch-hero.webp' };
-/** Frames with several banners: the frame panel crossfades through them. */
-const RIG_GALLERY: Partial<Record<RigId, string[]>> = { torch: ['./media/torch-hero.webp', './media/torch-punch.webp', './media/torch-eyes.webp'] };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   zenith: { loop: './media/zenith-banner-loop.mp4', still: './media/zenith-banner.webp' },
   salvage: { loop: './media/salvage-banner-loop.mp4', still: './media/salvage-banner.webp' },
   striker: { loop: '', still: './media/striker-banner.webp' },
 };
-const sceneFor = (id: RigId) => RIG_SCENE[id] ?? still('clash');
-/** Every frame in the game, in the game's own order: new Rigs appear here by themselves. */
-const RIG_ORDER = Object.keys(RIGS) as RigId[];
-const unlockLabel = (id: RigId) => (FREE_RIGS.includes(id) ? 'Free' : 'Unlock with Cred');
 const standArt = (id: RigId) => RIG_PORTRAIT[id]?.stand ?? RIG_PORTRAIT.striker.stand;
 
 /** Signed-in state for the whole site. */
@@ -239,151 +231,145 @@ function LiveEvents() {
   );
 }
 
-function Section({ id, kicker, title, lead, children, className = '' }: { id: string; kicker: string; title: ReactNode; lead?: ReactNode; children: ReactNode; className?: string }) {
+
+/** The rotating key visual at the top of the home page: newest frame, newest update, the reveal, the season. */
+function KeyVisual({ season }: { season: ReturnType<typeof seasonAt> }) {
+  const u = UPDATES[0];
+  const slides = [
+    { key: 'torch', kicker: 'New frame', title: 'TORCH-23', sub: 'Ignite tiles, burn whatever stands on them, then cash the fires in.', img: bannerFor('torch'), cta: 'Meet TORCH-23', to: href.character('torch'), rc: '#ff6a1f' },
+    { key: 'update', kicker: `Dev Update · v${u.version}`, title: u.title, sub: u.summary, img: u.image ?? still('clash'), cta: 'Read the patch notes', to: href.update(u.id), rc: '#ffd84d' },
+    { key: 'zenith', kicker: 'Reveal trailer', title: 'ZENITH-05', sub: 'Holds its fire to charge up, then burns whole rows and columns off the grid.', img: bannerFor('zenith'), cta: 'Meet ZENITH-05', to: href.character('zenith'), rc: '#ffb43d' },
+    { key: 'season', kicker: `Season ${season.id} · ${season.name} · ${daysLeft(season, new Date())} days left`, title: 'Outthink. Outfuse. Overclock.', sub: 'Three-minute bot battles on a 3×3 grid. Free in your browser, no download.', img: still('clash'), cta: 'Play free now', to: PLAY, rc: '#3dffc5' },
+  ];
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setTimeout(() => setI((n) => (n + 1) % slides.length), 7000);
+    return () => clearTimeout(t);
+  }, [i, paused, slides.length]);
+  const go = (n: number) => setI((n + slides.length) % slides.length);
   return (
-    <section id={id} className={`s-sec ${className}`} aria-labelledby={`${id}-h`}>
-      <div className="s-wrap">
-        <header className="s-sec-head rv">
-          <span className="s-kicker">{kicker}</span>
-          <h2 id={`${id}-h`}>{title}</h2>
-          {lead && <p className="s-lead">{lead}</p>}
-        </header>
+    <section className="x-kv" aria-roledescription="carousel" aria-label="Featured" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      {slides.map((s, n) => (
+        <div key={s.key} className={`x-kv-slide ${n === i ? 'on' : ''}`} aria-hidden={n !== i} style={{ ['--rc' as string]: s.rc }}>
+          <img src={s.img} alt="" loading={n ? 'lazy' : undefined} />
+          <span className="x-kv-shade" />
+          <div className="x-wrap x-kv-copy">
+            <span className="x-kicker">{s.kicker}</span>
+            <h1>{s.title}</h1>
+            <p>{s.sub}</p>
+            <div className="x-cta">
+              <a className="s-btn primary xl" href={s.to} tabIndex={n === i ? 0 : -1} id={n === i ? 'kv-cta' : undefined}>{s.cta}</a>
+              {s.to !== PLAY && <a className="s-btn ghost xl" href={PLAY} tabIndex={n === i ? 0 : -1}>Play free</a>}
+            </div>
+          </div>
+        </div>
+      ))}
+      <button className="x-kv-arrow prev" aria-label="Previous slide" onClick={() => go(i - 1)}>‹</button>
+      <button className="x-kv-arrow next" aria-label="Next slide" onClick={() => go(i + 1)}>›</button>
+      <div className="x-kv-tabs x-wrap">
+        {slides.map((s, n) => (
+          <button key={s.key} className={n === i ? 'on' : ''} onClick={() => go(n)} aria-label={`Slide ${n + 1}: ${s.title}`} aria-current={n === i} style={{ ['--rc' as string]: s.rc }}>
+            <span>{s.kicker}</span><b>{s.title}</b><i key={`${i}-${paused}`} className={n === i && !paused ? 'run' : ''} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** A trailer: still + play button until clicked, then plays with sound and controls. */
+function VideoCard({ src, small, poster, label }: { src: string; small: string; poster: string; label: string }) {
+  const v = useRef<HTMLVideoElement>(null);
+  const [on, setOn] = useState(false);
+  const [file] = useState(() => (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? small : src));
+  const play = () => { const el = v.current; if (!el) return; setOn(true); el.muted = false; void el.play(); };
+  return (
+    <figure className="x-video rv">
+      <div className={`s-reveal-media ${on ? 'on' : ''}`}>
+        <video ref={v} src={file} poster={poster} preload="none" playsInline controls={on} aria-label={label} onEnded={() => setOn(false)} />
+        {!on && <button className="s-play s-reveal-play" onClick={play} aria-label={`Play: ${label}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></button>}
+      </div>
+      <figcaption>{label}</figcaption>
+    </figure>
+  );
+}
+
+/** Top band of every inner page: big slanted title over art. */
+function PageHead({ kicker, title, img, children }: { kicker: string; title: ReactNode; img: string; children?: ReactNode }) {
+  return (
+    <header className="x-ph" style={{ ['--scene' as string]: bg(img) }}>
+      <div className="x-wrap">
+        <span className="x-kicker">{kicker}</span>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+    </header>
+  );
+}
+
+/** A home-page block with a heading on the left and a "see all" link on the right. */
+function Block({ id, title, more, children, alt = false }: { id: string; title: string; more?: [string, string]; children: ReactNode; alt?: boolean }) {
+  return (
+    <section id={id} className={`x-band ${alt ? 'alt' : ''}`} aria-labelledby={`${id}-h`}>
+      <div className="x-wrap">
+        <div className="x-block-head rv">
+          <h2 className="x-title" id={`${id}-h`}>{title}</h2>
+          {more && <a className="x-more" href={more[0]}>{more[1]} →</a>}
+        </div>
         {children}
       </div>
     </section>
   );
 }
 
-function Frames() {
-  const [rig, setRig] = useState<RigId>(RIG_ORDER[0]);
-  const r = RIGS[rig], info = RIG_INFO[rig];
-  const scene = useScene(rig);
+const STEPS = [
+  { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
+  { n: '02', t: 'Reveal at once', d: 'Both sides flip together. Same tile? The pricier card wins it. Neighbours buff, debuff and destroy.', img: 'glitch-mine' },
+  { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces and they merge into one fused card. Most fuses form in a straight line or an L; SUPERNOVA-DRIVE needs a straight line.', img: 'omni-blade' },
+  { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after six turns wins.', img: 'overclock-mod' },
+];
+function Steps() {
   return (
-    <div className="s-frames rv" style={{ ['--rc' as string]: RIG_COLOR[rig] }}>
-      <div className="s-frame-tabs" role="tablist" aria-label="Bot frames">
-        {RIG_ORDER.map((id) => (
-          <button key={id} role="tab" id={`frame-${id}`} aria-selected={rig === id} className={rig === id ? 'on' : ''} onClick={() => setRig(id)} style={{ ['--rc' as string]: RIG_COLOR[id] }}>
-            <img src={standArt(id)} alt="" /><span><b>{RIGS[id].name}</b><small>{RIG_INFO[id].title}</small></span>
-          </button>
-        ))}
-      </div>
-      <div className="s-frame" role="tabpanel" aria-labelledby={`frame-${rig}`} key={rig} style={{ ['--scene' as string]: bg(scene) }}>
-        <div className="s-frame-art"><span className="s-frame-glow" /><img src={RIG_PORTRAIT[rig].win} alt={`${r.name} in its victory pose`} loading="lazy" /></div>
-        <div className="s-frame-info">
-          <span className="s-chip">{unlockLabel(rig)} · {r.style}</span>
-          <h3>{r.name}</h3>
-          <p>{info.bio}</p>
-          <div className="s-passive"><small>Passive · {r.passiveName}</small><p>{r.passiveText}</p></div>
-          <div className="s-ratings">{info.ratings.map(([k, v]) => (
-            <span key={k}><em>{k}</em><i><b style={{ width: `${v * 20}%` }} /></i></span>
-          ))}</div>
-          <p className="s-dim small">Signature move: <b>{info.move}</b>. Ratings measured from thousands of bot-vs-bot matches.</p>
-        </div>
-      </div>
+    <ol className="s-steps">
+      {STEPS.map((s) => (
+        <li key={s.n} className="s-step rv">
+          <span className="s-step-art"><img src={art(s.img)} alt="" loading="lazy" /></span>
+          <span className="s-step-n">{s.n}</span>
+          <h3>{s.t}</h3>
+          <p>{s.d}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Modes() {
+  return (
+    <div className="x-modes">
+      {MODES.map((m) => (
+        <article key={m.id} className={`x-mode rv m-${m.id}`}>
+          {MODE_STILL[m.id] && <img src={MODE_STILL[m.id]} alt="" loading="lazy" />}
+          <span className="x-mode-in">
+            <span className="x-kicker">{m.kicker}</span>
+            <h3>{m.name}</h3>
+            <p>{m.blurb}</p>
+            <small>{m.rewards}</small>
+          </span>
+        </article>
+      ))}
     </div>
   );
 }
 
-/** The trailer as the top of the page: plays muted on a loop (browsers only allow silent autoplay),
- *  with a button to restart it with sound. Phones get a lighter copy; reduced-motion and data-saver
- *  visitors get the still and a play button instead. Pauses while scrolled out of view. */
-function HeroVideo() {
-  const v = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
-  const [stopped, setStopped] = useState(false); // autoplay not allowed or not wanted
-  const [src] = useState(() => (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? TRAILER_SM : TRAILER));
-  useEffect(() => {
-    const el = v.current; if (!el) return;
-    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || conn?.saveData) { setStopped(true); return; }
-    el.muted = true; el.defaultMuted = true;
-    el.play().catch(() => setStopped(true));
-    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting) el.pause(); else void el.play().catch(() => {}); }, { threshold: 0.2 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const withSound = () => { const el = v.current; if (!el) return; el.muted = false; el.currentTime = 0; setMuted(false); setStopped(false); void el.play(); };
-  const mute = () => { const el = v.current; if (!el) return; el.muted = true; setMuted(true); };
-  return (
-    <div className="s-hero-media">
-      <video ref={v} id="hero-video" src={src} poster={TRAILER_POSTER} muted loop playsInline preload={stopped ? 'none' : 'auto'}
-        aria-label="Cyber-Grid trailer" />
-      <span className="s-hero-shade" aria-hidden="true" />
-      {stopped && muted
-        ? <button className="s-play s-hero-play" id="hero-play-video" onClick={withSound} aria-label="Play the trailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></button>
-        : <button className={`s-sound ${muted ? '' : 'on'}`} id="hero-sound" onClick={muted ? withSound : mute} aria-pressed={!muted}>
-            {muted
-              ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M17 9l4 6M21 9l-4 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>Play with sound</>
-              : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>Mute</>}
-          </button>}
-    </div>
-  );
-}
-
-/** The newest frame's reveal trailer: still + play button until clicked, then plays with sound and controls. */
-/** The newest frame: its banners crossfade in a wide showcase, with a way to meet it in the frames list. */
-function TorchSpotlight() {
-  const g = RIG_GALLERY.torch!;
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setI((n) => (n + 1) % g.length), 5200);
-    return () => clearInterval(t);
-  }, [g.length]);
-  const meet = () => {
-    document.getElementById('frame-torch')?.click();
-    document.getElementById('frames')?.scrollIntoView({ behavior: 'smooth' });
-  };
-  return (
-    <div className="s-spot rv">
-      <div className="s-spot-media" aria-hidden="true">
-        {g.map((src, n) => <img key={src} src={src} alt="" className={n === i ? 'on' : ''} loading={n ? 'lazy' : undefined} />)}
-        <span className="s-spot-dots">{g.map((src, n) => <i key={src} className={n === i ? 'on' : ''} />)}</span>
-      </div>
-      <div className="s-reveal-cta">
-        <button className="s-btn primary" id="spot-meet" onClick={meet}>Meet TORCH-23</button>
-        <a className="s-btn ghost" href={PLAY}>Play free now</a>
-      </div>
-    </div>
-  );
-}
-
-/** Crossfades a frame panel's backdrop when the frame has several banners. */
-function useScene(rig: RigId) {
-  const g = RIG_GALLERY[rig];
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    setI(0);
-    if (!g || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setI((n) => (n + 1) % g.length), 6000);
-    return () => clearInterval(t);
-  }, [rig, g]);
-  return g ? g[i % g.length] : sceneFor(rig);
-}
-
-function Reveal() {
-  const v = useRef<HTMLVideoElement>(null);
-  const [on, setOn] = useState(false);
-  const [src] = useState(() => (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? REVEAL_SM : REVEAL));
-  const play = () => { const el = v.current; if (!el) return; setOn(true); el.muted = false; void el.play(); };
-  const meet = () => {
-    document.getElementById('frame-zenith')?.click();
-    document.getElementById('frames')?.scrollIntoView({ behavior: 'smooth' });
-  };
-  return (
-    <div className="s-reveal rv">
-      <div className={`s-reveal-media ${on ? 'on' : ''}`}>
-        <video ref={v} id="reveal-video" src={src} poster={REVEAL_POSTER} preload="none" playsInline controls={on}
-          aria-label="ZENITH-05 reveal trailer" onEnded={() => setOn(false)} />
-        {!on && <button className="s-play s-reveal-play" id="reveal-play" onClick={play} aria-label="Play the ZENITH-05 reveal trailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg></button>}
-      </div>
-      <div className="s-reveal-cta">
-        <button className="s-btn primary" id="reveal-meet" onClick={meet}>Meet ZENITH-05</button>
-        <a className="s-btn ghost" href={PLAY}>Play free now</a>
-      </div>
-    </div>
-  );
-}
+const EARN: [string, string][] = [
+  ['Pulse Ladder rewards', 'Every rank from 2 to 100 pays out once per season. Tier starts unlock titles like Packet Sniffer and Kernel Breaker.'],
+  ['Mastery pass', '30 free levels per frame: emotes, visors, palettes, titles and a master chassis. Claim them in the Shop.'],
+  ['Ten dailies, eight weeklies', 'Ten fresh missions every day and eight every week, from FLUSH streaks to beating the newest frames.'],
+  ['Featured events', 'Frames take turns in the spotlight, each with six tiers and exclusive banners, skins and emblems.'],
+  ['No price tags in dollars', 'Skins, foils, arena themes and emblems, all bought with Cred you win in matches. Daily deals at 30% off.'],
+];
 
 /** Pulse Ladder or Live PvP standings. */
 function Boards() {
@@ -491,16 +477,86 @@ export function Site() {
   }, [acct.session]);
   const season = seasonAt(new Date());
   const counts = { modules: COLLECTIBLE.length, fuses: FUSES.length };
-  const nav = [['#events', 'Events'], ['#rules', 'How to play'], ['#frames', 'Frames'], ['#library', 'Cards'], ['#modes', 'Modes'], ['#ladder', 'Leaderboard'], ['#faq', 'FAQ']];
+  const route = useRoute();
+  useEffect(() => { if (route.page === 'home') document.title = 'Cyber-Grid · Free tactical bot battles in your browser'; }, [route]);
+  const nav: [string, string, Route['page'][]][] = [
+    [href.updates, 'Dev Updates', ['updates', 'update']], [href.characters, 'Characters', ['characters', 'character']], [href.how, 'How to Play', ['how']],
+    [href.cards, 'Cards', ['cards']], [href.modes, 'Modes', ['modes']], [href.ladder, 'Leaderboard', ['ladder']], [href.faq, 'FAQ', ['faq']],
+  ];
+  const titled = (t: string) => { document.title = `${t} · Cyber-Grid`; };
+
+  const page = (() => {
+    switch (route.page) {
+      case 'character': return <CharacterPage key={route.rig} rig={route.rig} />;
+      case 'update': return <UpdatePage key={route.id} id={route.id} />;
+      case 'updates': return <><PageHead kicker="Dev Updates" title="Patch notes" img={still('drill')}>Every update, newest first: new frames, balance changes, features and fixes.</PageHead><UpdatesIndex /></>;
+      case 'characters': titled('Characters'); return <><PageHead kicker={`${ROSTER.length} frames`} title="Characters" img={still('clash')}>Each frame has its own passive, signature Modules and Chain-Fuse. Pick one to see how it plays.</PageHead><div className="x-wrap x-pad"><RosterGrid /></div></>;
+      case 'how': titled('How to Play'); return <>
+        <PageHead kicker="How to play" title="Six turns. Zero waiting." img={still('striker-dash')}>You and the Rival move at the same time, so every turn is a read.</PageHead>
+        <section className="x-band"><div className="x-wrap"><div className="s-how-demo rv"><DemoBoard /></div><Steps /></div></section>
+        <section className="x-band alt"><div className="x-wrap"><h2 className="x-title rv">The rulebook</h2><Rules /></div></section>
+      </>;
+      case 'cards': titled('Cards'); return <><PageHead kicker="Card list" title={`${counts.modules} Modules. ${counts.fuses} fusions.`} img={still('aegis-charge')}>Every card in the game, grouped by frame. Filter by archetype or search.</PageHead><section className="x-band"><div className="x-wrap"><CardList /></div></section></>;
+      case 'modes': titled('Game Modes'); return <>
+        <PageHead kicker="Game modes" title="Climb, raid, experiment." img={still('breach')} />
+        <section className="x-band"><div className="x-wrap"><Modes /></div></section>
+        <section className="x-band alt"><div className="x-wrap"><h2 className="x-title rv">Live events</h2><p className="s-dim rv">A featured frame event is always running beside a weekly event, plus ten daily missions and eight weeklies.</p><LiveEvents /></div></section>
+        <section className="x-band"><div className="x-wrap"><h2 className="x-title rv">Everything is earned</h2><p className="s-dim rv">No real-money prices, no loot boxes, no power for sale.</p><div className="s-earn">{EARN.map(([t, d]) => <div key={t} className="s-earn-i rv"><h3>{t}</h3><p>{d}</p></div>)}</div></div></section>
+      </>;
+      case 'ladder': titled('Leaderboard'); return <><PageHead kicker={`Season ${season.id} · ${season.name}`} title="Top Operators" img={still('clash')}>Pulse Ladder: ranked by rank, then rating. Live PvP: ranked by PvP Rating from real matches.</PageHead><section className="x-band"><div className="x-wrap"><Boards /></div></section></>;
+      case 'faq': titled('FAQ'); return <><PageHead kicker="Questions" title="FAQ" img={still('drill')} /><section className="x-band"><div className="x-wrap"><div className="s-faq">{FAQ.map(([q, a]) => <details key={q} className="rv"><summary>{q}</summary><p>{a}</p></details>)}</div></div></section></>;
+      default: return <>
+        <KeyVisual season={season} />
+        <Block id="news" title="Dev Updates" more={[href.updates, 'All updates']}>
+          <ul className="x-news-row">{UPDATES.slice(0, 4).map((u) => <UpdateCard key={u.id} u={u} />)}</ul>
+        </Block>
+        <Block id="roster" title="Characters" more={[href.characters, 'All characters']} alt>
+          <RosterGrid compact />
+        </Block>
+        <Block id="trailers" title="Trailers">
+          <div className="x-videos">
+            <VideoCard src={TRAILER} small={TRAILER_SM} poster={TRAILER_POSTER} label="Cyber-Grid · Launch trailer" />
+            <VideoCard src={REVEAL} small={REVEAL_SM} poster={REVEAL_POSTER} label="ZENITH-05 · Reveal trailer" />
+          </div>
+        </Block>
+        <Block id="how" title="How a match plays" more={[href.how, 'Full rules']} alt>
+          <Steps />
+        </Block>
+        <Block id="modes" title="Game modes" more={[href.modes, 'Modes and events']}>
+          <Modes />
+        </Block>
+        <Block id="events" title="Live events" alt>
+          <LiveEvents />
+        </Block>
+        <section className="s-sec s-anywhere" aria-labelledby="anywhere-h">
+          <div className="s-wrap s-any-in rv">
+            <div>
+              <span className="s-kicker">Play anywhere</span>
+              <h2 id="anywhere-h">Phone, tablet, desktop. <span>Same save.</span></h2>
+              <p className="s-lead">Portrait or landscape, it fits your screen. Sign in and your bot, decks and rank follow you to every device.</p>
+              <div className="s-hero-cta">
+                <a className="s-btn primary" href={PLAY}>Launch the game</a>
+                {acct.email
+                  ? <a className="s-btn ghost" href={PLAY}>Continue as {acct.email.split('@')[0]}</a>
+                  : <button className="s-btn ghost" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
+                {install && <button className="s-btn ghost" id="install" onClick={() => void install.prompt().then(() => setInstall(null))}>Install the app</button>}
+              </div>
+            </div>
+            <img src={RIG_PORTRAIT.striker.win} alt="" aria-hidden="true" loading="lazy" />
+          </div>
+        </section>
+      </>;
+    }
+  })();
 
   return (
     <>
       <a className="s-skip" href="#main">Skip to content</a>
-      <header className={`s-nav ${scrolled ? 'solid' : ''}`}>
+      <header className={`s-nav x-nav ${scrolled || route.page !== 'home' ? 'solid' : ''}`}>
         <div className="s-wrap s-nav-in">
-          <a href="#top" aria-label="Cyber-Grid home"><Logo /></a>
+          <a href={href.home} aria-label="Cyber-Grid home" id="nav-home"><Logo /></a>
           <nav aria-label="Main" className={menu ? 'open' : ''}>
-            {nav.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)}>{l}</a>)}
+            {nav.map(([h, l, pages]) => <a key={h} href={h} id={`nav-${pages[0]}`} className={pages.includes(route.page) ? 'on' : ''} aria-current={pages.includes(route.page) ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
             <div className="s-nav-acct">
               {acct.email
                 ? <><span>Signed in as <b>{acct.email}</b></span><button className="s-link" id="menu-signout" onClick={() => { setMenu(false); void signOut(); }}>Sign out</button></>
@@ -517,160 +573,26 @@ export function Site() {
         </div>
       </header>
 
-      <main id="main">
-        {/* Hero */}
-        <section className="s-hero" id="top">
-          <HeroVideo />
-          <div className="s-wrap s-hero-in">
-            <div className="s-hero-copy">
-              <span className="s-season"><i /> Season {season.id} · {season.name} · {daysLeft(season, new Date())} days left</span>
-              <h1>Outthink. Outfuse. <span>Overclock.</span></h1>
-              <p className="s-hero-sub">Three-minute bot battles on a 3×3 grid. Deploy in secret, reveal at once, chain Modules into fusions and double the stakes when you smell victory. Free in your browser, no download.</p>
-              <div className="s-hero-cta">
-                <a className="s-btn primary xl" id="hero-play" href={PLAY}>Play free now</a>
-                {acct.email
-                  ? <a className="s-btn ghost xl" href={PLAY}>Continue as {acct.email.split('@')[0]}</a>
-                  : <button className="s-btn ghost xl" id="hero-signup" onClick={() => setAuth('signup')}>Create free account</button>}
-              </div>
-              <ul className="s-proof">
-                <li><b>3 min</b> matches</li><li><b>6</b> turns</li><li><b>{counts.modules}</b> Modules</li><li><b>100</b> ladder ranks</li><li><b>0</b> pay-to-win</li>
-              </ul>
-            </div>
+      <main id="main" className={`x-main p-${route.page}`}>{page}</main>
+
+      <section className="s-final" aria-labelledby="final-h" style={{ ['--scene' as string]: bg(still('drill')) }}>
+        <div className="s-wrap rv">
+          <img className="s-final-logo" src={LOGO_FULL} alt="Cyber-Grid" loading="lazy" />
+          <h2 id="final-h">Your Rival is <span>waiting.</span></h2>
+          <p className="s-lead">One tap to start. Two minutes to learn. A season to master.</p>
+          <a className="s-btn primary xl" href={PLAY}>Play free now</a>
+        </div>
+      </section>
+
+      <footer className="s-foot x-foot">
+        <div className="s-wrap">
+          <div className="x-foot-cols">
+            <div><Logo small /><p className="s-dim">A free tactical card battler. All characters and art are original. No real-money prices, ever.</p></div>
+            <nav aria-label="Game"><b>Game</b><a href={PLAY}>Play free</a><a href={href.how}>How to Play</a><a href={href.modes}>Game modes</a><a href={href.ladder}>Leaderboard</a></nav>
+            <nav aria-label="Characters"><b>Characters</b>{ROSTER.map((r) => <a key={r} href={href.character(r)}>{RIGS[r].name}</a>)}</nav>
+            <nav aria-label="Info"><b>Info</b><a href={href.updates}>Dev Updates</a><a href={href.cards}>Card list</a><a href={href.faq}>FAQ</a></nav>
           </div>
-          <a className="s-scroll" href="#how" aria-label="Scroll to how to play"><i /></a>
-        </section>
-
-        {/* Newest frame */}
-        <Section id="spotlight" kicker="New frame" title={<>TORCH-23 <span>sets the grid on fire.</span></>} lead="Ignite tiles, burn whatever stands on them, then cash the fires in. Unlock it free with Cred you earn in matches.">
-          <TorchSpotlight />
-        </Section>
-
-        <Section id="reveal" kicker="Reveal trailer" title={<>A new challenger <span>has jacked in.</span></>} lead="ZENITH-05 holds its fire to charge up, then burns whole rows and columns off the grid. Watch the reveal.">
-          <Reveal />
-        </Section>
-
-        {/* Live events */}
-        <Section id="events" kicker="Live events" title={<>Something new <span>every week.</span></>}
-          lead="A featured frame event is always running beside a weekly event, plus ten daily missions and eight weeklies. Finish the early tiers to earn Cred toward the new frames; the final tiers pay out looks you can only earn there.">
-          <LiveEvents />
-        </Section>
-
-        {/* How to play */}
-        <Section id="how" kicker="How a match plays" title={<>Six turns. <span>Zero waiting.</span></>} lead="You and the Rival move at the same time, so every turn is a read. Learn it in two minutes with the guided tutorial.">
-          <div className="s-how-demo rv"><DemoBoard /></div>
-          <ol className="s-steps">
-            {[
-              { n: '01', t: 'Deploy in secret', d: 'Spend Bandwidth to place Modules on the shared 3×3 grid. Cost and Power are all you need to start.', img: 'pulse-3' },
-              { n: '02', t: 'Reveal at once', d: 'Both sides flip together. Same tile? The pricier card wins it. Neighbours buff, debuff and destroy.', img: 'glitch-mine' },
-              { n: '03', t: 'Chain-Fuse', d: 'Line up three pieces and they merge into one fused card with a game-changing effect. Most fuses form in a straight line or an L; SUPERNOVA-DRIVE needs a straight line. Start a chain and your draws bring the missing pieces.', img: 'omni-blade' },
-              { n: '04', t: 'Overclock', d: 'Feeling it? Double the stakes. Your Rival must accept or abort. Most Power after six turns wins.', img: 'overclock-mod' },
-            ].map((s) => (
-              <li key={s.n} className="s-step rv">
-                <span className="s-step-art"><img src={art(s.img)} alt="" loading="lazy" /></span>
-                <span className="s-step-n">{s.n}</span>
-                <h3>{s.t}</h3>
-                <p>{s.d}</p>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        {/* Rulebook */}
-        <Section id="rules" kicker="How to play" title={<>The whole game. <span>One page.</span></>} lead="Everything you need, in short lines.">
-          <Rules />
-        </Section>
-
-        {/* Frames */}
-        <Section id="frames" kicker="Choose your frame" title={<>Pick your bot. <span>Play your way.</span></>} lead="Each frame has its own passive, signature Modules and Chain-Fuse, and new frames join the roster over time. Tap one to meet it.">
-          <Frames />
-        </Section>
-
-        {/* Cards */}
-        <Section id="cards" kicker="The collection" title={<>{counts.modules} Modules. <span>{counts.fuses} fusions.</span></>} lead="Upgrade your favourites with Sync-Bits through five finishes, from Plated to chrome-gold Prime. Looks only, never Power." className="s-cards-sec">
-          <div className="s-fan rv" aria-hidden="true">
-            {['edge-blade', 'cryo-spike', 'rail-beam', 'omni-blade', 'paradox-edge', 'zero-kelvin', 'hourglass-mine'].map((id, i) => (
-              <span key={id} className="s-card" style={{ ['--i' as string]: i - 3 }}><img src={art(id)} alt="" loading="lazy" /></span>
-            ))}
-          </div>
-        </Section>
-
-        {/* Every card, by archetype */}
-        <Section id="library" kicker="Card list" title={<>Every card. <span>Every archetype.</span></>} lead="All Modules and Chain-Fuses in the game, grouped by frame. Filter by archetype or search.">
-          <CardList />
-        </Section>
-
-        {/* Modes */}
-        <Section id="modes" kicker="Game modes" title={<>Climb, raid, <span>experiment.</span></>}>
-          <div className="s-modes">
-            {MODES.map((m) => (
-              <article key={m.id} className={`s-mode rv m-${m.id}`}>
-                {MODE_STILL[m.id] && <img className="s-mode-art" src={MODE_STILL[m.id]} alt="" loading="lazy" />}
-                <span className="s-chip">{m.kicker}</span>
-                <h3>{m.name}</h3>
-                <p>{m.blurb}</p>
-                <small className="s-dim">{m.rewards}</small>
-              </article>
-            ))}
-          </div>
-        </Section>
-
-        {/* Progression promise */}
-        <Section id="earn" kicker="Free to play, for real" title={<>Everything is <span>earned.</span></>} lead="No real-money prices, no loot boxes, no power for sale. Play, climb and collect.">
-          <div className="s-earn">
-            {[
-              ['Pulse Ladder rewards', 'Every rank from 2 to 100 pays out once per season. Tier starts unlock titles like Packet Sniffer and Kernel Breaker.'],
-              ['Mastery pass', '30 free levels per frame: emotes, visors, palettes, titles and a master chassis. Claim them in the Shop.'],
-              ['Ten dailies, eight weeklies', 'Ten fresh missions every day and eight every week, from FLUSH streaks to beating the newest frames. Claim them all in one tap.'],
-              ['Featured events', 'ZENITH-05, SALVAGE-04 and STRIKER-01 Blade Mastery take turns in the spotlight, each with six tiers and exclusive banners, skins and emblems.'],
-              ['A shop with no price tags in dollars', 'Skins, foils, arena themes and emblems, all bought with Cred you win in matches. Daily deals at 30% off.'],
-            ].map(([t, d]) => <div key={t} className="s-earn-i rv"><h3>{t}</h3><p>{d}</p></div>)}
-          </div>
-        </Section>
-
-        {/* Leaderboard */}
-        <Section id="ladder" kicker={`Season ${season.id} · ${season.name}`} title={<>Top <span>Operators</span></>} lead="Pulse Ladder: ranked by rank, then rating. Live PvP: ranked by PvP Rating from real head-to-head matches.">
-          <Boards />
-        </Section>
-
-        {/* Play anywhere */}
-        <section className="s-sec s-anywhere" aria-labelledby="anywhere-h">
-          <div className="s-wrap s-any-in rv">
-            <div>
-              <span className="s-kicker">Play anywhere</span>
-              <h2 id="anywhere-h">Phone, tablet, desktop. <span>Same save.</span></h2>
-              <p className="s-lead">Portrait or landscape, it fits your screen. Sign in and your bot, decks and rank follow you to every device.</p>
-              <div className="s-hero-cta">
-                <a className="s-btn primary" href={PLAY}>Launch the game</a>
-                {install && <button className="s-btn ghost" id="install" onClick={() => void install.prompt().then(() => setInstall(null))}>Install the app</button>}
-              </div>
-            </div>
-            <img src={RIG_PORTRAIT.striker.win} alt="" aria-hidden="true" loading="lazy" />
-          </div>
-        </section>
-
-        {/* FAQ */}
-        <Section id="faq" kicker="Questions" title="FAQ">
-          <div className="s-faq">
-            {FAQ.map(([q, a]) => <details key={q} className="rv"><summary>{q}</summary><p>{a}</p></details>)}
-          </div>
-        </Section>
-
-        <section className="s-final" aria-labelledby="final-h" style={{ ['--scene' as string]: bg(still('drill')) }}>
-          <div className="s-wrap rv">
-            <img className="s-final-logo" src={LOGO_FULL} alt="Cyber-Grid" loading="lazy" />
-            <h2 id="final-h">Your Rival is <span>waiting.</span></h2>
-            <p className="s-lead">One tap to start. Two minutes to learn. A season to master.</p>
-            <a className="s-btn primary xl" href={PLAY}>Play free now</a>
-          </div>
-        </section>
-      </main>
-
-      <footer className="s-foot">
-        <div className="s-wrap s-foot-in">
-          <Logo small />
-          <p className="s-dim">A free tactical card battler. All characters and art are original.</p>
-          <nav aria-label="Footer">{nav.map(([h, l]) => <a key={h} href={h}>{l}</a>)}<a href={PLAY}>Play</a></nav>
-          <small className="s-dim">© {new Date().getFullYear()} Cyber-Grid</small>
+          <small className="s-dim">© {new Date().getFullYear()} Cyber-Grid · Latest version {UPDATES[0].version}</small>
         </div>
       </footer>
 
