@@ -2,13 +2,14 @@
 // The game's front door is a board of big color-coded tiles around your bot.
 // Every section opens in its own color with a back arrow; a slim rail of icons
 // stays on screen, and a hint bar at the bottom says what the focused tile does.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RIGS, type RigId } from '../engine';
 import { audio } from './audio';
 import { Bot } from './Bot';
 import { rankLabel, newLadder, seasonAt } from './ladder';
 import { looksFor, type Profile } from './profile';
-import { SCENE, rigScene } from './scenes';
+import { rigScene } from './scenes';
+import { LOGO_EMBLEM } from './brand';
 
 export type Section = 'battle' | 'missions' | 'collection' | 'shop' | 'pvp' | 'profile';
 
@@ -40,39 +41,89 @@ export const SECTION_HINT: Record<Section | 'top', string> = {
   profile: 'Your bot, your looks, your record and your settings.',
 };
 
-interface TileDef { s: Section; id: string; art: string; sub: string; badge?: number }
+interface WheelItem { s: Section; id: string; sub: string; badge?: number }
+const WHEEL_KEY = 'cybergrid.wheel';
 
+/** The front door: an Operator Link device. Your bot stands big on the left like an avatar, and the
+ *  sections turn on a scroll wheel on the right. Scroll, swipe or use the arrow keys to turn it;
+ *  tap a button to bring it to the middle, tap the middle one (or Confirm) to open it. */
 export function TopMenu({ profile, missionsReady, shopReady, open, hint }: {
   profile: Profile; missionsReady: number; shopReady: number; open: (s: Section) => void; hint: (t: string | null) => void;
 }) {
   const rig: RigId = profile.botRig;
   const looks = looksFor(profile, rig);
   const ladder = profile.ladder ?? newLadder(seasonAt(new Date()).id);
-  const tiles: TileDef[] = [
-    { s: 'battle', id: 'tab-home', art: SCENE.clash, sub: rankLabel(ladder) },
-    { s: 'missions', id: 'tab-missions', art: SCENE.drill, sub: missionsReady ? `${missionsReady} ready to claim` : 'Dailies, weeklies, events', badge: missionsReady },
-    { s: 'collection', id: 'tab-collection', art: SCENE.aegisCharge, sub: `${profile.loadouts.length} deck${profile.loadouts.length === 1 ? '' : 's'}` },
-    { s: 'shop', id: 'tab-shop', art: SCENE.zenithCharge, sub: `◆ ${profile.cred.toLocaleString()} Cred`, badge: shopReady },
-    { s: 'pvp', id: 'tab-pvp', art: rigScene('salvage'), sub: 'Real Rivals' },
+  const items: WheelItem[] = [
+    { s: 'battle', id: 'tab-home', sub: rankLabel(ladder) },
+    { s: 'pvp', id: 'tab-pvp', sub: 'Real Rivals' },
+    { s: 'missions', id: 'tab-missions', sub: missionsReady ? `${missionsReady} ready to claim` : 'Dailies, weeklies, events', badge: missionsReady },
+    { s: 'collection', id: 'tab-collection', sub: `${profile.loadouts.length} deck${profile.loadouts.length === 1 ? '' : 's'}` },
+    { s: 'shop', id: 'tab-shop', sub: `◆ ${profile.cred.toLocaleString()} Cred`, badge: shopReady },
+    { s: 'profile', id: 'tab-profile', sub: profile.botName },
   ];
+  const n = items.length;
+  const [sel, setSelRaw] = useState(() => { try { const v = Number(sessionStorage.getItem(WHEEL_KEY)); return v >= 0 && v < n ? v : 0; } catch { return 0; } });
+  const setSel = (v: number) => { const x = ((v % n) + n) % n; if (x !== sel) audio.sfx('tap'); setSelRaw(x); try { sessionStorage.setItem(WHEEL_KEY, String(x)); } catch { /* */ } };
+  const cur = items[sel];
+  useEffect(() => { hint(SECTION_HINT[cur.s]); }, [cur.s, hint]);
+  const lastWheel = useRef(0);
+  const touchY = useRef<number | null>(null);
+  const confirm = () => { audio.sfx('tap'); open(cur.s); };
+  const off = (i: number) => { let d = (i - sel) % n; if (d < -n / 2) d += n; if (d >= n / 2) d -= n; return d; };
   return (
-    <div className="topmenu" onMouseLeave={() => hint(null)}>
-      {tiles.map((t) => (
-        <button key={t.s} type="button" id={t.id} className={`tm-tile t-${t.s}`} onClick={() => { audio.sfx('tap'); open(t.s); }}
-          onMouseEnter={() => hint(SECTION_HINT[t.s])} onFocus={() => hint(SECTION_HINT[t.s])} onBlur={() => hint(null)}>
-          <img className="tm-art" src={t.art} alt="" aria-hidden="true" />
-          <span className="tm-icon">{svg(SECTION_ICON[t.s], 54)}</span>
-          <b className="tm-name">{SECTION_NAME[t.s]}</b>
-          <small className="tm-sub">{t.sub}</small>
-          {!!t.badge && <em className="tm-badge" aria-label={`${t.badge} ready`}>{t.badge}</em>}
-        </button>
-      ))}
-      <button type="button" className={`tm-hub r-${rig}`} id="tm-hub" aria-label={`${profile.botName}: open your profile`} onClick={() => { audio.sfx('tap'); open('profile'); }}
-        onMouseEnter={() => hint(`${profile.botName} · ${RIGS[rig].name}. Tap to see your profile.`)} onFocus={() => hint(`${profile.botName} · ${RIGS[rig].name}. Tap to see your profile.`)} onBlur={() => hint(null)}>
-        <img className="tm-hub-art" src={rigScene(rig)} alt="" aria-hidden="true" />
-        <span className="tm-hub-bot"><Bot rig={rig} mood="happy" size={170} pose="stand" skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>
-        <span className="tm-hub-name">{profile.botName}</span>
+    <div className={`opl r-${rig}`} style={{ ['--scene' as string]: `url("${rigScene(rig)}")` }}>
+      <div className="opl-bg" aria-hidden="true"><i /><i /><i /></div>
+      <header className="opl-head" aria-hidden="true">
+        <b className="opl-dev">OP-LINK</b>
+        <span className="opl-title">Main menu</span>
+        <span className="opl-hex"><i /><i /><i /><i /></span>
+        <span className="opl-em"><img src={LOGO_EMBLEM} alt="" /></span>
+      </header>
+      <button type="button" className="opl-avatar" id="tm-hub" aria-label={`${profile.botName}: open your profile`} onClick={() => { audio.sfx('tap'); open('profile'); }}>
+        <span className="opl-holo" aria-hidden="true">
+          <small>Operator</small><b>{profile.botName}</b>
+          <em>{RIGS[rig].name}</em><em>{rankLabel(ladder)}</em><em>◆ {profile.cred.toLocaleString()} Cred</em>
+        </span>
+        <span className="opl-bot"><Bot rig={rig} mood="happy" size={420} pose="stand" skin={looks.skin} palette={looks.palette} visor={looks.visor} aura={looks.aura} /></span>
       </button>
+      <div className="opl-right">
+        <div className="opl-wheel" role="listbox" tabIndex={0} aria-label="Main menu" aria-activedescendant={cur.id}
+          onWheel={(e) => { const t = Date.now(); if (t - lastWheel.current < 180 || Math.abs(e.deltaY) < 4) return; lastWheel.current = t; setSel(sel + (e.deltaY > 0 ? 1 : -1)); }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setSel(sel + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(sel - 1); }
+            else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); confirm(); }
+          }}
+          onTouchStart={(e) => { touchY.current = e.touches[0].clientY; }}
+          onTouchMove={(e) => {
+            if (touchY.current === null) return;
+            const dy = e.touches[0].clientY - touchY.current;
+            if (Math.abs(dy) > 46) { setSel(sel + (dy < 0 ? 1 : -1)); touchY.current = e.touches[0].clientY; }
+          }}
+          onTouchEnd={() => { touchY.current = null; }}>
+          {items.map((it, i) => {
+            const d = off(i), a = Math.abs(d);
+            return (
+              <button key={it.s} type="button" role="option" id={it.id} aria-selected={d === 0} tabIndex={-1}
+                className={`opl-item t-${it.s} ${d === 0 ? 'on' : ''}`} data-d={d}
+                style={{ ['--d' as string]: d, ['--a' as string]: a, visibility: a > 2 ? 'hidden' : undefined }}
+                onClick={() => (d === 0 ? confirm() : setSel(i))}>
+                <span className="opl-ic">{svg(SECTION_ICON[it.s], 34)}</span>
+                <b>{SECTION_NAME[it.s]}</b>
+                {d === 0 && <small>{it.sub}</small>}
+                <span className="opl-ticks" aria-hidden="true"><i /><i /><i /><i /></span>
+                {!!it.badge && <em className="opl-badge" aria-label={`${it.badge} ready`}>{it.badge}</em>}
+              </button>
+            );
+          })}
+          <span className="opl-cursor" aria-hidden="true" />
+        </div>
+        <p className="opl-say" key={cur.s}>{SECTION_HINT[cur.s]}</p>
+        <div className="opl-keys">
+          <span className="opl-k"><i aria-hidden="true">↕</i>Scroll</span>
+          <button type="button" className="opl-k opl-go" id="opl-confirm" onClick={confirm}><i aria-hidden="true">A</i>Open {SECTION_NAME[cur.s]}</button>
+        </div>
+      </div>
     </div>
   );
 }

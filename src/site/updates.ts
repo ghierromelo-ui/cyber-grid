@@ -18,6 +18,19 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-8-0', version: '1.8.0', date: '2026-12-28', title: 'OP-LINK main menu', tags: ['Feature'],
+    image: './media/still-striker-dash.webp',
+    summary: 'The game opens on a new main menu built like a handheld Operator device: your bot stands big on the left, and every section turns on a scroll wheel on the right.',
+    sections: [
+      { heading: 'Main menu', items: [
+        'Your bot stands big on the left in its current skin, palette and visor, with a floating card showing its name, frame, rank and Cred. Tap your bot to open your Profile.',
+        'Battle, Live PvP, Missions, Collection, Shop and Profile turn on a scroll wheel. Scroll, swipe or use the arrow keys to turn it; tap a button to bring it to the middle, then tap it again or press Open.',
+        'The wheel remembers where you left it when you come back from a section.',
+        'Missions and Shop still show a badge when something is ready to claim.',
+      ] },
+    ],
+  },
+  {
     id: '1-7-1', version: '1.7.1', date: '2026-12-28', title: 'Player feedback patch', tags: ['Patch', 'Feature', 'Website'],
     image: './media/torch-punch.webp', rig: 'torch',
     summary: 'Chain-Fuses now tear across the board as a cut-in, the Battle menu shows clearly what you picked, the Shop loses its stripes, and the website gets a rulebook, a full card list and this Dev Updates page.',
