@@ -3,7 +3,7 @@ import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
-  abortStakes, cardCost, firstToResolve, hiddenFrom, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  abortStakes, cardCost, firstToResolve, hiddenFrom, isSheathed, isUntargetable, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   frameState, type Card, type GameEvent, type Loadout, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
   type TileState,
 } from '../engine';
@@ -249,6 +249,9 @@ export function MatchScreen(props: MatchProps) {
 
   const ev = playback ? playback.events[playback.idx] : null;
   const view: MatchState = playback && ev?.frame ? frameState(playback.before, ev.frame) : match;
+  /** LOBO-13 MARKs on the board: unit uid → the player who marked it. Both players see them. */
+  const marks = new Map<string, PlayerId>();
+  for (const p of ['p1', 'p2'] as PlayerId[]) { const id = view.players[p].markUid; if (id && view.units[id] && view.units[id].owner !== p) marks.set(id, p); }
   const sc = scores(view);
 
   const flash = useCallback((msg: string) => setToast(msg), []);
@@ -955,10 +958,13 @@ export function MatchScreen(props: MatchProps) {
                 const tagOwner = spotTiles.includes(t) || (ev?.payoff && lit) ? (ev?.kind === 'collide' ? undefined : ownerOfTile(t) ?? (prevView ? unitAt(prevView, t)?.owner : undefined) ?? ev?.owner) : undefined;
                 return (
                   <button key={t} data-tile={t} className={`${cls} ${arming ? 'pinnable' : ''}`} onClick={() => (arming ? pinEmote(t) : onTile(t))}
-                    aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${hiddenFrom(u, 'p1') ? 'face-down card' : describeDef(u.defId).name}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}${view.tiles[t].state ? `, ${view.tiles[t].state!.kind}` : ''}`}
+                    aria-label={`Tile ${t}${!playback && purge === t ? ': to be uninstalled' : ''}${u ? `: ${u.owner === 'p1' ? 'your' : 'rival'} ${hiddenFrom(u, 'p1') ? 'face-down card' : describeDef(u.defId).name}${marks.has(u.uid) ? ', MARKED' : ''}` : q && qd ? `: queued ${moduleDef(qd).name}` : locked ? ': frozen' : ': empty'}${view.tiles[t].state ? `, ${view.tiles[t].state!.kind}` : ''}`}
                     title={view.tiles[t].state ? TILE_TIP[view.tiles[t].state!.kind](view.tiles[t].state!) : undefined}
 >
                     <span className="tnum">{t}</span>
+                    {u && marks.has(u.uid) && <span className={`mark-ret by-${marks.get(u.uid)}`} title={`MARKED by ${marks.get(u.uid) === 'p1' ? 'you' : 'the Rival'}: LOBO-13's Iai-Sheath, PHANTOM-WOLF and Hunt bonus aim here`} aria-hidden="true"><i /><b>MARKED</b></span>}
+                    {u && isSheathed(view, u) && <span className={`lobo-chip sheath ${u.owner}`} title="SHEATHED: strikes the MARKED enemy in the Quick step of the next turn">⚔ {u.sheathTurn === view.turn ? 'Strike' : 'Sheathed'}</span>}
+                    {u && isUntargetable(view, u) && <span className={`lobo-chip cloak ${u.owner}`} title="UNTARGETABLE: single-target enemy effects skip it until the end of next turn">◌ Cloak</span>}
                     {view.tiles[t].state && <span className={`tstate ${view.tiles[t].state!.kind} ${view.tiles[t].state!.owner ?? ''}`} aria-hidden="true">{tileBadge(view.tiles[t].state!)}</span>}
                     {view.tiles[t].state?.kind === 'ignited' && <span className="embers" aria-hidden="true"><i /><i /><i /><i /></span>}
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}

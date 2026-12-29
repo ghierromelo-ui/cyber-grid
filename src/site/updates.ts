@@ -18,6 +18,33 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-10-0', version: '1.10.0', date: '2026-12-29', title: 'New frame: LOBO-13', tags: ['New frame'], rig: 'lobo',
+    image: './media/lobo-banner.webp',
+    summary: 'LOBO-13, the wolf-masked volt ronin, joins the grid. It MARKS one Rival Module, hunts it from anywhere on the board, and finishes it with the PHANTOM-WOLF Chain-Fuse.',
+    sections: [
+      { heading: 'LOBO-13: Volt-Stalker', items: [
+        'Unlock it in the Shop with 1500 Cred. 3 Bandwidth from Turn 1, 4 starting cards, hand limit 6.',
+        'Passive, Alpha Protocol: from Turn 2 the strongest enemy Module is MARKED with a cyan reticle that both players can see. When it leaves the grid, the next strongest is marked.',
+        'Each time one of your Modules moves, or lands with no friendly Module beside it (ISOLATED), you gain +1 Hunt, up to +2 a turn. Your next hit on the MARKED enemy that turn deals the Hunt as extra damage.',
+        'ISOLATED counts only the four tiles beside a Module, not the diagonals: the corners and the centre never touch each other.',
+      ] },
+      { heading: 'Its Modules', items: [
+        'Fang-Tracer (1 cost, 2 Power): MARKS the enemy on the mirrored tile, or the strongest in its column. +1 Power if ISOLATED.',
+        'Volt-Step (1 cost, 2 Power): swaps places with another of your Modules. +1 Power each time it moves, up to +2.',
+        'Iai-Sheath (2 cost, 2 Power): lands SHEATHED, then next turn strikes the MARKED enemy for -3 wherever it is, in the Quick step with Visor-Shot, and blinks to an empty diagonal tile. Stasis holds it back one turn.',
+        'Static-Cloak (2 cost, 3 Power): if ISOLATED, it turns UNTARGETABLE until the end of next turn and pushes the MARKED enemy away from its friends. Single-target effects skip a cloaked Module; area, row, column and fire damage still land.',
+        'Cross-Fang (3 cost, 3 Power): -2 to every enemy diagonally next to its mirrored tile. Hitting the MARKED one gives +1 Bandwidth next turn.',
+        'PHANTOM-WOLF (Fang-Tracer, Volt-Step and Iai-Sheath in a straight line, diagonals included; 9 Power): -5 to the MARKED enemy, straight through Shields if it stands alone, then it blinks and slashes the cross around its new mirrored tile for -2. Once per match.',
+      ] },
+      { heading: 'Also new', items: [
+        'Board: MARKED, Sheathed and Cloaked Modules are labelled on their tiles.',
+        'Shop: the LOBO-13 frame, the Crimson Fang and White Ghost skins and the Moon Fang card back.',
+        'Missions: new daily and weekly missions for LOBO-13, and for beating it.',
+        'LOBO-13 has all seven battle status panels, its own banner, poses and Chain-Fuse cut-in, and it is playable in live PvP.',
+      ] },
+    ],
+  },
+  {
     id: '1-9-0', version: '1.9.0', date: '2026-12-28', title: 'New frame banners and battle status panels', tags: ['Feature', 'Website'],
     image: './media/aegis-banner.webp',
     summary: 'STRIKER-01, AEGIS-09, CHRONO-07, SALVAGE-04 and ZENITH-05 get brand-new banner art, and in battle each side now shows a live status panel of its frame that reacts to the fight.',

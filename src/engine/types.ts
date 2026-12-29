@@ -6,7 +6,7 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith' | 'torch';
+export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith' | 'torch' | 'lobo';
 /** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
 export type Tag =
   | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
@@ -18,7 +18,9 @@ export type Tag =
   // Neutral Modules v2 (geometry, bounce, clog, timing…). 'timing' is not CHRONO-07's 'time'.
   | 'geometry' | 'bounce' | 'clog' | 'economy' | 'move' | 'scrap' | 'timing' | 'fortify' | 'ongoing' | 'swarm'
   // TORCH-23 (Pyro: IGNITED tiles) and the terrain / movement neutrals
-  | 'pyro' | 'terrain' | 'spread' | 'strike' | 'trick';
+  | 'pyro' | 'terrain' | 'spread' | 'strike' | 'trick'
+  // LOBO-13 (Volt hunters: MARKED, ISOLATED)
+  | 'hunt';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
@@ -28,13 +30,14 @@ export type RevealEffect =
   | 'gc' | 'hotpatch' | 'corrupt' | 'reroute' | 'ghost'
   | 'visor' | 'crimson' | 'capacitor' | 'overload'
   | 'gbuffer' | 'packet' | 'siphon' | 'shieldcap' | 'corner'
-  | 'cinder' | 'flare' | 'backdraft' | 'slag' | 'scrub' | 'mirage' | 'magnet' | 'vent';
+  | 'cinder' | 'flare' | 'backdraft' | 'slag' | 'scrub' | 'mirage' | 'magnet' | 'vent'
+  | 'fangtrace' | 'voltstep' | 'iai' | 'staticcloak' | 'crossfang';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
   | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon'
   | 'prism' | 'dynamo' | 'shifter' | 'decoy' | 'anchor' | 'relay' | 'parity'
   | 'ember' | 'conduit' | 'ash';
-export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith' | 'supernova';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith' | 'supernova' | 'phantom';
 
 export interface ModuleDef {
   id: string;
@@ -143,6 +146,14 @@ export interface Unit {
   conduitTurn?: number;
   /** Backdraft-Valve: turn this unit last took the forced-onto-fire hit (once per turn per target). */
   backdraftTurn?: number;
+  /** LOBO-13 Iai-Sheath: SHEATHED, it strikes in the Quick step of this turn (Stasis pushes it back a turn). */
+  sheathTurn?: number;
+  /** Iai-Sheath has already been held back once by Stasis: the delayed strike lands even if it is still frozen. */
+  sheathHeld?: boolean;
+  /** LOBO-13 Static-Cloak: UNTARGETABLE while the match turn is at or before this. */
+  untargetableUntil?: number;
+  /** Order in which units were last placed or moved (PHANTOM-WOLF lands on the newest piece). */
+  actSeq?: number;
 }
 
 /** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
@@ -174,6 +185,10 @@ export interface Telemetry {
   chargeSpent?: Record<PlayerId, number>;
   /** Tiles each player set on fire (IGNITED), refreshes included. */
   ignites?: Record<PlayerId, number>;
+  /** LOBO-13: marks placed (auto and Fang-Tracer), Hunt bonus spent on the MARKED enemy, Iai-Sheath strikes. */
+  marks?: Record<PlayerId, number>;
+  huntSpent?: Record<PlayerId, number>;
+  iai?: Record<PlayerId, number>;
 }
 
 export type TileStateKind = 'scorched' | 'overcharged' | 'ignited';
@@ -261,6 +276,16 @@ export interface PlayerState {
   // ── TORCH-23 (Afterburner Core) ──
   /** Turn on which Afterburner Core last gave its +1 (once per turn). */
   afterburnTurn?: number;
+  // ── LOBO-13 (Alpha Protocol) ──
+  /** The enemy unit this player has MARKED (at most one; a new mark replaces the old). */
+  markUid?: string;
+  /** Hunt bonus waiting for the next hit on the MARKED enemy (at most +2 a turn, gone at the end of the turn). */
+  huntBonus?: number;
+  /** Hunt bonus gained this turn, and which turn that was (the +2 cap). */
+  huntGained?: number;
+  huntTurn?: number;
+  /** PHANTOM-WOLF has fired its On-Fuse (once per match). */
+  phantomUsed?: boolean;
 }
 
 export interface MatchResult {
@@ -291,6 +316,8 @@ export interface MatchRules {
 export interface MatchState {
   rng: number; // RNG state
   uidCounter: number;
+  /** Counts placements and moves, newest highest (Unit.actSeq). */
+  actCounter?: number;
   turn: number; // 1..maxTurns
   /** Turns in this match: 6 from replay v6 on; unset means 5 (older matches and replays). */
   maxTurns?: number;
@@ -346,7 +373,9 @@ export interface GameEvent {
   badge?: string;
 }
 /** The per-player counters a playback frame carries, so meters and final-scan bonuses move with the events. */
-export interface FramePlayer { scanBoost: boolean; charge: number; scrapCharges: number }
+export interface FramePlayer { scanBoost: boolean; charge: number; scrapCharges: number;
+  /** LOBO-13: the MARKED enemy's uid, and the Hunt bonus waiting for it. */
+  markUid?: string; huntBonus?: number }
 
 /** The board as it was at an event, for playback: units, tiles and whether the final-scan bonuses count yet. */
 export function frameState(before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState {

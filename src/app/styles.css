@@ -2695,6 +2695,24 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fehead.r-torch{border-color:rgba(255,106,31,.6);box-shadow:0 0 30px rgba(255,106,31,.22)}
 .hs-chip.fe.r-torch{border-color:rgba(255,106,31,.7)}
 .fereveal.r-torch .fer-card{border-color:#ff6a1f;box-shadow:0 0 60px rgba(255,106,31,.45)}
+/* ── LOBO-13: Iai Flash ── */
+.bot .lobofx{opacity:0}
+.bot.act-iai .lobofx{animation:salv-fx 1.9s linear both}
+.bot.act-iai .lslash{stroke-dasharray:100;animation:lobo-slash 1.9s cubic-bezier(.2,.8,.2,1) both}
+.bot.act-iai .lsparks{animation:lobo-sparks 1.9s ease-out both}
+.bot.act-iai .bbody{animation:zen-recoil 1.9s ease-out both}
+.bot.pose-stand.act-iai .stand{animation:pose-out 1.9s linear both}
+.bot.pose-stand.act-iai .battlepose{animation:pose-in 1.9s linear both}
+.bot.pose-stand.act-iai .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
+@keyframes lobo-slash{0%,32%{stroke-dashoffset:100}40%{stroke-dashoffset:0}72%{stroke-dashoffset:0;opacity:.8}100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes lobo-sparks{0%,38%{translate:0 0;opacity:0}46%{opacity:1}100%{translate:14px -18px;opacity:0}}
+.rigcard.r-lobo.on,.dossier.r-lobo{--rig:#4d9dff}
+.ob-bot.r-lobo{background:radial-gradient(60% 70% at 50% 60%,rgba(77,157,255,.28),transparent 70%),rgba(4,7,44,.6)}
+.stagehero.r-lobo{background:radial-gradient(70% 55% at 50% 38%,rgba(77,216,255,.3),transparent 70%),linear-gradient(180deg,#061a3a,#05061e)}
+.bigcard.r-lobo{--rc:#4d9dff}.inspector.r-lobo{--rc:#4d9dff}.bcv.r-lobo{--rc:#4d9dff}
+.fehead.r-lobo{border-color:rgba(77,157,255,.6);box-shadow:0 0 30px rgba(77,157,255,.22)}
+.hs-chip.fe.r-lobo{border-color:rgba(77,157,255,.7)}
+.fereveal.r-lobo .fer-card{border-color:#4d9dff;box-shadow:0 0 60px rgba(77,157,255,.45)}
 @media (prefers-reduced-motion:reduce){.bot .muzzleglow{animation:none}}
 
 /* ── FLUSH / UNINSTALL / Scrap Charges ── */
@@ -3096,3 +3114,17 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .rigoffer.full .ro-body{padding:14px 18px 18px}
 .rigoffer.full .ro-body h3{font-size:30px}
 @media(max-width:480px){.rigoffer.full{text-align:left}.rigoffer.full .row{justify-content:flex-start}}
+
+/* ── LOBO-13: MARK reticle, Sheathed and Cloaked chips ── */
+.mark-ret{position:absolute;inset:5%;z-index:7;pointer-events:none;display:grid;place-items:center}
+.mark-ret i{position:absolute;inset:0;border-radius:50%;border:2px dashed #4dd8ff;box-shadow:0 0 12px rgba(77,216,255,.7),inset 0 0 10px rgba(77,216,255,.35);animation:mark-spin 6s linear infinite}
+.mark-ret i::before,.mark-ret i::after{content:"";position:absolute;background:#4dd8ff;box-shadow:0 0 6px #4dd8ff}
+.mark-ret i::before{left:50%;top:-6%;width:2px;height:112%;transform:translateX(-50%);-webkit-mask:linear-gradient(#000 0 14%,transparent 14% 86%,#000 86%);mask:linear-gradient(#000 0 14%,transparent 14% 86%,#000 86%)}
+.mark-ret i::after{top:50%;left:-6%;height:2px;width:112%;transform:translateY(-50%);-webkit-mask:linear-gradient(90deg,#000 0 14%,transparent 14% 86%,#000 86%);mask:linear-gradient(90deg,#000 0 14%,transparent 14% 86%,#000 86%)}
+.mark-ret b{position:absolute;top:-2px;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:4px;background:#04223a;border:1px solid #4dd8ff;color:#bff4ff;font-size:9px;letter-spacing:.12em;font-weight:900}
+@keyframes mark-spin{to{transform:rotate(360deg)}}
+.lobo-chip{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);z-index:7;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;white-space:nowrap;color:#e8fbff;background:rgba(4,30,60,.88);border:1px solid #4dd8ff;pointer-events:none}
+.lobo-chip.cloak{bottom:auto;top:4px;left:4px;transform:none;border-style:dashed;opacity:.92}
+.lobo-chip.sheath{box-shadow:0 0 10px rgba(77,216,255,.55)}
+@media (prefers-reduced-motion:reduce){.mark-ret i{animation:none}}
+@media (max-width:600px){.lobo-chip{font-size:9px;padding:0 5px}.mark-ret b{font-size:8px}}

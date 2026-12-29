@@ -1,6 +1,7 @@
 // ─── Battle presentation: Chain-Fuse cinematic, passive cut-ins, live feed ───
 import { FUSES, RIGS, fuseDef, type GameEvent, type PlayerId, type RigId } from '../engine';
 import { CardPic } from './Art';
+import loboUlt from './assets/lobo-ult.webp';
 import torchUlt from './assets/torch-ult.webp';
 import { Bot } from './Bot';
 import { RIG_BANNER } from './Events';
@@ -15,7 +16,9 @@ export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
 };
 
 /** Ribbon colour per frame: a deep, saturated take on the frame's colour so white text reads on it. */
-const CUT_COLOR: Record<RigId, string> = { striker: '#1f5cff', aegis: '#0aa3b5', chrono: '#6b2fe0', salvage: '#d81b7f', zenith: '#f08a00', torch: '#c00d12' };
+const CUT_COLOR: Record<RigId, string> = { striker: '#1f5cff', aegis: '#0aa3b5', chrono: '#6b2fe0', salvage: '#d81b7f', zenith: '#f08a00', torch: '#c00d12', lobo: '#0b4fd8' };
+/** Ultimate poses shown in a frame's own Chain-Fuse cut-in. */
+const ULT_ART: Partial<Record<string, string>> = { 'supernova-drive': torchUlt, 'phantom-wolf': loboUlt };
 
 /** A torn edge: points along a line with a fixed jitter, so the shape is the same every time. */
 function torn(y0: number, y1: number, amp: number, seed: number): string {
@@ -39,7 +42,7 @@ export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: 
   const fd = ev.fuseId ? fuseDef(ev.fuseId) : FUSES.find((f) => ev.text.includes(f.name));
   if (!fd) return null;
   const mine = ev.owner === 'p1';
-  const ult = fd.id === 'supernova-drive';
+  const ult = ULT_ART[fd.id];
   const strip = RIG_BANNER[rig]?.strip;
   const style: Record<string, string> = { ['--cutc']: CUT_COLOR[rig] ?? '#c00d12' };
   if (hold) style['--hold'] = `${hold}ms`;
@@ -54,7 +57,7 @@ export function FuseCine({ ev, rig, skin, hold, onDone }: { ev: GameEvent; rig: 
           <path d={RIBBON} fill="var(--cutc)" stroke="#000" strokeWidth="6" />
           {strip && <image href={strip} x="0" y="0" width="1000" height="270" preserveAspectRatio="xMidYMid slice" clipPath="url(#fcut-clip)" opacity=".28" style={{ mixBlendMode: 'luminosity' }} />}
         </svg>
-        <img className="fcut-bot" src={ult ? torchUlt : RIG_PORTRAIT[rig].win} alt="" aria-hidden="true" style={mine && skin ? { filter: `${skin} drop-shadow(6px 8px 0 #000)` } : undefined} />
+        <img className="fcut-bot" src={ult ?? RIG_PORTRAIT[rig].win} alt="" aria-hidden="true" style={mine && skin ? { filter: `${skin} drop-shadow(6px 8px 0 #000)` } : undefined} />
         <div className="fcut-text">
           <small>{mine ? 'Chain-Fuse' : 'Rival Chain-Fuse'}</small>
           <b>{fd.name.split('').map((ch, i) => <span key={i} style={{ ['--i' as string]: i }}>{ch}</span>)}</b>

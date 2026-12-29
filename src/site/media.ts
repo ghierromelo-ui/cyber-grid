@@ -9,6 +9,7 @@ export const bg = (path: string) => `url("${new URL(path, document.baseURI).href
 export const RIG_BANNER: Partial<Record<RigId, string>> = {
   striker: './media/striker-banner.webp', aegis: './media/aegis-banner.webp', chrono: './media/chrono-banner.webp',
   salvage: './media/salvage-banner.webp', zenith: './media/zenith-banner.webp', torch: './media/torch-hero.webp',
+  lobo: './media/lobo-banner.webp',
 };
 export const bannerFor = (r: RigId) => RIG_BANNER[r] ?? still('clash');
 /** Frames with more than one banner: their pages cycle through them. */

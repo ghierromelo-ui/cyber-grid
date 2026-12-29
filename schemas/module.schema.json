@@ -47,7 +47,8 @@
             "chrono",
             "salvage",
             "zenith",
-            "torch"
+            "torch",
+            "lobo"
           ]
         },
         {
@@ -102,7 +103,8 @@
           "terrain",
           "spread",
           "strike",
-          "trick"
+          "trick",
+          "hunt"
         ]
       },
       "uniqueItems": true
@@ -144,7 +146,12 @@
         "scrub",
         "mirage",
         "magnet",
-        "vent"
+        "vent",
+        "fangtrace",
+        "voltstep",
+        "iai",
+        "staticcloak",
+        "crossfang"
       ]
     },
     "ongoing": {

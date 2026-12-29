@@ -24,7 +24,8 @@
         "chrono",
         "salvage",
         "zenith",
-        "torch"
+        "torch",
+        "lobo"
       ]
     },
     "name": {

@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam', torch: 'flame' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire', torch: 'fire' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam', torch: 'flame', lobo: 'iai' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire', torch: 'fire', lobo: 'slash' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d', torch: '#ff6a1f' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d', torch: '#ff6a1f', lobo: '#4d9dff' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -110,6 +110,22 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'Cinder-Vent, Ember-Cloak and Flare-Knuckle in a straight line chain into SUPERNOVA-DRIVE, which lights its row and column and blasts every enemy standing in the fire.',
     ],
     rivalLines: ['Everything burns.', 'Step into the fire. I will wait.'],
+  },
+  lobo: {
+    title: 'Volt-stalker Ronin',
+    bio: 'Wolf-masked volt hunter in a storm cloak, katana always half-drawn. It marks one rival, waits in the dark, and strikes from across the grid in a single flash.',
+    move: 'Iai Flash',
+    moveText: 'Draws the volt katana in one motion: a cyan arc splits the air and it is already sheathed again. Your bot strikes whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    ratings: [['Power', 3], ['Defense', 3], ['Control', 4], ['Combo', 5]],
+    passiveTiles: [1, 3, 5, 7, 9],
+    tips: [
+      'From Turn 2 the strongest enemy is MARKED (cyan reticle). When it leaves the grid, the next strongest is marked.',
+      'Moving a Module, or landing one with no friendly Module beside it (ISOLATED), gives +1 Hunt, up to +2 a turn. Your next hit on the MARKED enemy that turn deals the extra damage.',
+      'The corners and the centre never touch each other, so Modules there stay ISOLATED.',
+      'Iai-Sheath waits a turn, then strikes the MARKED enemy anywhere in the Quick step. Tick-Lock delays it.',
+      'Fang-Tracer, Volt-Step and Iai-Sheath in a straight line, diagonals included, chain into PHANTOM-WOLF: -5 to the MARKED enemy, a blink, and a cross-shaped slash.',
+    ],
+    rivalLines: ['You are already marked.', 'One draw. One cut.'],
   },
 };
 

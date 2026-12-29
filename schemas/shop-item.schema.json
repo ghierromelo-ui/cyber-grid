@@ -70,7 +70,8 @@
         "emblem",
         "banner",
         "frame",
-        "skin:torch"
+        "skin:torch",
+        "skin:lobo"
       ]
     },
     "rig": {
@@ -81,7 +82,8 @@
         "chrono",
         "salvage",
         "zenith",
-        "torch"
+        "torch",
+        "lobo"
       ]
     },
     "requires": {

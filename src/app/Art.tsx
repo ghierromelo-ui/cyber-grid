@@ -94,6 +94,13 @@ const G: Record<string, ReactElement> = {
   'flare-knuckle': <>{P('M8 14 H22 A3 3 0 0 1 25 17 V22 A6 6 0 0 1 19 28 H13 A5 5 0 0 1 8 23 Z M12 14 V10 M16 14 V9 M20 14 V10')}{P('M24 8 L29 4 M26 12 L31 11 M20 5 L22 1')}</>,
   'backdraft-valve': <><circle cx="16" cy="16" r="11" /><circle cx="16" cy="16" r="3" />{P('M16 5 V13 M16 19 V27 M5 16 H13 M19 16 H27')}</>,
   'slag-furnace': <>{P('M6 28 V12 L16 5 L26 12 V28 Z')}{P('M11 28 V19 A5 5 0 0 1 21 19 V28')}{P('M16 22 C17 24 18 24.5 18 26 A2 2 0 0 1 14 26 C14 25 15 24 16 22 Z')}</>,
+  // LOBO-13
+  'fang-tracer': <><circle cx="16" cy="16" r="10" />{P('M16 2 V9 M16 23 V30 M2 16 H9 M23 16 H30')}{P('M12 12 L14 19 L16 14 L18 19 L20 12')}</>,
+  'volt-step': <>{P('M5 10 H19 L15 6 M27 22 H13 L17 26')}{P('M22 3 L18 11 H23 L19 18')}</>,
+  'iai-sheath': <>{P('M5 27 L24 8 L27 5 L28 9 L25 11 Z')}{P('M9 23 L4 18 M12 26 L7 21')}{P('M20 4 H26 M28 12 V18')}</>,
+  'static-cloak': <>{P('M9 5 Q16 2 23 5 L26 27 Q21 24 16 28 Q11 24 6 27 Z')}{P('M14 11 L18 15 L13 17 L18 22')}</>,
+  'cross-fang': <>{P('M5 5 L27 27 M27 5 L5 27')}{P('M5 5 L5 11 M5 5 L11 5 M27 27 L27 21 M27 27 L21 27')}<circle cx="16" cy="16" r="3" fill="currentColor" /></>,
+  'phantom-wolf': <>{P('M6 27 L9 8 L14 14 H18 L23 8 L26 27 L16 22 Z')}{P('M12 18 L14 19 M20 18 L18 19')}{P('M2 30 L30 2')}</>,
   'supernova-drive': <><circle cx="16" cy="16" r="6" />{P('M16 2 V8 M16 24 V30 M2 16 H8 M24 16 H30 M6 6 L10 10 M22 22 L26 26 M26 6 L22 10 M10 22 L6 26')}</>,
   'cryo-scrubber': <>{P('M4 20 H28 M7 20 V26 H25 V20')}{P('M16 4 V16 M10.8 7 L21.2 13 M10.8 13 L21.2 7')}</>,
   'mirage-relay': <>{P('M4 11 H24 L20 7 M28 21 H8 L12 25')}{P('M6 28 Q11 26 16 28 Q21 30 26 28')}</>,

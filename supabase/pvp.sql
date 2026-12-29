@@ -5,12 +5,12 @@
 
 -- The global leaderboard accepts every Rig (it predates SALVAGE-04, ZENITH-05 and TORCH-23).
 alter table public.leaderboard drop constraint if exists leaderboard_bot_rig_check;
-alter table public.leaderboard add constraint leaderboard_bot_rig_check check (bot_rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch'));
+alter table public.leaderboard add constraint leaderboard_bot_rig_check check (bot_rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch', 'lobo'));
 
 create table if not exists public.pvp_ratings (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   handle     text not null check (char_length(handle) between 1 and 24),
-  rig        text not null check (rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch')),
+  rig        text not null check (rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch', 'lobo')),
   rating     int  not null default 1000 check (rating between 0 and 5000),
   wins       int  not null default 0 check (wins >= 0),
   losses     int  not null default 0 check (losses >= 0),
@@ -21,7 +21,7 @@ create table if not exists public.pvp_ratings (
 );
 -- Tables made before TORCH-23: widen the Rig list in place (create table if not exists skips them).
 alter table public.pvp_ratings drop constraint if exists pvp_ratings_rig_check;
-alter table public.pvp_ratings add constraint pvp_ratings_rig_check check (rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch'));
+alter table public.pvp_ratings add constraint pvp_ratings_rig_check check (rig in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch', 'lobo'));
 create index if not exists pvp_ratings_top on public.pvp_ratings (rating desc) where matches > 0;
 
 create table if not exists public.pvp_queue (
@@ -113,7 +113,7 @@ language sql immutable set search_path = '' as $$ select left(coalesce(nullif(bt
 create or replace function public.pvp_check_loadout(l jsonb) returns void
 language plpgsql immutable set search_path = '' as $$
 begin
-  if jsonb_typeof(l) <> 'object' or (l->>'rig') not in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch')
+  if jsonb_typeof(l) <> 'object' or (l->>'rig') not in ('striker', 'aegis', 'chrono', 'salvage', 'zenith', 'torch', 'lobo')
      or jsonb_typeof(l->'neutrals') <> 'array' or jsonb_array_length(l->'neutrals') > 20 then
     raise exception 'bad loadout';
   end if;

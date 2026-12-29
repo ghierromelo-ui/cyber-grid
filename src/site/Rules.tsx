@@ -42,6 +42,7 @@ export const PLAN: Partial<Record<RigId, { plan: string; passive: string }>> = {
   salvage: { plan: 'Recycles. FLUSH and UNINSTALL to dig for the right cards.', passive: 'First UNINSTALL free. Each FLUSH or UNINSTALL banks a Scrap Charge. 3 Charges on Turn 4 or 5: +2 on a Purge or Cycle card.' },
   zenith: { plan: 'Saves energy, then fires huge Beams at the end.', passive: 'End a turn with Bandwidth left: +1 Charge (max 3). Final turn: your biggest Beam gets +1 per Charge.' },
   torch: { plan: 'Sets tiles on fire, burns enemies standing on them, then cashes the fires in.', passive: 'Your Modules never burn. First Module you play onto a fire each turn gets +1.' },
+  lobo: { plan: 'Hunts one target: MARKS the strongest Rival, then hits it from anywhere on the grid.', passive: 'From Turn 2 the strongest enemy is MARKED. Moving, or landing with no friend beside you, adds up to +2 damage to your next hit on it that turn.' },
 };
 
 const TABS = [['basics', 'The basics'], ['words', 'Card words'], ['frames', 'The frames']] as const;

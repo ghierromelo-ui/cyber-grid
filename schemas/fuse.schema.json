@@ -46,7 +46,8 @@
             "chrono",
             "salvage",
             "zenith",
-            "torch"
+            "torch",
+            "lobo"
           ]
         },
         {
@@ -72,7 +73,9 @@
         "zerowaste",
         "zenith",
         "torch",
-        "supernova"
+        "supernova",
+        "lobo",
+        "phantom"
       ]
     },
     "text": {

@@ -1,0 +1,230 @@
+{
+  "$comment": "Generated from src/engine/content.ts by npm run lobo-json. Do not edit by hand.",
+  "schemaVersion": "2.2.0",
+  "statuses": {
+    "MARKED": {
+      "maxPerOpponent": 1,
+      "newMarkReplacesOld": true,
+      "onMarkedLeavesGrid": "REMARK_HIGHEST_POWER_ENEMY",
+      "tieBreak": "LOWEST_TILE_ID",
+      "triggers": [
+        "DESTROYED",
+        "UNINSTALL",
+        "BOUNCE"
+      ],
+      "visibleToBoth": true
+    },
+    "UNTARGETABLE": {
+      "blocks": "SINGLE_TARGET_ENEMY_EFFECTS",
+      "doesNotBlock": [
+        "AOE",
+        "ROW",
+        "COLUMN",
+        "DIAGONAL_SPLASH",
+        "TILE_STATE_DAMAGE"
+      ]
+    },
+    "SHEATHED": {
+      "visibility": "FACE_UP_WITH_CHARGE_INDICATOR",
+      "resolvesNextTurnIn": "PRIORITY_FIRST",
+      "stasisDelayTurns": 1
+    }
+  },
+  "keywords": {
+    "ISOLATED": {
+      "rule": "NO_FRIENDLY_ORTHOGONAL_ADJACENT",
+      "diagonalsBreakIsolation": false,
+      "evaluatedAt": "TRIGGER_TIME"
+    }
+  },
+  "rigs": [
+    {
+      "id": "LOBO-13",
+      "name": "LOBO-13",
+      "archetype": "Volt-Stalker / Iaijutsu Hunt",
+      "stats": {
+        "hp": 100,
+        "handLimit": 6,
+        "baseEnergyPerTurn": 3
+      },
+      "passive": {
+        "id": "ALPHA_PROTOCOL",
+        "name": "Alpha Protocol",
+        "effects": [
+          {
+            "type": "AUTO_MARK",
+            "when": [
+              "START_OF_TURN_2",
+              "MARK_LEAVES_GRID"
+            ],
+            "targetScope": "HIGHEST_POWER_ENEMY",
+            "tieBreak": "LOWEST_TILE_ID"
+          },
+          {
+            "type": "HUNT_BONUS",
+            "triggers": [
+              "FRIENDLY_MOVE",
+              "PLAY_ONTO_ISOLATED_TILE"
+            ],
+            "perTrigger": 1,
+            "maxPerTurn": 2,
+            "swapCountsAs": 1,
+            "resetAt": "END_OF_TURN",
+            "consumedBy": "NEXT_FRIENDLY_DAMAGE_TO_MARKED"
+          }
+        ],
+        "text": "From Turn 2, the strongest enemy is MARKED, and a new one is marked whenever it leaves the grid. Each time one of your Modules moves, or lands on an ISOLATED tile (no friendly Module next to it), gain +1 Hunt (at most +2 a turn). Your next hit on the MARKED enemy that turn deals the Hunt bonus as extra damage."
+      }
+    }
+  ],
+  "rigModules": [
+    {
+      "id": "FANG-TRACER",
+      "name": "Fang-Tracer",
+      "rigId": "LOBO-13",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Volt",
+        "Hunt"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "APPLY_MARK",
+        "targetScope": "ENEMY_DIRECTLY_ACROSS",
+        "fallbackScope": "HIGHEST_POWER_ENEMY_SAME_COLUMN",
+        "replacesExistingMark": true,
+        "selfPowerGainIfIsolated": 1
+      },
+      "text": "On-Reveal: MARK the enemy on the mirrored tile (none there: the strongest enemy in this column). +1 Power if ISOLATED."
+    },
+    {
+      "id": "VOLT-STEP",
+      "name": "Volt-Step",
+      "rigId": "LOBO-13",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Volt",
+        "Move"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SWAP_WITH_FRIENDLY",
+        "targetScope": "FRIENDLY_MODULE",
+        "excludeStatuses": [
+          "STASIS",
+          "IMMUNE_MOVE"
+        ],
+        "selfPowerGainPerMove": 1,
+        "maxTotalBonusPower": 2,
+        "huntTriggersPerSwap": 1
+      },
+      "text": "On-Reveal: swap places with another of your Modules (not in Stasis, not immovable). +1 Power each time this moves (at most +2)."
+    },
+    {
+      "id": "IAI-SHEATH",
+      "name": "Iai-Sheath",
+      "rigId": "LOBO-13",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Volt",
+        "Timing"
+      ],
+      "timing": "SHEATHED",
+      "effect": {
+        "type": "DELAYED_STRIKE_MARKED",
+        "delayTurns": 1,
+        "resolutionTier": "PRIORITY_FIRST",
+        "tieBreak": "PRIORITY_CROWN",
+        "damage": 3,
+        "targetScope": "MARKED_ENEMY_ANYWHERE",
+        "thenBlink": "EMPTY_DIAGONAL_ADJACENT_LOWEST_TILE",
+        "stasisDelayTurns": 1
+      },
+      "text": "SHEATHED: on the turn after it lands it strikes in the Quick step: -3 Power to the MARKED enemy, wherever it is, then blinks to an empty diagonal tile. Stasis delays the strike a turn."
+    },
+    {
+      "id": "STATIC-CLOAK",
+      "name": "Static-Cloak",
+      "rigId": "LOBO-13",
+      "cost": 2,
+      "basePower": 3,
+      "tags": [
+        "Volt",
+        "Control"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "CONDITIONAL_CLOAK_AND_PUSH",
+        "condition": "SELF_ISOLATED",
+        "grantStatus": "UNTARGETABLE",
+        "statusDuration": "UNTIL_END_OF_NEXT_TURN",
+        "pushTarget": "MARKED_ENEMY",
+        "pushDistance": 1,
+        "pushDirection": "ORTHOGONAL",
+        "destinationRule": "EMPTY_TILE_FEWEST_ORTHOGONAL_ALLIES_THEN_LOWEST",
+        "excludeStatuses": [
+          "STASIS",
+          "IMMUNE_MOVE"
+        ]
+      },
+      "text": "On-Reveal, if ISOLATED: UNTARGETABLE until the end of next turn (single-target enemy effects skip it), and push the MARKED enemy 1 tile away from its friends."
+    },
+    {
+      "id": "CROSS-FANG",
+      "name": "Cross-Fang",
+      "rigId": "LOBO-13",
+      "cost": 3,
+      "basePower": 3,
+      "tags": [
+        "Volt",
+        "Strike"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "DIAGONAL_SPLASH_AT_MIRROR",
+        "targetScope": "ENEMIES_DIAGONAL_TO_MIRROR_TILE",
+        "centreMirror": "SELF",
+        "damage": 2,
+        "ifMarkedHitNextTurnBandwidthGain": 1,
+        "respectGlobalBandwidthCap": true
+      },
+      "text": "On-Reveal: -2 Power to every enemy diagonally next to the mirrored tile. If that hits the MARKED enemy: +1 Bandwidth next turn."
+    },
+    {
+      "id": "PHANTOM-WOLF",
+      "name": "PHANTOM-WOLF",
+      "rigId": "LOBO-13",
+      "cost": 0,
+      "basePower": 9,
+      "tags": [
+        "Fuse",
+        "Volt",
+        "Ultimate"
+      ],
+      "timing": "CHAIN_FUSE_ULTIMATE",
+      "fuseRecipe": {
+        "components": [
+          "FANG-TRACER",
+          "VOLT-STEP",
+          "IAI-SHEATH"
+        ],
+        "geometry": "STRAIGHT_OR_DIAGONAL",
+        "anchor": "LAST_COMPONENT_PLACED_OR_MOVED"
+      },
+      "effect": {
+        "type": "MARKED_EXECUTE_BLINK_SPLASH",
+        "onceperMatch": true,
+        "damage": 5,
+        "targetScope": "MARKED_ENEMY",
+        "ignoreShieldsIfIsolated": true,
+        "blink": "EMPTY_TILE_MOST_ENEMIES_IN_MIRROR_CROSS_THEN_CORNER_THEN_LOWEST",
+        "splashDamage": 2,
+        "splashScope": "ENEMIES_DIAGONAL_TO_NEW_MIRROR_TILE"
+      },
+      "text": "Straight lines only, diagonals included. Forms on the piece placed or moved last. On-Fuse (once per match): -5 Power to the MARKED enemy (through Shields if PHANTOM-WOLF is ISOLATED), then it blinks to an empty tile and -2 Power to every enemy diagonally next to its new mirrored tile."
+    }
+  ]
+}

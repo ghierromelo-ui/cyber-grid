@@ -7,6 +7,9 @@ const ADJ: Record<TileId, TileId[]> = {
 };
 
 export const adjacent = (t: TileId): TileId[] => ADJ[t];
+const DIAG: Record<TileId, TileId[]> = { 1: [5], 2: [4, 6], 3: [5], 4: [2, 8], 5: [1, 3, 7, 9], 6: [2, 8], 7: [5], 8: [4, 6], 9: [5] };
+/** Tiles touching this one corner to corner (LOBO-13: Cross-Fang, Iai-Sheath's blink). */
+export const diagonalAdjacent = (t: TileId): TileId[] => DIAG[t];
 export const column = (t: TileId) => ((t - 1) % 3) as 0 | 1 | 2;
 export const row = (t: TileId) => Math.floor((t - 1) / 3) as 0 | 1 | 2;
 /** Laser-Turret target: point mirror through the centre. Tile 5 has none. */

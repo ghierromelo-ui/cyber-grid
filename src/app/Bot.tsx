@@ -25,6 +25,10 @@ import torchStand from './assets/torch-stand.webp';
 import torchFight from './assets/torch-fight.webp';
 import torchWin from './assets/torch-win.webp';
 import torchLose from './assets/torch-lose.webp';
+import loboStand from './assets/lobo-stand.webp';
+import loboFight from './assets/lobo-fight.webp';
+import loboWin from './assets/lobo-win.webp';
+import loboLose from './assets/lobo-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 import { useRemapped } from './remap';
 import { SOLAR_PRIME, VISORS } from './cosmetics';
@@ -293,7 +297,34 @@ function Torch({ k, pose }: { k: Kit; pose: Pose }) {
   );
 }
 
-export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | 'flame' | null;
+// ── LOBO-13: the player's own character art ──
+// Wolf-masked volt ronin in a storm cloak. Battle pose: drawing the katana, blade sweeping up to the right.
+const LOBO_BOX = { x: 14, y: -12, width: 132, height: 176 };
+function Lobo({ k, pose }: { k: Kit; pose: Pose }) {
+  return (
+    <>
+      <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <image className="art defeat" href={loboLose} {...LOBO_BOX} />}
+      {pose === 'win' && <image className="art victory" href={loboWin} {...LOBO_BOX} />}
+      {pose === 'stand' && <image className="art stand" href={loboStand} {...LOBO_BOX} />}
+      <g className="battlepose">
+        <image className="art" href={loboFight} {...LOBO_BOX} />
+        <circle className="muzzleglow" cx={128} cy={52} r={6} fill="#bff4ff" opacity={0.8} filter={k.glow} />
+      </g>
+      {pose === 'stand' && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Iai Flash, one cyan cut across the frame, then the sparks */}
+      <g className="lobofx" aria-hidden="true">
+        <path className="lslash" d="M-6 128 Q70 70 160 18" pathLength={100} stroke="#4dd8ff" strokeWidth={13} strokeLinecap="round" fill="none" opacity={0.7} filter={k.glow} />
+        <path className="lslash core" d="M-6 128 Q70 70 160 18" pathLength={100} stroke="#fff" strokeWidth={4} strokeLinecap="round" fill="none" />
+        <g className="lsparks" fill="#bff4ff">
+          <circle cx={40} cy={98} r={2} /><circle cx={92} cy={60} r={1.6} /><circle cx={128} cy={38} r={2.2} /><circle cx={70} cy={84} r={1.3} />
+        </g>
+      </g>
+    </>
+  );
+}
+
+export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | 'flame' | 'iai' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
@@ -311,7 +342,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : rig === 'torch' ? <Torch k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : rig === 'torch' ? <Torch k={k} pose={p} /> : rig === 'lobo' ? <Lobo k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

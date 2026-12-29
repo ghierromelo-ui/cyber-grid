@@ -150,6 +150,22 @@ export const MODULES: ModuleDef[] = [
   M({ id: 'slag-furnace', name: 'Slag-Furnace', cost: 4, power: 4, rig: 'torch', tags: ['pyro', 'scaling'], onReveal: 'slag',
     counterTag: 'Cryo-Scrubber',
     text: 'On-Reveal: +2 Power for each IGNITED tile on the grid (at most +6), then put every fire out.' }),
+  // LOBO-13: Volt hunters. MARKED (one enemy at a time) and ISOLATED (no friendly Module next to it, diagonals don't count).
+  M({ id: 'fang-tracer', name: 'Fang-Tracer', cost: 1, power: 2, rig: 'lobo', tags: ['volt', 'hunt'], fusePiece: true, onReveal: 'fangtrace',
+    counterTag: 'Firewall-Wall',
+    text: 'On-Reveal: MARK the enemy on the mirrored tile (none there: the strongest enemy in this column). +1 Power if ISOLATED.' }),
+  M({ id: 'volt-step', name: 'Volt-Step', cost: 1, power: 2, rig: 'lobo', tags: ['volt', 'move'], fusePiece: true, onReveal: 'voltstep',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: swap places with another of your Modules (not in Stasis, not immovable). +1 Power each time this moves (at most +2).' }),
+  M({ id: 'iai-sheath', name: 'Iai-Sheath', cost: 2, power: 2, rig: 'lobo', tags: ['volt', 'timing'], fusePiece: true, onReveal: 'iai',
+    counterTag: 'Tick-Lock',
+    text: 'SHEATHED: on the turn after it lands it strikes in the Quick step: -3 Power to the MARKED enemy, wherever it is, then blinks to an empty diagonal tile. Stasis delays the strike a turn.' }),
+  M({ id: 'static-cloak', name: 'Static-Cloak', cost: 2, power: 3, rig: 'lobo', tags: ['volt', 'control'], onReveal: 'staticcloak',
+    counterTag: 'Crimson-Beam',
+    text: 'On-Reveal, if ISOLATED: UNTARGETABLE until the end of next turn (single-target enemy effects skip it), and push the MARKED enemy 1 tile away from its friends.' }),
+  M({ id: 'cross-fang', name: 'Cross-Fang', cost: 3, power: 3, rig: 'lobo', tags: ['volt', 'strike'], onReveal: 'crossfang',
+    counterTag: 'Shield-Capacitor',
+    text: 'On-Reveal: -2 Power to every enemy diagonally next to the mirrored tile. If that hits the MARKED enemy: +1 Bandwidth next turn.' }),
   // Terrain and movement neutrals (any Rig).
   M({ id: 'cryo-scrubber', name: 'Cryo-Scrubber', cost: 1, power: 2, rig: null, tags: ['utility', 'terrain'], onReveal: 'scrub', counterTag: 'Virus-Bug',
     text: 'On-Reveal: clear every tile state (IGNITED, Scorched, Overcharged) in this row. +2 Power if it cleared any.' }),
@@ -183,6 +199,8 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'zenith', text: 'On-Fuse: spends all your Charges. Every enemy in its row and column gets -(3 + 1 per Charge) Power.' },
   { id: 'supernova-drive', name: 'SUPERNOVA-DRIVE', pieces: ['cinder-vent', 'ember-cloak', 'flare-knuckle'], power: 9, rig: 'torch', shape: 'line',
     keywords: [], onFuse: 'supernova', text: 'Straight lines only. On-Fuse: IGNITE the tiles in its row and column (enemies\' first), then every enemy on an IGNITED tile gets -(2 + 1 per IGNITED tile) Power, at most -6.' },
+  { id: 'phantom-wolf', name: 'PHANTOM-WOLF', pieces: ['fang-tracer', 'volt-step', 'iai-sheath'], power: 9, rig: 'lobo', shape: 'line',
+    keywords: [], onFuse: 'phantom', text: 'Straight lines only, diagonals included. Forms on the piece placed or moved last. On-Fuse (once per match): -5 Power to the MARKED enemy (through Shields if PHANTOM-WOLF is ISOLATED), then it blinks to an empty tile and -2 Power to every enemy diagonally next to its new mirrored tile.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
@@ -222,6 +240,12 @@ export const RIGS: Record<RigId, RigDef> = {
     signature: ['cinder-vent', 'ember-cloak', 'flare-knuckle', 'backdraft-valve', 'slag-furnace'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
     counterPlay: 'Its fires burn for only 2 turns and at most 4 burn at once. Cryo-Scrubber clears a whole row, Shields soak the burn, and Tick-Lock or Relay-Anchor on the centre stop Backdraft-Valve pulling you in. Keep off the mirrored tiles of its Cinder-Vents.',
   },
+  lobo: {
+    id: 'lobo', name: 'LOBO-13', style: 'Volt-Stalker / Iaijutsu Hunt', passiveName: 'Alpha Protocol',
+    passiveText: 'From Turn 2, the strongest enemy is MARKED, and a new one is marked whenever it leaves the grid. Each time one of your Modules moves, or lands on an ISOLATED tile (no friendly Module next to it), gain +1 Hunt (at most +2 a turn). Your next hit on the MARKED enemy that turn deals the Hunt bonus as extra damage.',
+    signature: ['fang-tracer', 'volt-step', 'iai-sheath', 'static-cloak', 'cross-fang'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
+    counterPlay: 'It hunts one target at a time: crowd your Modules together so its Static-Cloak push and Cross-Fang splash find friends, and keep the MARKED one Shielded. Tick-Lock a sheathed Iai-Sheath to delay it, and AoE and row or column hits still reach a cloaked Module.',
+  },
 };
 
 /** Modules a player can own and put in a deck (tokens are made during a match). */
@@ -253,6 +277,7 @@ export const PRESETS: Record<RigId, string[]> = {
   salvage: ['pulse-2', 'pulse-3', 'sync-relay', 'firewall-wall', 'laser-turret', 'giga-core'],
   zenith: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
   torch: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
+  lobo: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
 };
 
 /** Neutral slots a rig's deck has (12 cards in all). */

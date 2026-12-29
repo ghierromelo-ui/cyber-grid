@@ -70,6 +70,13 @@ export function cardCost(s: Pick<MatchState, 'turn'>, c: Card) {
   return c.discountTurn === s.turn ? Math.max(MIN_BOUNCE_COST, cost - 1) : cost;
 }
 
+/** LOBO-13 ISOLATED: no friendly Module orthogonally next to it (diagonals don't count). Read when the effect fires. */
+export const isIsolated = (s: MatchState, u: Unit) => friendlyNeighbours(s, u).length === 0;
+/** LOBO-13 UNTARGETABLE (Static-Cloak): single-target enemy effects skip it; area, row, column and burn effects still land. */
+export const isUntargetable = (s: Pick<MatchState, 'turn'>, u: Unit) => u.untargetableUntil != null && s.turn <= u.untargetableUntil;
+/** Iai-Sheath still SHEATHED: it strikes on sheathTurn. */
+export const isSheathed = (s: Pick<MatchState, 'turn'>, u: Unit) => u.sheathTurn != null && s.turn <= u.sheathTurn;
+
 /** Armed Overclock-Decoy: face-down until it springs or flips. */
 export const isArmedTrap = (u: Unit) => !!u.faceDown && u.defId === 'overclock-decoy';
 /** Shown to `viewer`: a face-down card hides from the Rival. */
