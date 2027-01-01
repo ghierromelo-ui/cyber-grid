@@ -1,4 +1,4 @@
-// ─── Content: 4 Rigs, their Modules, neutrals and Chain-Fuses ─────────────────
+// ─── Content: the Rigs, their Modules, neutrals and Chain-Fuses ─────────────────
 // Pure data. Effect behaviour lives in power.ts / resolve.ts keyed by effect id.
 import type { FuseDef, ModuleDef, RigDef, RigId } from './types';
 
@@ -179,6 +179,39 @@ export const MODULES: ModuleDef[] = [
     text: 'Ongoing: whenever any Module on the grid is destroyed or UNINSTALLed, +1 Power (at most +4).' }),
   M({ id: 'overload-vent', name: 'Overload-Vent', cost: 3, power: 3, rig: null, tags: ['charge', 'pyro'], onReveal: 'vent', counterTag: 'Shield-Capacitor',
     text: 'On-Reveal: spend up to 2 Charges or put out up to 2 IGNITED tiles (whichever you have more of): -2 Power per one spent to the strongest enemy, at most -4.' }),
+  // CRUX-08: Kinetic brawler. Every hit it survives is fuel: FRACTURED Modules and stored Kinetic.
+  M({ id: 'scar-plate', name: 'Scar-Plate', cost: 1, power: 2, rig: 'crux', tags: ['kinetic', 'guard'], fusePiece: true, onReveal: 'scarplate',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: -1 Power to your strongest Module next to it. If that Module survives, +2 Power here.' }),
+  M({ id: 'intercept-wall', name: 'Intercept-Wall', cost: 2, power: 3, rig: 'crux', tags: ['kinetic', 'intercept'], fusePiece: true, ongoing: 'intercept',
+    counterTag: 'Null-Spike',
+    text: 'Ongoing: the first enemy single-target or Beam hit each turn on another of your Modules in its row hits this instead, 1 weaker (at least 1). If it survives, the attacker gets -2 Power.' }),
+  M({ id: 'glitch-fist', name: 'Glitch-Fist', cost: 2, power: 3, rig: 'crux', tags: ['kinetic', 'glitch'], fusePiece: true, onReveal: 'glitchfist',
+    counterTag: 'Barrier-Bit',
+    text: 'On-Reveal: GLITCH the enemy on the mirrored tile until the end of next turn (its Ongoing is off), and spend up to 2 Kinetic: -2 Power to it per Kinetic (at most -4).' }),
+  M({ id: 'spite-core', name: 'Spite-Core', cost: 3, power: 3, rig: 'crux', tags: ['kinetic', 'scaling'], onReveal: 'spite',
+    counterTag: 'Medic-Drone',
+    text: 'On-Reveal: +1 Power for each FRACTURED Module on the grid (both sides, at most +5), then -1 Power to every other Module in its row (both sides).' }),
+  M({ id: 'rebound-pulse', name: 'Rebound-Pulse', cost: 4, power: 4, rig: 'crux', tags: ['kinetic', 'counter'], onReveal: 'rebound',
+    counterTag: 'Tick-Lock',
+    text: 'On-Reveal: spend all your Kinetic. For each one, +1 Power to each of your FRACTURED Modules (up to its printed Power) and -1 Power to every enemy in its column (at most -4).' }),
+  // Neutral Modules v3: fuse, copy, silence, tutor, geometry, restore, thorns and wager. Any Rig can run them.
+  M({ id: 'fuse-catalyst', name: 'Fuse-Catalyst', cost: 2, power: 1, rig: null, tags: ['fuse', 'utility'], ongoing: 'catalyst', counterTag: 'Null-Spike',
+    text: 'Ongoing: stands in for the one missing piece of a Chain-Fuse in a line with it. The other two must be real, different pieces. One Catalyst per fuse; GLITCH switches it off.' }),
+  M({ id: 'echo-mimic', name: 'Echo-Mimic', cost: 3, power: 1, rig: null, tags: ['combo', 'ongoing'], onReveal: 'mimic', counterTag: 'EMP-Pulse',
+    text: 'On-Reveal (once per match): copies the Ongoing effect of a Module you landed on your last turn before this one (the most expensive it can copy). Cannot copy Fuse-Catalyst, Echo-Mimic, Hourglass-Mine or Overclock-Decoy.' }),
+  M({ id: 'null-spike', name: 'Null-Spike', cost: 2, power: 2, rig: null, tags: ['glitch', 'tech'], onReveal: 'nullspike', counterTag: 'Barrier-Bit',
+    text: 'On-Reveal: GLITCH the enemy on the mirrored tile for good (its Ongoing stays off until it leaves the grid). +2 Power if that switched off a working Ongoing.' }),
+  M({ id: 'pulse-tuner', name: 'Pulse-Tuner', cost: 2, power: 2, rig: null, tags: ['cycle', 'tutor'], onReveal: 'tuner', counterTag: 'Corrupt-Cache',
+    text: 'On-Reveal: look at the top 3 cards of your deck. Draw the best one (a missing Chain-Fuse piece first, then the strongest) if your hand holds fewer than 6 cards. The rest go to the bottom.' }),
+  M({ id: 'vector-relay', name: 'Vector-Relay', cost: 1, power: 2, rig: null, tags: ['move', 'geometry'], onReveal: 'vector', counterTag: 'Cryo-Spike',
+    text: 'On-Reveal: move another of your Modules (not in Stasis, movable) 1 tile diagonally to an empty tile, ISOLATED if it can be. If it lands ISOLATED (no friendly Module next to it): +1 Power to it (once per turn).' }),
+  M({ id: 'medic-drone', name: 'Medic-Drone', cost: 1, power: 1, rig: null, tags: ['fortify', 'restore'], onReveal: 'medic', counterTag: 'Virus-Bug',
+    text: 'On-Reveal: restore up to 2 Power to the most damaged of your Modules next to it (up to its printed Power). If it was FRACTURED or stands on an IGNITED tile, it also gets a Shield.' }),
+  M({ id: 'spike-capacitor', name: 'Spike-Capacitor', cost: 2, power: 2, rig: null, tags: ['kinetic', 'trap'], ongoing: 'spike', counterTag: 'EMP-Pulse',
+    text: 'Ongoing: when an enemy effect takes Power from it and it survives, the attacker gets -1 Power and this gets +1 (at most +2).' }),
+  M({ id: 'overclock-siphon', name: 'Overclock-Siphon', cost: 3, power: 3, rig: null, tags: ['timing', 'wager'], onReveal: 'ocsiphon', counterTag: 'Clock-Anchor',
+    text: 'On-Reveal: if either player has Overclocked this match, +2 Power and take the Priority Crown next turn. A working enemy Clock-Anchor still decides the order.' }),
   // Token: made by Corrupt-Cache, never in a deck.
   M({ id: 'dead-sector', name: 'DEAD-SECTOR', cost: 1, power: 0, rig: null, tags: ['token'], token: true, copyCap: 1,
     text: 'Corrupted data. 0 Power. FLUSH it (always 1 Bandwidth) to delete it.' }),
@@ -201,6 +234,8 @@ export const FUSES: FuseDef[] = [
     keywords: [], onFuse: 'supernova', text: 'Straight lines only. On-Fuse: IGNITE the tiles in its row and column (enemies\' first), then every enemy on an IGNITED tile gets -(2 + 1 per IGNITED tile) Power, at most -6.' },
   { id: 'phantom-wolf', name: 'PHANTOM-WOLF', pieces: ['fang-tracer', 'volt-step', 'iai-sheath'], power: 9, rig: 'lobo', shape: 'line',
     keywords: [], onFuse: 'phantom', text: 'Straight lines only, diagonals included. Forms on the piece placed or moved last. On-Fuse (once per match): -5 Power to the MARKED enemy (through Shields if PHANTOM-WOLF is ISOLATED), then it blinks to an empty tile and -2 Power to every enemy diagonally next to its new mirrored tile.' },
+  { id: 'fracture-breaker', name: 'FRACTURE-BREAKER', pieces: ['scar-plate', 'intercept-wall', 'glitch-fist'], power: 10, rig: 'crux', shape: 'line',
+    keywords: [], onFuse: 'breaker', text: 'Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(2 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -7.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {
@@ -246,6 +281,12 @@ export const RIGS: Record<RigId, RigDef> = {
     signature: ['fang-tracer', 'volt-step', 'iai-sheath', 'static-cloak', 'cross-fang'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
     counterPlay: 'It hunts one target at a time: crowd your Modules together so its Static-Cloak push and Cross-Fang splash find friends, and keep the MARKED one Shielded. Tick-Lock a sheathed Iai-Sheath to delay it, and AoE and row or column hits still reach a cloaked Module.',
   },
+  crux: {
+    id: 'crux', name: 'CRUX-08', style: 'Kinetic Brawler / Counter-Punch', passiveName: 'Kinetic Fracture',
+    passiveText: 'Each time one of your Modules loses Power (from either side) and survives, gain 1 Kinetic (up to 4; every hit counts). Any Module that survives a hit below its printed Power is FRACTURED until it is back to full. Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER spend Kinetic.',
+    signature: ['scar-plate', 'intercept-wall', 'glitch-fist', 'spite-core', 'rebound-pulse'], openingHand: 4, baseBandwidth: 3, handLimit: 6,
+    counterPlay: 'It wants to be hit: finish Modules off instead of chipping them, and spend Shields on its Scar-Plate targets. Keep your big single hits out of an Intercept-Wall row, Medic-Drone heals away FRACTURED, and EMP-Pulse or Null-Spike shuts the Wall down.',
+  },
 };
 
 /** Modules a player can own and put in a deck (tokens are made during a match). */
@@ -278,6 +319,7 @@ export const PRESETS: Record<RigId, string[]> = {
   zenith: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
   torch: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
   lobo: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
+  crux: ['pulse-1', 'pulse-2', 'pulse-3', 'firewall-wall', 'sync-relay', 'laser-turret', 'giga-core'],
 };
 
 /** Neutral slots a rig's deck has (12 cards in all). */

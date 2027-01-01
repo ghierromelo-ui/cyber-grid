@@ -2713,6 +2713,24 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .fehead.r-lobo{border-color:rgba(77,157,255,.6);box-shadow:0 0 30px rgba(77,157,255,.22)}
 .hs-chip.fe.r-lobo{border-color:rgba(77,157,255,.7)}
 .fereveal.r-lobo .fer-card{border-color:#4d9dff;box-shadow:0 0 60px rgba(77,157,255,.45)}
+/* ── CRUX-08: Fracture Punch ── */
+.bot .cruxfx{opacity:0}
+.bot.act-smash .cruxfx{animation:salv-fx 1.9s linear both}
+.bot.act-smash .cring{transform-box:fill-box;transform-origin:50% 50%;animation:crux-ring 1.9s cubic-bezier(.2,.8,.2,1) both}
+.bot.act-smash .ccrack{stroke-dasharray:100;animation:crux-crack 1.9s ease-out both}
+.bot.act-smash .bbody{animation:zen-recoil 1.9s ease-out both}
+.bot.pose-stand.act-smash .stand{animation:pose-out 1.9s linear both}
+.bot.pose-stand.act-smash .battlepose{animation:pose-in 1.9s linear both}
+.bot.pose-stand.act-smash .swapflash{transform-box:fill-box;transform-origin:50% 50%;animation:swapflash 1.9s ease-out both}
+@keyframes crux-ring{0%,30%{scale:.2;opacity:0}38%{scale:.6;opacity:1}80%{scale:2.2;opacity:.4}100%{scale:2.6;opacity:0}}
+@keyframes crux-crack{0%,34%{stroke-dashoffset:100;opacity:0}40%{opacity:1}60%{stroke-dashoffset:0}85%{opacity:.8}100%{stroke-dashoffset:0;opacity:0}}
+.rigcard.r-crux.on,.dossier.r-crux{--rig:#ff3b5c}
+.ob-bot.r-crux{background:radial-gradient(60% 70% at 50% 60%,rgba(255,59,92,.26),transparent 70%),rgba(4,7,44,.6)}
+.stagehero.r-crux{background:radial-gradient(70% 55% at 50% 38%,rgba(255,59,92,.3),transparent 70%),linear-gradient(180deg,#2a0a14,#0a0612)}
+.bigcard.r-crux{--rc:#ff3b5c}.inspector.r-crux{--rc:#ff3b5c}.bcv.r-crux{--rc:#ff3b5c}
+.fehead.r-crux{border-color:rgba(255,59,92,.6);box-shadow:0 0 30px rgba(255,59,92,.22)}
+.hs-chip.fe.r-crux{border-color:rgba(255,59,92,.7)}
+.fereveal.r-crux .fer-card{border-color:#ff3b5c;box-shadow:0 0 60px rgba(255,59,92,.45)}
 @media (prefers-reduced-motion:reduce){.bot .muzzleglow{animation:none}}
 
 /* ── FLUSH / UNINSTALL / Scrap Charges ── */
@@ -3128,3 +3146,18 @@ button.ptitle{font:inherit;border:0;cursor:pointer;background:rgba(255,216,107,.
 .lobo-chip.sheath{box-shadow:0 0 10px rgba(77,216,255,.55)}
 @media (prefers-reduced-motion:reduce){.mark-ret i{animation:none}}
 @media (max-width:600px){.lobo-chip{font-size:9px;padding:0 5px}.mark-ret b{font-size:8px}}
+/* ── CRUX-08: Kinetic meter, FRACTURED cracks, GLITCH chip ── */
+.scrapm.kin{color:#ff8a9c}.scrapm.kin i{border-color:#ff8a9c}.scrapm.kin i.on{background:#ff3b5c;box-shadow:0 0 6px #ff3b5c}
+.crux-crack{position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:inherit;opacity:.85;mix-blend-mode:screen;
+  background:
+    linear-gradient(118deg,transparent 46%,#ff3b5c 47%,#ffd0d8 47.6%,#ff3b5c 48.4%,transparent 49.5%) 0 0/100% 100% no-repeat,
+    linear-gradient(62deg,transparent 60%,#ff3b5c 60.8%,#ffd0d8 61.2%,transparent 62%) 0 0/100% 100% no-repeat,
+    linear-gradient(160deg,transparent 30%,#ff3b5c 30.7%,transparent 31.6%) 0 0/100% 100% no-repeat;
+  filter:drop-shadow(0 0 3px rgba(255,59,92,.9));animation:crux-crack-pulse 2.4s ease-in-out infinite}
+@keyframes crux-crack-pulse{0%,100%{opacity:.6}50%{opacity:.95}}
+.glitch-chip{position:absolute;top:4px;right:4px;z-index:7;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.04em;color:#e8f6ff;
+  background:repeating-linear-gradient(0deg,rgba(40,10,60,.92) 0 2px,rgba(70,20,110,.92) 2px 4px);border:1px solid #c37bff;text-shadow:1px 0 #ff3b5c,-1px 0 #5ff0ff;
+  animation:glitch-jit 1.6s steps(2) infinite}
+@keyframes glitch-jit{0%,92%,100%{translate:0 0}94%{translate:1px -1px}96%{translate:-1px 1px}}
+@media (max-width:600px){.glitch-chip{font-size:8px;padding:0 4px}}
+@media (prefers-reduced-motion:reduce){.crux-crack,.glitch-chip{animation:none}}

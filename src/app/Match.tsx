@@ -3,7 +3,7 @@ import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
   RIGS, TILES, TUTORIAL_RIVAL, TUTORIAL_STEPS, aiAcceptsOverclock, aiWantsOverclock, answerOverclock, canOverclock, MAX_TURNS, isFinalTurn, lastTurn, canFlush, flushCard, flushCost, canUninstall, uninstallCost, aiFlush, chooseTurn,
-  abortStakes, cardCost, firstToResolve, hiddenFrom, isSheathed, isUntargetable, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
+  abortStakes, cardCost, firstToResolve, hiddenFrom, isSheathed, isUntargetable, isGlitched, GLITCH_FOREVER, MAX_KINETIC, createMatch, disconnect, emptyAdjacent, isLocked, moduleDef, opponent, overclock, playCost, power, powerBreakdown, resolveTurn, scores, unitAt,
   frameState, type Card, type GameEvent, type Loadout, type MatchResult, type MatchState, type Play, type PlayerId, type ReplayAction, type ReplayLog, type RigId, type TileId,
   type TileState,
 } from '../engine';
@@ -68,18 +68,21 @@ function useMeterPop(n: number) {
   }, [n]);
   return pop;
 }
-function Meter({ n, fx, kind }: { n: number; fx?: MeterFx; kind: 'scrap' | 'charge' }) {
+function Meter({ n, fx, kind }: { n: number; fx?: MeterFx; kind: 'scrap' | 'charge' | 'kinetic' }) {
   const pop = useMeterPop(n);
   const scrap = kind === 'scrap';
-  const text = fx?.badge ?? (pop ? `${pop.d > 0 ? '+' : ''}${pop.d} ${scrap ? 'Scrap' : 'Charge'} · ${n}/3` : null);
-  return <span key={pop?.k ?? 0} className={`scrapm ${scrap ? '' : 'zchg'} ${n >= 3 ? 'full' : ''} ${pop ? 'bump' : ''}`} role="img" aria-label={`${scrap ? 'Scrap Charges' : 'Charges'} ${n} of 3`}
-    title={scrap ? `Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one` : `Charges ${n}/3: end a turn with Bandwidth unspent to add one`}>
-    {scrap ? '♻' : '⚡'}{[0, 1, 2].map((k) => <i key={k} className={k < n ? 'on' : ''} />)}
+  const max = kind === 'kinetic' ? MAX_KINETIC : 3;
+  const word = scrap ? 'Scrap' : kind === 'kinetic' ? 'Kinetic' : 'Charge';
+  const text = fx?.badge ?? (pop ? `${pop.d > 0 ? '+' : ''}${pop.d} ${word} · ${n}/${max}` : null);
+  return <span key={pop?.k ?? 0} className={`scrapm ${scrap ? '' : kind === 'kinetic' ? 'kin' : 'zchg'} ${n >= max ? 'full' : ''} ${pop ? 'bump' : ''}`} role="img" aria-label={`${scrap ? 'Scrap Charges' : kind === 'kinetic' ? 'Kinetic' : 'Charges'} ${n} of ${max}`}
+    title={scrap ? `Scrap Charges ${n}/3: each FLUSH or UNINSTALL adds one` : kind === 'kinetic' ? `Kinetic ${n}/${max}: +1 each time one of your Modules loses Power and survives` : `Charges ${n}/3: end a turn with Bandwidth unspent to add one`}>
+    {scrap ? '♻' : kind === 'kinetic' ? '✦' : '⚡'}{Array.from({ length: max }, (_, k) => <i key={k} className={k < n ? 'on' : ''} />)}
     {text && <b className={`meterpop ${pop && pop.d < 0 ? 'down' : ''}`}>{text}</b>}
   </span>;
 }
 const ScrapMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="scrap" />;
 const ChargeMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="charge" />;
+const KineticMeter = ({ n, fx }: { n: number; fx?: MeterFx }) => <Meter n={n} fx={fx} kind="kinetic" />;
 const TILE_TIP = {
   scorched: (st: TileState) => `Scorched by ${st.by}: the next Module placed here gets -1 Power. Fades at the end of next turn.`,
   overcharged: (st: TileState) => `Overcharged by ${st.by}: the next Module placed here gets +1 Power. Fades at the end of next turn.`,
@@ -795,8 +798,8 @@ export function MatchScreen(props: MatchProps) {
     return () => clearTimeout(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback?.idx, ev]);
-  const meterN = (p: PlayerId, k: 'charge' | 'scrapCharges') => (!cutDone && prevView ? prevView : view).players[p][k] ?? 0;
-  const meterFx = (p: PlayerId, _k: 'charge' | 'scrapCharges'): MeterFx | undefined =>
+  const meterN = (p: PlayerId, k: 'charge' | 'scrapCharges' | 'kinetic') => (!cutDone && prevView ? prevView : view).players[p][k] ?? 0;
+  const meterFx = (p: PlayerId, _k: 'charge' | 'scrapCharges' | 'kinetic'): MeterFx | undefined =>
     playback && cutDone && ev?.kind === 'passive' && ev.owner === p && ev.badge && !ev.tiles.length ? { badge: ev.badge } : undefined;
   const ownerAt = (t: TileId) => unitAt(view, t)?.owner ?? (prevView ? unitAt(prevView, t)?.owner : undefined);
   // Acting on its own side (a swap, a self-buff) is a move, not an attack: no red, no "attacks" tag.
@@ -922,7 +925,7 @@ export function MatchScreen(props: MatchProps) {
           <section className="scoreboard" aria-label={`Grid Power. You ${sc.p1}, Rival ${sc.p2}. ${lead}.`}>
             <div className="sb-side p1">
               <Hud rig={props.bot.rig} state={myHud} side="p1" act={!!myAct} label={props.bot.name} />
-              <span className="sb-num"><small>{props.bot.name}</small><span className="sb-tags"><Crown on={prio?.first === 'p1'} why={crownWhy('p1')} /><HeapBtn n={heapN('p1')} who="Your" onOpen={() => setSheet('heap-p1')} /></span><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}</span>
+              <span className="sb-num"><small>{props.bot.name}</small><span className="sb-tags"><Crown on={prio?.first === 'p1'} why={crownWhy('p1')} /><HeapBtn n={heapN('p1')} who="Your" onOpen={() => setSheet('heap-p1')} /></span><b className="score p1"><TickNum v={sc.p1 - pendingSum.p1} lag={tick.span * 0.45} />{scoreDelta.p1 !== 0 && <i key={`d1${playback?.idx}`} className={`sb-delta ${scoreDelta.p1 > 0 ? 'up' : 'down'}`}>{scoreDelta.p1 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p1)}</i>}</b>{me.rig === 'salvage' && <ScrapMeter n={meterN('p1', 'scrapCharges')} fx={meterFx('p1', 'scrapCharges')} />}{me.rig === 'zenith' && <ChargeMeter n={meterN('p1', 'charge')} fx={meterFx('p1', 'charge')} />}{me.rig === 'crux' && <KineticMeter n={meterN('p1', 'kinetic')} fx={meterFx('p1', 'kinetic')} />}</span>
             </div>
             <div className="sb-mid">
               <span className="sb-label"><i aria-hidden="true">⚡</i> Grid Power</span>
@@ -931,7 +934,7 @@ export function MatchScreen(props: MatchProps) {
             </div>
             <div className="sb-side p2">
               <span className="sb-num"><small>Rival · {RIGS[rival.rig].name}</small><span className="sb-tags"><Crown on={prio?.first === 'p2'} why={crownWhy('p2')} /><HeapBtn n={heapN('p2')} who="Rival's" onOpen={() => setSheet('heap-p2')} /></span><b className="score p2"><TickNum v={sc.p2 - pendingSum.p2} lag={tick.span * 0.45} />{scoreDelta.p2 !== 0 && <i key={`d2${playback?.idx}`} className={`sb-delta ${scoreDelta.p2 > 0 ? 'up' : 'down'}`}>{scoreDelta.p2 > 0 ? '+' : '−'}{Math.abs(scoreDelta.p2)}</i>}</b>
-                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={meterN('p2', 'scrapCharges')} fx={meterFx('p2', 'scrapCharges')} />}{rival.rig === 'zenith' && <ChargeMeter n={meterN('p2', 'charge')} fx={meterFx('p2', 'charge')} />}</span>
+                <span className="backs" aria-label={`${rival.hand.length} cards in hand`}>{rival.hand.map((c) => <CardBack key={c.uid} id={rivalBack} className="tiny" />)}</span>{rival.rig === 'salvage' && <ScrapMeter n={meterN('p2', 'scrapCharges')} fx={meterFx('p2', 'scrapCharges')} />}{rival.rig === 'zenith' && <ChargeMeter n={meterN('p2', 'charge')} fx={meterFx('p2', 'charge')} />}{rival.rig === 'crux' && <KineticMeter n={meterN('p2', 'kinetic')} fx={meterFx('p2', 'kinetic')} />}</span>
               <Hud rig={rival.rig} state={rivalHud} side="p2" act={!!rivalAct} label="Rival" />
             </div>
           </section>
@@ -965,6 +968,8 @@ export function MatchScreen(props: MatchProps) {
                     {u && marks.has(u.uid) && <span className={`mark-ret by-${marks.get(u.uid)}`} title={`MARKED by ${marks.get(u.uid) === 'p1' ? 'you' : 'the Rival'}: LOBO-13's Iai-Sheath, PHANTOM-WOLF and Hunt bonus aim here`} aria-hidden="true"><i /><b>MARKED</b></span>}
                     {u && isSheathed(view, u) && <span className={`lobo-chip sheath ${u.owner}`} title="SHEATHED: strikes the MARKED enemy in the Quick step of the next turn">⚔ {u.sheathTurn === view.turn ? 'Strike' : 'Sheathed'}</span>}
                     {u && isUntargetable(view, u) && <span className={`lobo-chip cloak ${u.owner}`} title="UNTARGETABLE: single-target enemy effects skip it until the end of next turn">◌ Cloak</span>}
+                    {u?.fractured && <span className="crux-crack" title="FRACTURED: it survived a hit below its printed Power. Back to full Power clears it." aria-hidden="true" />}
+                    {u && isGlitched(view, u) && <span className={`glitch-chip ${u.owner}`} title={u.glitchUntil! >= GLITCH_FOREVER ? 'GLITCH: its Ongoing effect is off until it leaves the grid' : 'GLITCH: its Ongoing effect is off until the end of next turn'}>⌁ {u.glitchUntil! >= GLITCH_FOREVER ? 'GLITCH' : 'GLITCH 1T'}</span>}
                     {view.tiles[t].state && <span className={`tstate ${view.tiles[t].state!.kind} ${view.tiles[t].state!.owner ?? ''}`} aria-hidden="true">{tileBadge(view.tiles[t].state!)}</span>}
                     {view.tiles[t].state?.kind === 'ignited' && <span className="embers" aria-hidden="true"><i /><i /><i /><i /></span>}
                     {tagOwner && <span key={`wt${playback?.idx}`} className={`whotag ${tagOwner} ${t === atkTile && duel && !friendly ? 'atk' : ''}`}>{tagOwner === 'p1' ? '● ' : '◆ '}{t === atkTile && duel ? (friendly ? (tagOwner === 'p1' ? 'Your move' : "Rival's move") : tagOwner === 'p1' ? 'Your attack' : 'Rival attacks') : ev?.payoff ? (tagOwner === 'p1' ? 'Your combo' : 'Rival combo') : tagOwner === 'p1' ? 'Yours' : 'Rival'}</span>}

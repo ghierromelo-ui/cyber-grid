@@ -15,6 +15,7 @@ import aegisStill from './assets/banners/aegis-banner.webp';
 import aegisStrip from './assets/banners/aegis-strip.webp';
 import strikerStrip from './assets/banners/striker-strip.webp';
 import loboStill from './assets/banners/lobo-banner.webp';
+import cruxStill from './assets/banners/crux-banner.webp';
 
 /** Banner art per spotlit Rig: a still, and a short loop where there is one. A Rig with several banners
  *  lists them in `gallery` (shown as a slow crossfade), plus an eye-line `strip` for the VS screen and
@@ -28,6 +29,7 @@ export const RIG_BANNER: Partial<Record<RigId, RigBanner>> = {
   zenith: { still: zenithStill, strip: zenithStill, action: zenithStill },
   torch: { still: torchHero, gallery: [torchHero, torchPunch, torchEyes], strip: torchEyes, action: torchPunch },
   lobo: { still: loboStill, strip: loboStill, action: loboStill },
+  crux: { still: cruxStill, strip: cruxStill, action: cruxStill },
 };
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;

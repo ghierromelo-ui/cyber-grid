@@ -8,9 +8,9 @@ import { MODULES, PRESETS, type RigId } from '../engine';
 import type { MatchSummary, RewardMode } from './economy';
 
 export type Metric = 'finished' | 'wins' | 'fuses' | 'stasis' | 'detonations' | 'ocWins' | 'offMetaWins' | 'rewinds'
-  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins' | 'torchWins' | 'loboWins'
+  | 'ladderWins' | 'breachWins' | 'bigWins' | 'power' | 'highScore' | 'strikerWins' | 'aegisWins' | 'chronoWins' | 'salvageWins' | 'zenithWins' | 'torchWins' | 'loboWins' | 'cruxWins'
   // Added with the content update: cycling, Rig mechanics, specific Modules and Chain-Fuses, rivals, mastery.
-  | 'flushes' | 'uninstalls' | 'chargeSpent' | 'scrapUsed' | 'ignites' | 'iaiStrikes'
+  | 'flushes' | 'uninstalls' | 'chargeSpent' | 'scrapUsed' | 'ignites' | 'iaiStrikes' | 'kineticSpent'
   | 'rigPlays' | 'cardPlays' | 'fuseHits' | 'beatRig' | 'rigFinished' | 'masteryXp' | 'dailiesClaimed'
   // Mode missions: finish or win in one Battle Hub mode (the mission's `mode`).
   | 'modeFinished' | 'modeWins';
@@ -79,6 +79,10 @@ export const DAILY: MissionDef[] = [
   D('lobo', 'Win a match with LOBO-13', 'loboWins', 1, 50, { needsRig: 'lobo' }),
   D('iai', 'Land 2 Iai-Sheath strikes with LOBO-13', 'iaiStrikes', 2, 50, { needsRig: 'lobo' }),
   D('crossfang', 'Play Cross-Fang twice', 'cardPlays', 2, 40, { card: 'cross-fang', needsRig: 'lobo' }),
+  D('vs-crux', 'Beat a CRUX-08 rival', 'beatRig', 1, 45, { vs: 'crux' }),
+  D('crux', 'Win a match with CRUX-08', 'cruxWins', 1, 50, { needsRig: 'crux' }),
+  D('kinetic', 'Spend 3 Kinetic with CRUX-08', 'kineticSpent', 3, 50, { needsRig: 'crux' }),
+  D('scarplate', 'Play Scar-Plate twice', 'cardPlays', 2, 40, { card: 'scar-plate', needsRig: 'crux' }),
 ];
 /** Weeklies are sized for a week of ten dailies: bigger goals, bigger rewards. */
 export const WEEKLY: MissionDef[] = [
@@ -116,6 +120,10 @@ export const WEEKLY: MissionDef[] = [
   W('lobo', 'Win 5 matches with LOBO-13', 'loboWins', 5, 240, { needsRig: 'lobo' }),
   W('phantom', 'Land PHANTOM-WOLF', 'fuseHits', 1, 240, { fuse: 'phantom-wolf', needsRig: 'lobo' }),
   W('iai8', 'Land 8 Iai-Sheath strikes with LOBO-13', 'iaiStrikes', 8, 220, { needsRig: 'lobo' }),
+  W('vs-crux', 'Beat 3 CRUX-08 rivals', 'beatRig', 3, 200, { vs: 'crux' }),
+  W('crux', 'Win 5 matches with CRUX-08', 'cruxWins', 5, 240, { needsRig: 'crux' }),
+  W('breaker', 'Land FRACTURE-BREAKER', 'fuseHits', 1, 240, { fuse: 'fracture-breaker', needsRig: 'crux' }),
+  W('kinetic12', 'Spend 12 Kinetic with CRUX-08', 'kineticSpent', 12, 220, { needsRig: 'crux' }),
 ];
 /**
  * Mode missions: every day and every week, one per Battle Hub mode (Pulse Ladder, Sandbox Link, Firewall Breach,
@@ -336,12 +344,14 @@ const gain = (m: Metric, x: MatchSummary): number => {
     case 'zenithWins': return x.won && x.rig === 'zenith' ? 1 : 0;
     case 'torchWins': return x.won && x.rig === 'torch' ? 1 : 0;
     case 'loboWins': return x.won && x.rig === 'lobo' ? 1 : 0;
+    case 'cruxWins': return x.won && x.rig === 'crux' ? 1 : 0;
     case 'flushes': return x.flushes ?? 0;
     case 'uninstalls': return x.uninstalls ?? 0;
     case 'chargeSpent': return x.chargeSpent ?? 0;
     case 'scrapUsed': return x.scrapUsed ?? 0;
     case 'ignites': return x.ignites ?? 0;
     case 'iaiStrikes': return x.iaiStrikes ?? 0;
+    case 'kineticSpent': return x.kineticSpent ?? 0;
     case 'dailiesClaimed': return 0; // counted on claim
   }
   return 0;

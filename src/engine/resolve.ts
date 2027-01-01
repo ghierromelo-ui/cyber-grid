@@ -7,11 +7,11 @@ import { adjacent, column, diagonalAdjacent, emptyAdjacent, enemyNeighbours, isL
 import { FUSES, RIGS, fuseDef, moduleDef } from './content';
 import { countPassive, hasPassive } from './passives';
 import { inStasis, isOverclocked, overclockStakes, isQuick, isIndestructible, isUndebuffable, ongoingOf, power, powerBreakdown, printedPower, scores, temporalLinked, tileCounts, unitCost, unitName,
-  crownHolder, firstToResolve, hiddenFrom, isArmedTrap, isImmovable, isIsolated, isUntargetable } from './power';
+  crownHolder, firstToResolve, hiddenFrom, isArmedTrap, isImmovable, isIsolated, isUntargetable, isBeam, isGlitched, printedOngoing } from './power';
 import { rollInt } from './rng';
 import type { Card, FramePlayer, GameEvent, MatchResult, MatchState, Play, PlayerId, QueueEntry, RevealEffect, Stakes, TileId, TileState, TileStateKind, Unit } from './types';
 import { FUSE_SHAPES, LINES, MAX_CHARGE, MAX_SCRAP_CHARGES, MAX_STAKES, REWIND_MARGIN, TILES, HOT_SWAP_POOL, lastTurn,
-  BOUNCE_HAND_LIMIT, CORNERS, TILE_STATE_DELTA, BURN_DAMAGE, MAX_IGNITED } from './types';
+  BOUNCE_HAND_LIMIT, CORNERS, TILE_STATE_DELTA, BURN_DAMAGE, MAX_IGNITED, MAX_KINETIC, GLITCH_FOREVER } from './types';
 import { extinguishTiles, fuseFits, ignitedTiles, isIgnited, lightTile } from './terrain';
 import { bandwidthBonus, canUninstall, drawCards, handLimit, noteCycle, playCost, uninstallCost } from './match';
 
@@ -58,7 +58,8 @@ export interface ResolveOptions {
 }
 const framePlayers = (s: MatchState): Record<PlayerId, FramePlayer> => {
   const f = (p: PlayerId): FramePlayer => ({ scanBoost: !!s.players[p].scanBoost, charge: s.players[p].charge ?? 0, scrapCharges: s.players[p].scrapCharges ?? 0,
-    ...(s.players[p].markUid ? { markUid: s.players[p].markUid, huntBonus: s.players[p].huntBonus ?? 0 } : {}) });
+    ...(s.players[p].markUid ? { markUid: s.players[p].markUid, huntBonus: s.players[p].huntBonus ?? 0 } : {}),
+    ...(s.players[p].rig === 'crux' ? { kinetic: s.players[p].kinetic ?? 0 } : {}) });
   return { p1: f('p1'), p2: f('p2') };
 };
 
@@ -354,10 +355,54 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     emit({ kind: 'info', text: 'Overclock-Decoy is spent', tiles: [d.tile], owner: d.owner, detail: `The Decoy leaves tile ${d.tile} for the discard pile.` });
     return d.uid === target.uid;
   };
-  /** pierce: ignores shields and Hardened Kernel (Overload-Burst). counter: a trap's own hit, which springs no traps. */
+  /** Would this unit still be on the grid after a destruction check? (The FRACTURED and "if it survives" test.) */
+  const survives = (u: Unit) => !!s.units[u.uid] && (isIndestructible(s, u) || isArmedTrap(u) || u.defId === 'dead-packet' || powerBreakdown(s, u, { ignoreOngoingNegatives: true }).total > 0);
+  /** CRUX-08 Kinetic Fracture: one of its Modules lost Power and survived → +1 Kinetic (at most MAX_KINETIC). */
+  const kineticGain = (u: Unit) => {
+    const ps = s.players[u.owner];
+    if (!hasPassive(s, u.owner, 'crux.kinetic') || u.kind !== 'module' || (ps.kinetic ?? 0) >= MAX_KINETIC) return;
+    ps.kinetic = (ps.kinetic ?? 0) + 1;
+    fired(u.owner, 'crux.kinetic');
+    (tel.kinetic ??= { p1: 0, p2: 0 })[u.owner]++;
+    emit({ kind: 'passive', text: `Kinetic Fracture: +1 Kinetic (${ps.kinetic}/${MAX_KINETIC})`, tiles: [u.tile], owner: u.owner, badge: `✦ Kinetic ${ps.kinetic}/${MAX_KINETIC}`,
+      detail: `CRUX-08's passive: ${at(u)} took the hit and is still standing, so ${mine0(u.owner, 'you store', 'Rival stores')} 1 Kinetic (${ps.kinetic} of ${MAX_KINETIC}). Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER spend it.` });
+  };
+  /** A hit aimed at one enemy, or fired by a Beam (what Intercept-Wall can catch). */
+  const SINGLE = new Set<RevealEffect>(['drain', 'virus', 'laser', 'visor', 'flare', 'vent', 'overload', 'iai', 'glitchfist', 'backdraft']);
+  const singleHit = (a: Unit) => {
+    if (a.kind === 'fuse') return fuseDef(a.defId).onFuse === 'paradox';
+    const eff = moduleDef(a.echoOf ?? a.defId).onReveal;
+    return isBeam(a) || (!!eff && SINGLE.has(eff));
+  };
+  let redirecting = false;
+  /** Intercept-Wall: catches the first enemy single-target or Beam hit each turn on another of its owner's Modules in its row. */
+  const intercept = (target: Unit, amount: number, source: string, pierce: boolean): boolean => {
+    const attacker = actorUid ? s.units[actorUid] : undefined;
+    if (redirecting || !attacker || attacker.owner === target.owner || !singleHit(attacker)) return false;
+    const w = unitsOf(s, target.owner).filter((x) => x.uid !== target.uid && ongoingOf(x, s) === 'intercept' && x.interceptTurn !== t && row(x.tile) === row(target.tile))
+      .sort((a, b) => a.tile - b.tile)[0];
+    if (!w) return false;
+    w.interceptTurn = t;
+    (tel.intercepts ??= { p1: 0, p2: 0 })[w.owner]++;
+    const hit = Math.min(-1, amount + 1);
+    emit({ kind: 'info', text: `${unitName(w)} intercepts ${source}`, tiles: [w.tile, target.tile], owner: w.owner, from: w.tile,
+      detail: `${cap(at(w))} throws itself in front of ${at(target)}: the hit lands on the Wall instead, 1 weaker (${hit}). Once per turn.` });
+    redirecting = true;
+    applyDelta(w, hit, `${source} (intercepted)`, pierce);
+    redirecting = false;
+    if (survives(w) && s.units[attacker.uid]) {
+      const [a0, u0] = [actor, actorUid];
+      actor = w.tile; actorUid = w.uid;
+      applyDelta(attacker, -2, unitName(w), false, true);
+      actor = a0; actorUid = u0;
+    }
+    return true;
+  };
+  /** pierce: ignores shields and Hardened Kernel (Overload-Burst, and hits on your own Modules). counter: a trap's or thorn's own hit, which springs no traps and is never redirected. */
   const applyDelta = (target: Unit, amount: number, source: string, pierce = false, counter = false): boolean => {
     if (!s.units[target.uid]) return false;
     if (amount < 0 && !counter && springTrap(target)) return false;
+    if (amount < 0 && !counter && intercept(target, amount, source, pierce)) return false;
     if (amount < 0 && !pierce) {
       if (isUndebuffable(s, target)) {
         emit({ kind: 'blocked', text: `${cap(whose(target))} is shielded`, tiles: [target.tile], owner: target.owner,
@@ -380,9 +425,44 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     }
     const before = power(s, target);
     target.permMods.push({ amount, source, turn: t });
-    const src = `${cap(ownerOf(amount < 0 ? opponent(target.owner) : target.owner))} ${source}`;
-    emit({ kind: amount < 0 ? 'debuff' : 'buff', text: `${source}: ${whose(target)} ${amount > 0 ? '+' : ''}${amount}`, tiles: [target.tile], owner: target.owner,
-      detail: `${src} ${amount < 0 ? 'hits' : 'boosts'} ${at(target)}: ${Math.max(0, before)} → ${Math.max(0, power(s, target))} Power.` });
+    // FRACTURED: a Module that loses Power, survives and ends below its printed Power. Back to full: cleared.
+    const alive = amount < 0 && target.kind === 'module' && survives(target);
+    const cracked = alive && !target.fractured && power(s, target) < printedPower(target);
+    if (cracked) { target.fractured = true; (tel.fractures ??= { p1: 0, p2: 0 })[target.owner]++; }
+    const healed = amount > 0 && target.fractured && power(s, target) >= printedPower(target);
+    if (healed) delete target.fractured;
+    const attacker = actorUid ? s.units[actorUid] : undefined;
+    const src = `${cap(ownerOf(amount < 0 ? (attacker?.owner ?? opponent(target.owner)) : target.owner))} ${source}`;
+    emit({ kind: amount < 0 ? 'debuff' : 'buff', text: `${source}: ${whose(target)} ${amount > 0 ? '+' : ''}${amount}${cracked ? ' · FRACTURED' : ''}`, tiles: [target.tile], owner: target.owner,
+      detail: `${src} ${amount < 0 ? 'hits' : 'boosts'} ${at(target)}: ${Math.max(0, before)} → ${Math.max(0, power(s, target))} Power.${cracked ? ' It survives below its printed Power, so it is FRACTURED.' : ''}${healed ? ' It is back to full Power: no longer FRACTURED.' : ''}` });
+    if (alive) {
+      kineticGain(target);
+      // Spike-Capacitor: an enemy hit it survives → -1 to the attacker, +1 here (at most +2).
+      if (!counter && ongoingOf(target, s) === 'spike' && attacker && attacker.owner !== target.owner && s.units[attacker.uid]) {
+        const [a0, u0] = [actor, actorUid];
+        actor = target.tile; actorUid = target.uid;
+        applyDelta(attacker, -1, unitName(target), false, true);
+        actor = a0; actorUid = u0;
+        const got = target.permMods.filter((m) => m.source === 'Spike-Capacitor').reduce((a, m) => a + m.amount, 0);
+        if (got < 2 && s.units[target.uid]) applyDelta(target, 1, 'Spike-Capacitor');
+      }
+    }
+    return true;
+  };
+  /** GLITCH: Ongoing off until the end of turn `until` (GLITCH_FOREVER: until it leaves the grid). single: a targeted effect (UNTARGETABLE skips it). */
+  const glitch = (e: Unit, until: number, by: string, single = true): boolean => {
+    if (!s.units[e.uid]) return false;
+    if (single && !tgt(e)) { untargetable(e, by, actor ?? e.tile); return false; }
+    if (isUndebuffable(s, e)) {
+      emit({ kind: 'blocked', text: `${cap(whose(e))} is shielded`, tiles: [e.tile], owner: e.owner, detail: `${cap(at(e))} is protected, so ${by}'s GLITCH does nothing to it.` });
+      return false;
+    }
+    if ((e.glitchUntil ?? -1) >= until) return false;
+    e.glitchUntil = until;
+    (tel.glitches ??= { p1: 0, p2: 0 })[opponent(e.owner)]++;
+    const forever = until >= GLITCH_FOREVER;
+    emit({ kind: 'disable', text: `${by} GLITCHES ${whose(e)}${forever ? '' : ' (1T)'}`, tiles: [e.tile], owner: e.owner, badge: forever ? '⌁ GLITCH' : '⌁ GLITCH 1T',
+      detail: `${cap(at(e))} is GLITCHED ${forever ? 'for good: its Ongoing effect stays off until it leaves the grid' : 'until the end of next turn: its Ongoing effect is off until then'}. Power it already gained stays.` });
     return true;
   };
   const applyStasis = (target: Unit, source: Unit) => {
@@ -560,7 +640,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         break;
       case 'emp':
         for (const e of enemyNeighbours(s, u)) {
-          if (e.kind === 'module' && moduleDef(e.defId).ongoing && !e.ongoingDisabled) {
+          if (e.kind === 'module' && printedOngoing(e) && !e.ongoingDisabled) {
             e.ongoingDisabled = true;
             emit({ kind: 'disable', text: `${name} shuts down ${whose(e)}`, tiles: [e.tile], owner: e.owner, detail: `${cap(whose(u))} switches off the Ongoing effect of ${at(e)} for good. Its Power stays.` });
           }
@@ -928,6 +1008,142 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         }
         break;
       }
+      // ── CRUX-08 ──
+      case 'scarplate': {
+        const want = targets.get(u.uid);
+        const pool = adjacent(u.tile).map((x) => unitAt(s, x)).filter((x): x is Unit => !!x && x.owner === u.owner && x.kind === 'module' && power(s, x) >= 2)
+          .sort((a, b) => power(s, b) - power(s, a) || a.tile - b.tile);
+        const x = pool.find((y) => y.tile === want) ?? pool[0];
+        if (!x) { emit({ kind: 'info', text: `${name}: no friend next to it can take a hit`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(at(u))} needs one of ${mine(u.owner, 'your', "Rival's")} Modules next to it with 2 Power or more to brace against.` }); break; }
+        applyDelta(x, -1, name, true);
+        if (survives(x)) applyDelta(u, 2, name);
+        break;
+      }
+      case 'glitchfist': {
+        const mt = mirrorTile(u.tile);
+        const v = mt != null ? unitAt(s, mt) : null;
+        if (!v || v.owner === u.owner) { emit({ kind: 'info', text: `${name}: no enemy across`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(at(u))} has ${mt == null ? 'no mirrored tile (the centre)' : `no enemy on the mirrored tile ${mt}`} to hit.` }); break; }
+        if (!tgt(v)) { untargetable(v, name, u.tile); break; }
+        glitch(v, t + 1, name);
+        const k = Math.min(2, p.kinetic ?? 0);
+        if (!k) { emit({ kind: 'info', text: `${name}: no Kinetic to spend`, tiles: [u.tile], owner: u.owner }); break; }
+        p.kinetic = (p.kinetic ?? 0) - k;
+        (tel.kineticSpent ??= { p1: 0, p2: 0 })[u.owner] += k;
+        emit({ kind: 'info', text: `${name} spends ${k} Kinetic: -${2 * k}`, tiles: [u.tile, v.tile], owner: u.owner,
+          detail: `${cap(whose(u))} spends ${k} Kinetic (${p.kinetic} left) on a -${2 * k} punch (-2 per Kinetic, at most -4) at ${at(v)}.` });
+        applyDelta(v, -2 * k, name);
+        break;
+      }
+      case 'spite': {
+        const n = Math.min(5, Object.values(s.units).filter((x) => x.fractured && x.uid !== u.uid).length);
+        if (n) applyDelta(u, n, name);
+        else emit({ kind: 'info', text: `${name}: nothing FRACTURED to feed on`, tiles: [u.tile], owner: u.owner });
+        const rowUnits = TILES.filter((x) => row(x) === row(u.tile) && x !== u.tile).map((x) => unitAt(s, x)).filter((x): x is Unit => !!x);
+        if (rowUnits.length) emit({ kind: 'info', text: `${name} shakes its row: -1 to all`, tiles: [u.tile, ...rowUnits.map((x) => x.tile)], owner: u.owner,
+          detail: `${cap(at(u))} lashes out at every other Module in row ${row(u.tile) + 1}, friend or foe: -1 Power each.` });
+        for (const x of rowUnits) if (s.units[x.uid]) applyDelta(x, -1, name, x.owner === u.owner);
+        break;
+      }
+      case 'rebound': {
+        const k = p.kinetic ?? 0;
+        if (!k) { emit({ kind: 'info', text: `${name}: no Kinetic to spend`, tiles: [u.tile], owner: u.owner }); break; }
+        p.kinetic = 0;
+        (tel.kineticSpent ??= { p1: 0, p2: 0 })[u.owner] += k;
+        const dmg = Math.min(4, k);
+        const foes = unitsOf(s, opponent(u.owner)).filter((e) => column(e.tile) === column(u.tile)).sort((a, b) => a.tile - b.tile);
+        const cracked = unitsOf(s, u.owner).filter((x) => x.fractured).sort((a, b) => a.tile - b.tile);
+        emit({ kind: 'info', text: `${name} spends ${k} Kinetic`, tiles: [u.tile, ...cracked.map((x) => x.tile), ...foes.map((e) => e.tile)], owner: u.owner,
+          detail: `${cap(whose(u))} releases ${k} Kinetic: ${cracked.length ? `up to +${k} Power to each FRACTURED Module of ${mine(u.owner, 'yours', "Rival's")}` : 'no FRACTURED Module to mend'}${foes.length ? `, and -${dmg} Power to every enemy in column ${column(u.tile) + 1}` : ''}.` });
+        for (const x of cracked) {
+          const heal = Math.min(k, printedPower(x) - power(s, x));
+          if (heal > 0 && s.units[x.uid]) applyDelta(x, heal, name);
+        }
+        for (const e of foes) if (s.units[e.uid]) applyDelta(e, -dmg, name);
+        break;
+      }
+      // ── Neutral Modules v3 ──
+      case 'mimic': {
+        if (p.mimicUsed) { emit({ kind: 'info', text: `${name}: already used this match`, tiles: [u.tile], owner: u.owner }); break; }
+        const NO_COPY = new Set(['fuse-catalyst', 'echo-mimic']);
+        const src = (p.lastPlayed ?? []).filter((id) => {
+          const d = moduleDef(id);
+          return !NO_COPY.has(id) && !!d.ongoing && d.ongoing !== 'hourglass' && d.ongoing !== 'decoy' && !d.tags.includes('fuse');
+        }).sort((a, b) => moduleDef(b).cost - moduleDef(a).cost || a.localeCompare(b))[0];
+        if (!src) { emit({ kind: 'info', text: `${name}: nothing to copy`, tiles: [u.tile], owner: u.owner,
+          detail: `None of the Modules ${mine(u.owner, 'you', 'Rival')} landed last time has an Ongoing effect Echo-Mimic can copy.` }); break; }
+        p.mimicUsed = true;
+        u.mimicOf = src;
+        emit({ kind: 'echo', text: `${moduleDef(u.defId).name} copies ${moduleDef(src).name}`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} takes on the Ongoing effect of ${moduleDef(src).name}: "${moduleDef(src).text}" Its own Power stays ${printedPower(u)}. Once per match.` });
+        break;
+      }
+      case 'nullspike': {
+        const mt = mirrorTile(u.tile);
+        const v = mt != null ? unitAt(s, mt) : null;
+        if (!v || v.owner === u.owner) { emit({ kind: 'info', text: `${name}: no enemy across`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(at(u))} has ${mt == null ? 'no mirrored tile (the centre)' : `no enemy on the mirrored tile ${mt}`} to silence.` }); break; }
+        const live = !!ongoingOf(v, s) && !isGlitched(s, v);
+        if (glitch(v, GLITCH_FOREVER, name) && live) applyDelta(u, 2, name);
+        break;
+      }
+      case 'tuner': {
+        const top = p.deck.slice(0, 3);
+        if (!top.length) { emit({ kind: 'info', text: `${name}: deck is empty`, tiles: [u.tile], owner: u.owner }); break; }
+        const full = p.hand.length >= Math.min(BOUNCE_HAND_LIMIT, handLimit(s, u.owner));
+        const held = new Set([...p.hand.map((c) => c.defId), ...unitsOf(s, u.owner).map((x) => x.defId)]);
+        const own = FUSES.filter((f) => f.rig === p.rig || f.rig === null).flatMap((f) => f.pieces as readonly string[]);
+        const score = (c: Card) => (own.includes(c.defId) && !held.has(c.defId) ? 100 : 0) + moduleDef(c.defId).power * 2 - moduleDef(c.defId).cost;
+        const pick = full ? undefined : top.slice().sort((a, b) => score(b) - score(a) || top.indexOf(a) - top.indexOf(b))[0];
+        p.deck.splice(0, top.length);
+        const rest = top.filter((c) => c !== pick);
+        p.deck.push(...rest);
+        if (pick) p.hand.push(pick);
+        emit({ kind: 'info', text: pick ? `${name} tunes in a card` : `${name}: hand is full`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(whose(u))} looks at the top ${top.length} card${top.length > 1 ? 's' : ''} of ${mine(u.owner, 'your', "Rival's")} deck${pick ? (u.owner === VIEW ? `, draws ${moduleDef(pick.defId).name}` : ', draws one') : ' but the hand is full'}${rest.length ? ` and puts ${rest.length === 1 ? 'the other' : `the other ${rest.length}`} on the bottom` : ''}.` });
+        break;
+      }
+      case 'vector': {
+        const movers = unitsOf(s, u.owner).filter((x) => x.uid !== u.uid && x.kind === 'module' && !inStasis(s, x) && !isImmovable(s, x) && !x.faceDown);
+        const opts = movers.flatMap((x) => diagonalAdjacent(x.tile).filter((d) => !s.tiles[d].unit && s.tiles[d].lockedOnTurn !== t).map((d) => {
+          const iso = adjacent(d).every((y) => y === x.tile || unitAt(s, y)?.owner !== u.owner);
+          return { x, d, iso };
+        })).sort((a, b) => Number(b.iso) - Number(a.iso) || (b.iso ? power(s, b.x) - power(s, a.x) : power(s, a.x) - power(s, b.x)) || a.x.tile - b.x.tile || a.d - b.d);
+        const o = opts[0];
+        if (!o) { emit({ kind: 'info', text: `${name}: nothing can move`, tiles: [u.tile], owner: u.owner,
+          detail: `None of ${mine(u.owner, 'your', "Rival's")} other Modules can move to an empty diagonal tile.` }); break; }
+        const from = o.x.tile;
+        move(o.x, o.d, u.owner);
+        emit({ kind: 'move', text: `${name} shifts ${shown(o.x)} ${from} → ${o.d}`, tiles: [from, o.d], owner: u.owner, from: u.tile,
+          detail: `${cap(whose(u))} moves ${shown(o.x)} diagonally from tile ${from} to tile ${o.d}${isIsolated(s, o.x) ? ', where it stands ISOLATED' : ''}.` });
+        if (isIsolated(s, o.x) && p.vectorTurn !== t) { p.vectorTurn = t; applyDelta(o.x, 1, `${name} (ISOLATED)`); }
+        break;
+      }
+      case 'medic': {
+        const x = adjacent(u.tile).map((y) => unitAt(s, y)).filter((y): y is Unit => !!y && y.owner === u.owner && y.kind === 'module' && power(s, y) < printedPower(y))
+          .sort((a, b) => (printedPower(b) - power(s, b)) - (printedPower(a) - power(s, a)) || a.tile - b.tile)[0];
+        if (!x) { emit({ kind: 'info', text: `${name}: nobody next to it needs repairs`, tiles: [u.tile], owner: u.owner }); break; }
+        const wasCracked = !!x.fractured;
+        applyDelta(x, Math.min(2, printedPower(x) - power(s, x)), name);
+        if (wasCracked || isIgnited(s, x.tile)) {
+          x.shield = (x.shield ?? 0) + 1;
+          emit({ kind: 'shield', text: `${name}: +1 Shield`, tiles: [x.tile], owner: u.owner,
+            detail: `${cap(at(x))} ${wasCracked ? 'was FRACTURED' : 'stands in the fire'}, so ${whose(u)} also gives it a Shield (it blocks the next enemy debuff or Stasis).` });
+        }
+        break;
+      }
+      case 'ocsiphon': {
+        if (!isOverclocked(s)) { emit({ kind: 'info', text: `${name}: nobody has Overclocked`, tiles: [u.tile], owner: u.owner,
+          detail: `${cap(at(u))} only pays out once the stakes have been Overclocked this match.` }); break; }
+        applyDelta(u, 2, name);
+        if (t < lastTurn(s)) {
+          p.crownTurn = t + 1;
+          emit({ kind: 'priority', text: `${name}: ${mine(u.owner, 'you take', 'Rival takes')} the Priority Crown next turn`, tiles: [u.tile], owner: u.owner,
+            detail: `${cap(whose(u))} cashes in the raised stakes: ${mine(u.owner, 'you hold', 'Rival holds')} the Priority Crown next turn whatever the board Power. A working enemy Clock-Anchor still decides the order.` });
+        }
+        break;
+      }
       case 'overload': {
         const v = crosshair(s, u.tile, u.owner).filter(tgt)[0];
         if (!v) { emit({ kind: 'info', text: `${name}: no enemy in its row or column`, tiles: [u.tile], owner: u.owner }); break; }
@@ -1032,17 +1248,27 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   }
 
   // ── 3. Chain-Fuses (snapshot: find all, place all, then fire all) ──
-  const fusions: { p: PlayerId; fuseId: string; line: [TileId, TileId, TileId] }[] = [];
+  const fusions: { p: PlayerId; fuseId: string; line: [TileId, TileId, TileId]; cat?: string }[] = [];
   for (const p of PLAYERS) {
     const used = new Set<string>();
     for (const line of FUSE_SHAPES) {
       const us = line.map((tt) => unitAt(s, tt));
       if (us.some((x) => !x || x.owner !== p || x.kind !== 'module' || used.has(x.uid) || x.echoed || x.echoOf || inStasis(s, x))) continue;
       const ids = us.map((x) => x!.defId).sort().join();
-      const f = FUSES.find((fd) => [...fd.pieces].sort().join() === ids && fuseFits(fd, line));
+      let f = FUSES.find((fd) => [...fd.pieces].sort().join() === ids && fuseFits(fd, line));
+      let cat: string | undefined;
+      // Fuse-Catalyst: one live Catalyst stands in for the missing piece; the other two must be real, different pieces.
+      if (!f) {
+        const cats = us.filter((x) => ongoingOf(x!, s) === 'catalyst');
+        const real = us.filter((x) => x!.defId !== 'fuse-catalyst').map((x) => x!.defId);
+        if (cats.length === 1 && real.length === 2 && real[0] !== real[1]) {
+          f = FUSES.find((fd) => fuseFits(fd, line) && real.every((r) => (fd.pieces as readonly string[]).includes(r)));
+          if (f) cat = (f.pieces as readonly string[]).find((x) => !real.includes(x));
+        }
+      }
       if (!f) continue;
       us.forEach((x) => used.add(x!.uid));
-      fusions.push({ p, fuseId: f.id, line });
+      fusions.push({ p, fuseId: f.id, line, cat });
     }
   }
   const fused: Unit[] = [];
@@ -1059,7 +1285,7 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
     fused.push(fu);
     const fd = fuseDef(fz.fuseId);
     emit({ kind: 'fuse', text: `${does(fz.p, 'fuse')} ${fd.name}!`, tiles: [...fz.line], owner: fz.p, fuseId: fz.fuseId,
-      detail: `${fd.pieces.map((x) => moduleDef(x).name).join(', ')} line up on tiles ${fz.line.join('-')} and merge into ${fd.name} (${fd.power} Power) on tile ${mid}. The other two tiles are freed. ${fd.text}` });
+      detail: `${fd.pieces.map((x) => moduleDef(x).name).join(', ')} line up on tiles ${fz.line.join('-')}${fz.cat ? ` (Fuse-Catalyst stands in for ${moduleDef(fz.cat).name})` : ''} and merge into ${fd.name} (${fd.power} Power) on tile ${mid}. The other two tiles are freed. ${fd.text}` });
     tel.fuses[fz.p]++;
     (tel.fused ??= { p1: [], p2: [] })[fz.p].push(fz.fuseId);
   }
@@ -1161,6 +1387,24 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         emit({ kind: 'info', text: hits.length ? `PHANTOM-WOLF slashes tiles ${diagonalAdjacent(mt).join(', ')}: -2` : 'PHANTOM-WOLF: no enemy in the cross', tiles: [fu.tile, ...hits.map((e) => e.tile)], owner: fu.owner,
           detail: `From tile ${fu.tile}, PHANTOM-WOLF cuts across the tiles diagonally next to tile ${mt}${hits.length ? ': every enemy there gets -2 Power' : ', but no enemy stands there'}.` });
         for (const e of hits) if (s.units[e.uid]) applyDelta(e, -2, 'PHANTOM-WOLF');
+      });
+    } else if (fd.onFuse === 'breaker') {
+      fuseActions.push(() => {
+        const ps = s.players[fu.owner];
+        if (ps.breakerUsed) { emit({ kind: 'info', text: 'FRACTURE-BREAKER already fired this match', tiles: [fu.tile], owner: fu.owner }); return; }
+        ps.breakerUsed = true;
+        const foe = opponent(fu.owner);
+        for (const e of unitsOf(s, foe).filter((x) => printedOngoing(x) && !x.ongoingDisabled).sort((a, b) => a.tile - b.tile)) glitch(e, t + 1, 'FRACTURE-BREAKER', false);
+        const k = ps.kinetic ?? 0;
+        ps.kinetic = 0;
+        (tel.kineticSpent ??= { p1: 0, p2: 0 })[fu.owner] += k;
+        const cracked = unitsOf(s, fu.owner).filter((x) => x.fractured).length;
+        const dmg = Math.min(7, 2 + k + cracked);
+        const across = row(mirrorTile(fu.tile) ?? fu.tile);
+        const victims = unitsOf(s, foe).filter((e) => row(e.tile) === across).sort((a, b) => a.tile - b.tile);
+        emit({ kind: 'info', text: `FRACTURE-BREAKER spends ${k} Kinetic: -${dmg} to the row across`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
+          detail: `FRACTURE-BREAKER spends ${k} Kinetic and counts ${cracked} FRACTURED Module${cracked === 1 ? '' : 's'} of ${mine(fu.owner, 'yours', "Rival's")}: every enemy in row ${across + 1} gets -${dmg} Power (2 + 1 per Kinetic + 1 per FRACTURED, at most -7)${victims.length ? '' : ', but the row is empty'}.` });
+        for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'FRACTURE-BREAKER');
       });
     } else if (fd.onFuse === 'paradox') {
       fuseActions.push(() => {
@@ -1308,6 +1552,13 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
   for (const tile of Object.values(s.tiles)) if (tile.state && tile.state.kind !== 'ignited' && tile.state.until <= t) delete tile.state;
   delete s.ashPending;
   for (const p of PLAYERS) s.players[p].lastPlaced = placed.filter((u) => u.owner === p).sort((a, b) => a.tile - b.tile).map((u) => u.defId);
+  // Echo-Mimic reads the Modules landed on the latest turn that landed any (Echo-Mimic itself aside).
+  for (const p of PLAYERS) { const l = s.players[p].lastPlaced!.filter((id) => id !== 'echo-mimic'); if (l.length) s.players[p].lastPlayed = l; }
+  for (const u of Object.values(s.units)) {
+    // FRACTURED clears once the Module is back to its printed Power (auras count); a spent temporary GLITCH is dropped.
+    if (u.fractured && power(s, u) >= printedPower(u)) delete u.fractured;
+    if (u.glitchUntil != null && u.glitchUntil <= t) delete u.glitchUntil;
+  }
   for (const tile of Object.values(s.tiles)) if (tile.lockedOnTurn !== null && tile.lockedOnTurn <= t) tile.lockedOnTurn = null;
   if (t >= lastTurn(s)) {
     // Announce the Power-based passives that count at the final scan.

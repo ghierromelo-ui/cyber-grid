@@ -15,7 +15,8 @@ import { CENTER, MIN_BOUNCE_COST } from './types';
 
 export function unitName(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).name;
-  return u.echoOf ? `${moduleDef(u.defId).name} (${moduleDef(u.echoOf).name})` : moduleDef(u.defId).name;
+  const copy = u.echoOf ?? u.mimicOf;
+  return copy ? `${moduleDef(u.defId).name} (${moduleDef(copy).name})` : moduleDef(u.defId).name;
 }
 export function printedPower(u: Unit) {
   if (isFuseId(u.defId)) return fuseDef(u.defId).power;
@@ -33,11 +34,16 @@ const tagsOf = (u: Unit): Tag[] => mdef(u)?.tags ?? [];
 /** Stasis lasts while the match turn is at or before stasisUntil. */
 export const inStasis = (s: MatchState, u: Unit) => u.stasisUntil != null && s.turn <= u.stasisUntil;
 
-/** Is this unit's Ongoing effect live? (EMP turns it off for good; Stasis for a while.) */
+/** GLITCH: Ongoing off while the match turn is at or before glitchUntil (Null-Spike's lasts until it leaves the grid). */
+export const isGlitched = (s: Pick<MatchState, 'turn'>, u: Unit) => u.glitchUntil != null && s.turn <= u.glitchUntil;
+/** The Ongoing a Module prints, or the one Echo-Mimic copied (whether or not it is switched off right now). */
+export const printedOngoing = (u: Unit) => (u.kind === 'module' ? (u.mimicOf ? moduleDef(u.mimicOf).ongoing : moduleDef(u.defId).ongoing) : undefined);
+
+/** Is this unit's Ongoing effect live? (EMP turns it off for good; Stasis and GLITCH for a while.) */
 export function ongoingOf(u: Unit, s?: MatchState) {
   const d = mdef(u);
-  if (!d || u.ongoingDisabled || (s && inStasis(s, u))) return undefined;
-  return d.ongoing;
+  if (!d || u.ongoingDisabled || (s && (inStasis(s, u) || isGlitched(s, u)))) return undefined;
+  return u.mimicOf ? moduleDef(u.mimicOf).ongoing : d.ongoing;
 }
 
 /** Quick: its On-Reveal resolves before standard ones (printed, or next to a live Haste-Bus). */
@@ -89,6 +95,9 @@ export function priorityCoin(s: MatchState): PlayerId {
 }
 /** Priority Crown for the coming turn: the higher total board Power; Turn 1 and ties go to the seeded coin. */
 export function crownHolder(s: MatchState): PlayerId {
+  // Overclock-Siphon: a player who seized the Crown for this turn holds it (both did: the normal rule).
+  const seized = (['p1', 'p2'] as PlayerId[]).filter((p) => s.players[p].crownTurn === s.turn);
+  if (seized.length === 1) return seized[0];
   const sc = scores(s);
   if (s.turn <= 1 || sc.p1 === sc.p2) return priorityCoin(s);
   return sc.p1 > sc.p2 ? 'p1' : 'p2';

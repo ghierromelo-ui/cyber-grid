@@ -38,7 +38,7 @@ export interface ShopItem {
 }
 
 const skin = (rig: RigId, id: string, name: string, desc: string, look: string, cred: number, rarity: ShopRarity = 'rare'): ShopItem => ({
-  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' || rig === 'salvage' || rig === 'zenith' || rig === 'torch' || rig === 'lobo' ? [`rig-${rig}`] : undefined,
+  id, name, category: 'skin', desc, price: { cred }, slot: `skin:${rig}`, rig, look, rarity, requires: rig === 'chrono' || rig === 'salvage' || rig === 'zenith' || rig === 'torch' || rig === 'lobo' || rig === 'crux' ? [`rig-${rig}`] : undefined,
 });
 const emblem = (id: string, name: string, look: string, cred: number, rarity: ShopRarity = 'common'): ShopItem => ({
   id, name, category: 'profile', slot: 'emblem', look, price: { cred }, rarity, desc: 'Shown next to your handle and in the VS screen.',
@@ -55,6 +55,8 @@ export const CATALOG: ShopItem[] = [
     desc: 'Wildfire Rig: sets tiles on fire that burn Rival Modules every turn, walks through its own flames, and the SUPERNOVA-DRIVE fuse. Earned with Cred only.' },
   { id: 'rig-lobo', name: 'LOBO-13', category: 'rig', rig: 'lobo', price: { cred: 1500 }, rarity: 'legendary',
     desc: 'Hunter Rig: MARKS the strongest Rival, strikes it from anywhere with a sheathed blade, cloaks when it stands alone, and the PHANTOM-WOLF fuse. Earned with Cred only.' },
+  { id: 'rig-crux', name: 'CRUX-08', category: 'rig', rig: 'crux', price: { cred: 1500 }, rarity: 'legendary',
+    desc: 'Kinetic Rig: turns every hit it survives into Kinetic, GLITCHES enemy Ongoings, catches shots with Intercept-Wall, and the FRACTURE-BREAKER fuse. Earned with Cred only.' },
 
   skin('striker', 'skin-striker-crimson', 'Crimson Overdrive', 'Red-hot chassis glow for STRIKER-01.', 'hue-rotate(165deg) saturate(1.25)', 240),
   skin('striker', 'skin-striker-solar', 'Solar Gold', 'Gold plating and amber visor for STRIKER-01.', 'hue-rotate(205deg) saturate(1.4) brightness(1.08)', 240),
@@ -73,6 +75,8 @@ export const CATALOG: ShopItem[] = [
   skin('torch', 'skin-torch-bluefire', 'Blue Flame', 'Cobalt armour and a white-blue blaze for TORCH-23.', 'hue-rotate(195deg) saturate(1.3)', 240),
   skin('lobo', 'skin-lobo-crimson', 'Crimson Fang', 'Blood-red cloak lining and a red-lit mask for LOBO-13.', 'hue-rotate(150deg) saturate(1.3)', 240),
   skin('lobo', 'skin-lobo-ghost', 'White Ghost', 'Pale armour and a frost-white storm cloak for LOBO-13.', 'saturate(.3) brightness(1.15) contrast(1.05)', 280),
+  skin('crux', 'skin-crux-cobalt', 'Cobalt Fracture', 'Blue-lit cracks and a steel-blue cape for CRUX-08.', 'hue-rotate(210deg) saturate(1.2)', 240),
+  skin('crux', 'skin-crux-gold', 'Gilded Scar', 'Gold-lit cracks and a bronze cape for CRUX-08.', 'hue-rotate(40deg) saturate(1.4) brightness(1.08)', 280),
   skin('torch', 'skin-torch-obsidian', 'Obsidian Ash', 'Charred black armour with embers for TORCH-23.', 'grayscale(.75) brightness(.8) contrast(1.3)', 280),
   skin('zenith', 'skin-zenith-stealth', 'Stealth Ops', 'Matte grey armour with a dim visor for ZENITH-05.', 'grayscale(.85) brightness(.85) contrast(1.2)', 280),
   skin('chrono', 'skin-chrono-void', 'Void Dial', 'Near-black chassis with a starlit core for CHRONO-07.', 'brightness(.7) contrast(1.4) saturate(1.3)', 320, 'epic'),
@@ -125,6 +129,7 @@ export const CATALOG: ShopItem[] = [
   { id: 'back-salvage', name: 'Scrap Yard', category: 'cardback', slot: 'cardback', look: 'back-salvage', price: { cred: 180 }, rarity: 'rare', desc: 'Hazard chevrons in SALVAGE-04 pink.' },
   { id: 'back-zenith', name: 'Visor Flare', category: 'cardback', slot: 'cardback', look: 'back-zenith', price: { cred: 180 }, rarity: 'rare', desc: 'Red beams on black and gold, for ZENITH-05.' },
   { id: 'back-lobo', name: 'Moon Fang', category: 'cardback', slot: 'cardback', look: 'back-lobo', price: { cred: 180 }, rarity: 'rare', desc: 'A cyan katana slash on midnight blue, for LOBO-13.' },
+  { id: 'back-crux', name: 'Fault Line', category: 'cardback', slot: 'cardback', look: 'back-crux', price: { cred: 180 }, rarity: 'rare', desc: 'Crimson cracks across dark steel plate, for CRUX-08.' },
   { id: 'back-torch', name: 'Wildfire', category: 'cardback', slot: 'cardback', look: 'back-torch', price: { cred: 180 }, rarity: 'rare', desc: 'Flame rays on black and crimson, for TORCH-23.' },
   { id: 'back-ember', name: 'Ember Core', category: 'cardback', slot: 'cardback', look: 'back-ember', price: { cred: 240 }, rarity: 'epic', desc: 'Molten rays around a burning core.' },
   { id: 'back-signal', name: 'Deep Signal', category: 'cardback', slot: 'cardback', look: 'back-signal', price: { cred: 400 }, rarity: 'legendary', desc: 'A starfield with a slow neon shimmer.' },

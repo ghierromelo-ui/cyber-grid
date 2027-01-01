@@ -29,6 +29,10 @@ import loboStand from './assets/lobo-stand.webp';
 import loboFight from './assets/lobo-fight.webp';
 import loboWin from './assets/lobo-win.webp';
 import loboLose from './assets/lobo-lose.webp';
+import cruxStand from './assets/crux-stand.webp';
+import cruxFight from './assets/crux-fight.webp';
+import cruxWin from './assets/crux-win.webp';
+import cruxLose from './assets/crux-lose.webp';
 import { RIG_COLOR } from './rigInfo';
 import { useRemapped } from './remap';
 import { SOLAR_PRIME, VISORS } from './cosmetics';
@@ -324,7 +328,32 @@ function Lobo({ k, pose }: { k: Kit; pose: Pose }) {
   );
 }
 
-export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | 'flame' | 'iai' | null;
+// ── CRUX-08: the player's own character art ──
+// Silver-haired kinetic brawler behind a cracked tower shield. Battle pose: shield forward, crimson-charged fist thrown to the right.
+const CRUX_BOX = { x: 14, y: -12, width: 132, height: 176 };
+function Crux({ k, pose }: { k: Kit; pose: Pose }) {
+  return (
+    <>
+      <ellipse className="aura" cx={80} cy={92} rx={70} ry={64} fill={`url(#${k.u}r)`} />
+      {pose === 'lose' && <image className="art defeat" href={cruxLose} {...CRUX_BOX} />}
+      {pose === 'win' && <image className="art victory" href={cruxWin} {...CRUX_BOX} />}
+      {pose === 'stand' && <image className="art stand" href={cruxStand} {...CRUX_BOX} />}
+      <g className="battlepose">
+        <image className="art" href={cruxFight} {...CRUX_BOX} />
+        <circle className="muzzleglow" cx={122} cy={58} r={6} fill="#ffc2cc" opacity={0.8} filter={k.glow} />
+      </g>
+      {pose === 'stand' && <ellipse className="swapflash" cx={80} cy={80} rx={80} ry={90} fill={`url(#${k.u}w)`} />}
+      {/* signature move: Fracture Punch, a crimson shock ring off the fist and cracks racing out */}
+      <g className="cruxfx" aria-hidden="true">
+        <circle className="cring" cx={122} cy={58} r={20} stroke="#ff3b5c" strokeWidth={6} fill="none" filter={k.glow} />
+        <circle className="cring core" cx={122} cy={58} r={20} stroke="#fff" strokeWidth={2} fill="none" />
+        <path className="ccrack" d="M122 58 L140 40 L152 44 M122 58 L150 66 L160 60 M122 58 L132 84 L126 98 M122 58 L108 36" pathLength={100} stroke="#ff8a9c" strokeWidth={2.4} strokeLinecap="round" fill="none" filter={k.glow} />
+      </g>
+    </>
+  );
+}
+
+export type BotAction = 'fire' | 'draw' | 'warp' | 'scrap' | 'beam' | 'flame' | 'iai' | 'smash' | null;
 /** 'stand' shows a rig's at-rest art where one exists (STRIKER: blade off); the draw move swaps to battle pose. */
 export type Pose = 'battle' | 'stand' | 'hero' | 'win' | 'lose';
 
@@ -342,7 +371,7 @@ export function Bot({ rig, color: c, mood, size = 120, flip = false, label, acti
       <ellipse className="bshadow" cx="80" cy="160" rx="46" ry="5" fill="#02041c" opacity=".55" />
       {aura === 'solar-prime' && <SolarAura uid={uid} />}
       <g className="bbody">
-        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : rig === 'torch' ? <Torch k={k} pose={p} /> : rig === 'lobo' ? <Lobo k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
+        {rig === 'striker' ? <BladeFrame k={k} color={color} pose={p} palette={palette} visor={visor} /> : rig === 'aegis' ? <GunnerFrame k={k} color={color} pose={p} /> : rig === 'chrono' ? <Chrono k={k} color={color} pose={p} /> : rig === 'zenith' ? <Zenith k={k} pose={p} /> : rig === 'torch' ? <Torch k={k} pose={p} /> : rig === 'lobo' ? <Lobo k={k} pose={p} /> : rig === 'crux' ? <Crux k={k} pose={p} /> : <Salvage k={k} color={color} pose={p} />}
       </g>
       {up && (
         <g className="sparks" fill={k.E} filter={k.glow}><path d="M10 30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" /><path d="M146 14 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" /></g>

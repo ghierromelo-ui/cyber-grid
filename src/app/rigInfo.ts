@@ -3,11 +3,11 @@ import { FUSES, KERNEL_TILES, RIGS, type RigId, type TileId } from '../engine';
 import type { Sfx } from './audio';
 
 /** Each Rig's signature move: the bot animation and its sound. */
-export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam', torch: 'flame', lobo: 'iai' } as const satisfies Record<RigId, string>;
-export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire', torch: 'fire', lobo: 'slash' };
+export const SIG_ACTION = { striker: 'draw', aegis: 'fire', chrono: 'warp', salvage: 'scrap', zenith: 'beam', torch: 'flame', lobo: 'iai', crux: 'smash' } as const satisfies Record<RigId, string>;
+export const SIG_SFX: Record<RigId, Sfx> = { striker: 'slash', aegis: 'fire', chrono: 'freeze', salvage: 'fire', zenith: 'fire', torch: 'fire', lobo: 'slash', crux: 'slash' };
 
 /** Each frame's energy colour (aura, glow, shots). The rival is always pink. */
-export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d', torch: '#ff6a1f', lobo: '#4d9dff' };
+export const RIG_COLOR: Record<RigId, string> = { striker: '#7cc8ff', aegis: '#5ff0ff', chrono: '#c3a6ff', salvage: '#ff6ad5', zenith: '#ffb43d', torch: '#ff6a1f', lobo: '#4d9dff', crux: '#ff3b5c' };
 export const RIVAL_COLOR = '#ff3f86';
 
 export interface RigInfo {
@@ -126,6 +126,23 @@ export const RIG_INFO: Record<RigId, RigInfo> = {
       'Fang-Tracer, Volt-Step and Iai-Sheath in a straight line, diagonals included, chain into PHANTOM-WOLF: -5 to the MARKED enemy, a blink, and a cross-shaped slash.',
     ],
     rivalLines: ['You are already marked.', 'One draw. One cut.'],
+  },
+  crux: {
+    title: 'Kinetic Brawler',
+    bio: 'Silver-haired bruiser behind a cracked tower shield, crimson energy leaking from every scar. Every hit it survives is stored, and it gives all of it back.',
+    move: 'Fracture Punch',
+    moveText: 'Throws its crimson-charged fist: a shock ring bursts off the knuckles and cracks race across the air. Your bot strikes whenever you win a collision, land a Chain-Fuse or break a rival Module.',
+    ratings: [['Power', 4], ['Defense', 4], ['Control', 3], ['Combo', 3]],
+    passiveTiles: [4, 5, 6],
+    tips: [
+      'Each time one of your Modules loses Power and survives, you gain 1 Kinetic (up to 4). Hits from your own cards count too.',
+      'A Module that survives a hit below its printed Power is FRACTURED (crimson cracks) until it is back to full. Spite-Core grows with every FRACTURED Module on the grid.',
+      'Scar-Plate hits your strongest neighbour for 1 on purpose: +1 Kinetic, and +2 Power on the Plate.',
+      'Intercept-Wall takes the first single-target or Beam hit on its row each turn, and hits back for 2 if it survives.',
+      'Glitch-Fist silences the Module across from it (GLITCH) and spends Kinetic for a bigger punch. Rebound-Pulse spends all of it to mend your FRACTURED Modules and hit its column.',
+      'Scar-Plate, Intercept-Wall and Glitch-Fist in a straight line chain into FRACTURE-BREAKER: GLITCH on every enemy Ongoing and a huge hit on the row across.',
+    ],
+    rivalLines: ['Hit me. I dare you.', 'Every crack makes me stronger.'],
   },
 };
 

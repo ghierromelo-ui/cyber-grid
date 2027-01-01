@@ -1,0 +1,432 @@
+{
+  "$comment": "Generated from src/engine/content.ts by npm run crux-json. Do not edit by hand.",
+  "schemaVersion": "2.3.0",
+  "statuses": {
+    "FRACTURED": {
+      "appliedWhen": "MODULE_LOSES_POWER_ANY_SOURCE_SURVIVES_AND_BELOW_BASE_POWER",
+      "notAppliedIf": "SHIELD_ABSORBED_HIT",
+      "survivesAt": 1,
+      "clearedWhen": "POWER_AT_OR_ABOVE_BASE_POWER",
+      "ui": "CRIMSON_CRACK_OVERLAY"
+    },
+    "GLITCH": {
+      "disables": [
+        "ONGOING_TEXT",
+        "ONGOING_AURA",
+        "ONGOING_REDIRECT",
+        "ONGOING_PRIORITY",
+        "FUSE_WILDCARD"
+      ],
+      "keeps": [
+        "RESOLVED_ON_REVEAL_BUFFS",
+        "STATIC_GAINS"
+      ],
+      "temporary": {
+        "durationTurns": 1,
+        "expiresAt": "END_OF_NEXT_TURN",
+        "badge": "1T",
+        "appliedBy": [
+          "glitch-fist",
+          "fracture-breaker"
+        ]
+      },
+      "permanent": {
+        "durationTurns": -1,
+        "glitchUntil": 9999,
+        "clearsOn": [
+          "BOUNCE",
+          "UNINSTALL",
+          "DESTROYED"
+        ],
+        "appliedBy": [
+          "null-spike"
+        ]
+      },
+      "recalc": "SINGLE_PASS_ONGOING"
+    }
+  },
+  "resources": {
+    "KINETIC": {
+      "rig": "CRUX-08",
+      "min": 0,
+      "max": 4,
+      "resetsAt": "NEVER",
+      "spentBy": [
+        "glitch-fist",
+        "rebound-pulse",
+        "fracture-breaker"
+      ]
+    }
+  },
+  "rigs": [
+    {
+      "id": "CRUX-08",
+      "name": "CRUX-08",
+      "archetype": "Kinetic Brawler / Counter-Punch",
+      "stats": {
+        "hp": 100,
+        "handLimit": 6,
+        "baseEnergyPerTurn": 3
+      },
+      "unlock": "EARNED_CRED",
+      "passive": {
+        "id": "KINETIC_FRACTURE",
+        "name": "Kinetic Fracture",
+        "effects": [
+          {
+            "type": "GAIN_KINETIC_ON_SURVIVED_LOSS",
+            "trigger": "FRIENDLY_MODULE_LOSES_POWER_FROM_EITHER_PLAYER_AND_SURVIVES",
+            "perTrigger": 1,
+            "max": 4,
+            "multiHitCountsPerHit": true,
+            "shieldBlockedHitsCount": false,
+            "tagsFractured": true
+          }
+        ],
+        "text": "Each time one of your Modules loses Power (from either side) and survives, gain 1 Kinetic (up to 4; every hit counts). Any Module that survives a hit below its printed Power is FRACTURED until it is back to full. Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER spend Kinetic."
+      }
+    }
+  ],
+  "rigModules": [
+    {
+      "id": "SCAR-PLATE",
+      "name": "Scar-Plate",
+      "rigId": "CRUX-08",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Kinetic",
+        "Guard"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SELF_DAMAGE_ALLY_THEN_BUFF_SELF",
+        "targetScope": "FRIENDLY_ORTHOGONAL_HIGHEST_POWER",
+        "minTargetPower": 2,
+        "allyDamage": 1,
+        "ignoresOwnShields": true,
+        "selfPowerGainIfAllySurvives": 2,
+        "kineticFromEffect": 0,
+        "kineticViaPassive": 1
+      },
+      "text": "On-Reveal: -1 Power to your strongest Module next to it. If that Module survives, +2 Power here."
+    },
+    {
+      "id": "INTERCEPT-WALL",
+      "name": "Intercept-Wall",
+      "rigId": "CRUX-08",
+      "cost": 2,
+      "basePower": 3,
+      "tags": [
+        "Kinetic",
+        "Intercept"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "REDIRECT_HIT_IN_ROW",
+        "triggerScope": "ENEMY_SINGLE_TARGET_OR_BEAM_HIT_ON_OTHER_FRIENDLY_SAME_ROW",
+        "damageReduction": 1,
+        "minDamage": 1,
+        "counterDamageIfSurvives": 2,
+        "maxTriggersPerTurn": 1,
+        "maxRedirectsPerBeamInstance": 1,
+        "disabledBy": [
+          "GLITCH",
+          "EMP",
+          "STASIS"
+        ]
+      },
+      "text": "Ongoing: the first enemy single-target or Beam hit each turn on another of your Modules in its row hits this instead, 1 weaker (at least 1). If it survives, the attacker gets -2 Power."
+    },
+    {
+      "id": "GLITCH-FIST",
+      "name": "Glitch-Fist",
+      "rigId": "CRUX-08",
+      "cost": 2,
+      "basePower": 3,
+      "tags": [
+        "Kinetic",
+        "Glitch"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "GLITCH_AND_SPEND_KINETIC",
+        "targetScope": "ENEMY_DIRECTLY_ACROSS",
+        "applyStatus": "GLITCH",
+        "statusDurationTurns": 1,
+        "maxKineticSpent": 2,
+        "damagePerKinetic": 2,
+        "maxDamage": 4
+      },
+      "text": "On-Reveal: GLITCH the enemy on the mirrored tile until the end of next turn (its Ongoing is off), and spend up to 2 Kinetic: -2 Power to it per Kinetic (at most -4)."
+    },
+    {
+      "id": "SPITE-CORE",
+      "name": "Spite-Core",
+      "rigId": "CRUX-08",
+      "cost": 3,
+      "basePower": 3,
+      "tags": [
+        "Kinetic",
+        "Scaling"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SCALE_ON_FRACTURED_THEN_ROW_SHOCK",
+        "countScope": "ALL_FRACTURED_BOTH_SIDES",
+        "powerPerFractured": 1,
+        "maxBonus": 5,
+        "rowDamage": 1,
+        "rowScope": "ALL_OTHER_MODULES_SAME_ROW_BOTH_SIDES"
+      },
+      "text": "On-Reveal: +1 Power for each FRACTURED Module on the grid (both sides, at most +5), then -1 Power to every other Module in its row (both sides)."
+    },
+    {
+      "id": "REBOUND-PULSE",
+      "name": "Rebound-Pulse",
+      "rigId": "CRUX-08",
+      "cost": 4,
+      "basePower": 4,
+      "tags": [
+        "Kinetic",
+        "Counter"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "SPEND_ALL_KINETIC_HEAL_AND_COLUMN_HIT",
+        "healPerKinetic": 1,
+        "healScope": "FRIENDLY_FRACTURED",
+        "healCap": "BASE_POWER",
+        "clearsFracturedAtBase": true,
+        "damagePerKinetic": 1,
+        "damageScope": "ENEMIES_SAME_COLUMN",
+        "maxDamage": 4
+      },
+      "text": "On-Reveal: spend all your Kinetic. For each one, +1 Power to each of your FRACTURED Modules (up to its printed Power) and -1 Power to every enemy in its column (at most -4)."
+    },
+    {
+      "id": "FRACTURE-BREAKER",
+      "name": "FRACTURE-BREAKER",
+      "rigId": "CRUX-08",
+      "cost": 0,
+      "basePower": 10,
+      "tags": [
+        "Fuse",
+        "Kinetic",
+        "Ultimate"
+      ],
+      "timing": "CHAIN_FUSE_ULTIMATE",
+      "fuseRecipe": {
+        "components": [
+          "SCAR-PLATE",
+          "INTERCEPT-WALL",
+          "GLITCH-FIST"
+        ],
+        "geometry": "STRAIGHT_OR_DIAGONAL",
+        "anchor": "MIDDLE_TILE"
+      },
+      "effect": {
+        "type": "MASS_GLITCH_THEN_KINETIC_ROW_BREAK",
+        "oncePerMatch": true,
+        "glitchScope": "ENEMY_MODULES_WITH_ONGOING",
+        "glitchDurationTurns": 1,
+        "consumesAllKinetic": true,
+        "baseDamage": 2,
+        "damagePerKinetic": 1,
+        "damagePerFriendlyFractured": 1,
+        "maxDamage": 7,
+        "targetScope": "ENEMIES_IN_ROW_DIRECTLY_ACROSS"
+      },
+      "text": "Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(2 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -7."
+    }
+  ],
+  "neutralModules": [
+    {
+      "id": "FUSE-CATALYST",
+      "name": "Fuse-Catalyst",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 1,
+      "tags": [
+        "Fuse",
+        "Utility"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "FUSE_WILDCARD",
+        "countsAsMissingPieces": 1,
+        "maxCatalystsPerFuse": 1,
+        "otherPiecesMustBe": "REAL_AND_DISTINCT",
+        "consumedByFuse": true,
+        "disabledBy": [
+          "GLITCH",
+          "EMP",
+          "STASIS"
+        ]
+      },
+      "text": "Ongoing: stands in for the one missing piece of a Chain-Fuse in a line with it. The other two must be real, different pieces. One Catalyst per fuse; GLITCH switches it off."
+    },
+    {
+      "id": "ECHO-MIMIC",
+      "name": "Echo-Mimic",
+      "rigId": "NEUTRAL",
+      "cost": 3,
+      "basePower": 1,
+      "tags": [
+        "Combo",
+        "Ongoing"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "COPY_ONGOING_LAST_PLAYED",
+        "source": "MODULES_LANDED_ON_LATEST_EARLIER_TURN",
+        "pick": "HIGHEST_COST_THEN_ID",
+        "excludeIds": [
+          "fuse-catalyst",
+          "echo-mimic",
+          "hourglass-mine",
+          "overclock-decoy"
+        ],
+        "excludeTags": [
+          "Fuse",
+          "Ultimate"
+        ],
+        "maxUsesPerMatch": 1
+      },
+      "text": "On-Reveal (once per match): copies the Ongoing effect of a Module you landed on your last turn before this one (the most expensive it can copy). Cannot copy Fuse-Catalyst, Echo-Mimic, Hourglass-Mine or Overclock-Decoy."
+    },
+    {
+      "id": "NULL-SPIKE",
+      "name": "Null-Spike",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Glitch",
+        "Tech"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "APPLY_GLITCH",
+        "targetScope": "ENEMY_DIRECTLY_ACROSS",
+        "statusDurationTurns": -1,
+        "clearsOn": [
+          "BOUNCE",
+          "UNINSTALL",
+          "DESTROYED"
+        ],
+        "selfPowerGainIfSilencedActiveOngoing": 2
+      },
+      "text": "On-Reveal: GLITCH the enemy on the mirrored tile for good (its Ongoing stays off until it leaves the grid). +2 Power if that switched off a working Ongoing."
+    },
+    {
+      "id": "PULSE-TUNER",
+      "name": "Pulse-Tuner",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Cycle",
+        "Tutor"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "LOOK_DRAW_BOTTOM",
+        "lookAt": 3,
+        "draw": 1,
+        "drawIfHandBelow": 6,
+        "pick": "MISSING_FUSE_PIECE_THEN_HIGHEST_POWER",
+        "restTo": "BOTTOM_IN_ORDER"
+      },
+      "text": "On-Reveal: look at the top 3 cards of your deck. Draw the best one (a missing Chain-Fuse piece first, then the strongest) if your hand holds fewer than 6 cards. The rest go to the bottom."
+    },
+    {
+      "id": "VECTOR-RELAY",
+      "name": "Vector-Relay",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 2,
+      "tags": [
+        "Move",
+        "Geometry"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "MOVE_FRIENDLY_DIAGONAL",
+        "distance": 1,
+        "excludeStatuses": [
+          "STASIS",
+          "IMMUNE_MOVE"
+        ],
+        "prefer": "LANDS_ISOLATED",
+        "powerGainIfIsolated": 1,
+        "maxTriggersPerTurn": 1
+      },
+      "text": "On-Reveal: move another of your Modules (not in Stasis, movable) 1 tile diagonally to an empty tile, ISOLATED if it can be. If it lands ISOLATED (no friendly Module next to it): +1 Power to it (once per turn)."
+    },
+    {
+      "id": "MEDIC-DRONE",
+      "name": "Medic-Drone",
+      "rigId": "NEUTRAL",
+      "cost": 1,
+      "basePower": 1,
+      "tags": [
+        "Fortify",
+        "Restore"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "RESTORE_ADJACENT",
+        "direction": "ORTHOGONAL",
+        "restore": 2,
+        "cap": "BASE_POWER",
+        "pick": "MOST_DAMAGED_THEN_LOWEST_TILE",
+        "shieldIf": [
+          "TARGET_FRACTURED",
+          "TARGET_ON_IGNITED_TILE"
+        ],
+        "shieldAmount": 1
+      },
+      "text": "On-Reveal: restore up to 2 Power to the most damaged of your Modules next to it (up to its printed Power). If it was FRACTURED or stands on an IGNITED tile, it also gets a Shield."
+    },
+    {
+      "id": "SPIKE-CAPACITOR",
+      "name": "Spike-Capacitor",
+      "rigId": "NEUTRAL",
+      "cost": 2,
+      "basePower": 2,
+      "tags": [
+        "Kinetic",
+        "Trap"
+      ],
+      "timing": "ONGOING",
+      "effect": {
+        "type": "THORNS_ON_SURVIVED_ENEMY_HIT",
+        "counterDamage": 1,
+        "selfPowerGain": 1,
+        "maxTotalBonusPower": 2
+      },
+      "text": "Ongoing: when an enemy effect takes Power from it and it survives, the attacker gets -1 Power and this gets +1 (at most +2)."
+    },
+    {
+      "id": "OVERCLOCK-SIPHON",
+      "name": "Overclock-Siphon",
+      "rigId": "NEUTRAL",
+      "cost": 3,
+      "basePower": 3,
+      "tags": [
+        "Timing",
+        "Wager"
+      ],
+      "timing": "ON_REVEAL",
+      "effect": {
+        "type": "WAGER_PRIORITY_SEIZE",
+        "condition": "ANY_PLAYER_OVERCLOCKED_THIS_MATCH",
+        "selfPowerGain": 2,
+        "grantsPriorityCrown": "NEXT_TURN",
+        "yieldsTo": "ACTIVE_ENEMY_CLOCK_ANCHOR"
+      },
+      "text": "On-Reveal: if either player has Overclocked this match, +2 Power and take the Priority Crown next turn. A working enemy Clock-Anchor still decides the order."
+    }
+  ]
+}

@@ -15,7 +15,8 @@
     "salvage-json": "vite-node scripts/salvage-json.ts",
     "neutral-json": "vite-node scripts/neutral-json.ts",
     "torch-json": "vite-node scripts/torch-json.ts",
-    "lobo-json": "vite-node scripts/lobo-json.ts"
+    "lobo-json": "vite-node scripts/lobo-json.ts",
+    "crux-json": "vite-node scripts/crux-json.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

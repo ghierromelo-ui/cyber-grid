@@ -10,7 +10,7 @@ export type Route =
 
 /** Links from before the site had pages land on the matching page. */
 const LEGACY: Record<string, Route> = {
-  '#rules': { page: 'how' }, '#how': { page: 'how' }, '#frames': { page: 'characters' }, '#spotlight': { page: 'character', rig: 'lobo' },
+  '#rules': { page: 'how' }, '#how': { page: 'how' }, '#frames': { page: 'characters' }, '#spotlight': { page: 'character', rig: 'crux' },
   '#reveal': { page: 'character', rig: 'zenith' }, '#library': { page: 'cards' }, '#cards': { page: 'cards' }, '#modes': { page: 'modes' },
   '#events': { page: 'modes' }, '#earn': { page: 'modes' }, '#ladder': { page: 'ladder' }, '#faq': { page: 'faq' }, '#top': { page: 'home' },
 };

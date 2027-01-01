@@ -18,6 +18,45 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-13-0', version: '1.13.0', date: '2027-01-01', title: 'New frame: CRUX-08', tags: ['New frame'], rig: 'crux',
+    image: './media/crux-banner.webp',
+    summary: 'CRUX-08, the kinetic brawler behind a cracked tower shield, joins the grid. Every hit it survives is stored as Kinetic, then paid back with GLITCH and the FRACTURE-BREAKER Chain-Fuse. Plus 8 new neutral Modules for every frame.',
+    sections: [
+      { heading: 'CRUX-08: Kinetic Brawler', items: [
+        'Unlock it in the Shop with 1500 Cred. 3 Bandwidth from Turn 1, 4 starting cards, hand limit 6.',
+        'Passive, Kinetic Fracture: each time one of your Modules loses Power (from either side) and survives, you gain 1 Kinetic, up to 4. Every hit counts. A hit a Shield blocks does not.',
+        'The Kinetic meter sits next to its score. Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER spend it.',
+      ] },
+      { heading: 'New statuses for everyone', items: [
+        'FRACTURED: a Module that survives a hit below its printed Power shows crimson cracks until it is back to full Power.',
+        'GLITCH: the Module\'s Ongoing effect is off. "GLITCH 1T" lasts until the end of next turn; a plain "GLITCH" lasts until the Module leaves the grid.',
+      ] },
+      { heading: 'Its Modules', items: [
+        'Scar-Plate (1 cost, 2 Power): -1 to your strongest Module next to it. If that one survives, +2 Power here (and the hit gives 1 Kinetic).',
+        'Intercept-Wall (2 cost, 3 Power): the first enemy single-target or Beam hit each turn on another of your Modules in its row hits the Wall instead, 1 weaker. If the Wall survives, the attacker gets -2.',
+        'Glitch-Fist (2 cost, 3 Power): GLITCHES the enemy across from it until the end of next turn, and spends up to 2 Kinetic for -2 each.',
+        'Spite-Core (3 cost, 3 Power): +1 for each FRACTURED Module on the grid (both sides, up to +5), then -1 to every other Module in its row.',
+        'Rebound-Pulse (4 cost, 4 Power): spends all your Kinetic. For each one, +1 to each of your FRACTURED Modules (up to full) and -1 to every enemy in its column (up to -4).',
+        'FRACTURE-BREAKER (Scar-Plate, Intercept-Wall and Glitch-Fist in a straight line; 10 Power): GLITCHES every enemy Ongoing Module, then spends all your Kinetic: -(2 + 1 per Kinetic + 1 per FRACTURED Module of yours) to every enemy in the row across, up to -7. Once per match.',
+      ] },
+      { heading: '8 new neutral Modules (any frame)', items: [
+        'Fuse-Catalyst (2 cost, 1 Power): stands in for the one missing piece of a Chain-Fuse in a line with it. The other two must be real, different pieces.',
+        'Echo-Mimic (3 cost, 1 Power): copies the Ongoing effect of a Module you landed on your last turn before it. Once per match.',
+        'Null-Spike (2 cost, 2 Power): GLITCHES the enemy across from it for good. +2 Power if that switched off a working Ongoing.',
+        'Pulse-Tuner (2 cost, 2 Power): looks at the top 3 cards of your deck, draws the best one and puts the rest on the bottom.',
+        'Vector-Relay (1 cost, 2 Power): moves another of your Modules 1 tile diagonally. If it lands with no friend beside it, +1 Power to it.',
+        'Medic-Drone (1 cost, 1 Power): restores up to 2 Power to a damaged Module next to it, plus a Shield if it was FRACTURED or stands in a fire.',
+        'Spike-Capacitor (2 cost, 2 Power): when an enemy hit takes Power from it and it survives, the attacker gets -1 and it gets +1 (up to +2).',
+        'Overclock-Siphon (3 cost, 3 Power): after anyone has Overclocked, +2 Power and you take the Priority Crown next turn. A working enemy Clock-Anchor still decides the order.',
+      ] },
+      { heading: 'Also new', items: [
+        'Shop: the CRUX-08 frame, the Cobalt Fracture and Gilded Scar skins and the Fault Line card back.',
+        'Missions: new daily and weekly missions for CRUX-08, and for beating it.',
+        'CRUX-08 has all seven battle status panels, its own banner, poses and Chain-Fuse cut-in, and it is playable in live PvP.',
+      ] },
+    ],
+  },
+  {
     id: '1-12-1', version: '1.12.1', date: '2027-01-01', title: 'New card art: Slag-Furnace and SUPERNOVA-DRIVE', tags: ['Feature'], rig: 'torch',
     image: './media/torch-hero.webp',
     summary: 'TORCH-23 now has full card artwork for every Module: Slag-Furnace and the SUPERNOVA-DRIVE Chain-Fuse join the set.',

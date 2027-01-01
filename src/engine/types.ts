@@ -6,7 +6,7 @@
 
 export type TileId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PlayerId = 'p1' | 'p2';
-export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith' | 'torch' | 'lobo';
+export type RigId = 'striker' | 'aegis' | 'chrono' | 'salvage' | 'zenith' | 'torch' | 'lobo' | 'crux';
 /** Tag axes: element/type (blade, volt…), role (control, combo…) and timing (time, tempo). */
 export type Tag =
   | 'blade' | 'volt' | 'cryo' | 'pulse' | 'hydro' | 'shield' | 'trap' | 'virus' | 'data' | 'laser' | 'core'
@@ -20,7 +20,9 @@ export type Tag =
   // TORCH-23 (Pyro: IGNITED tiles) and the terrain / movement neutrals
   | 'pyro' | 'terrain' | 'spread' | 'strike' | 'trick'
   // LOBO-13 (Volt hunters: MARKED, ISOLATED)
-  | 'hunt';
+  | 'hunt'
+  // CRUX-08 (Kinetic: FRACTURED Modules and GLITCH) and the v3 neutrals
+  | 'kinetic' | 'guard' | 'intercept' | 'counter' | 'tech' | 'tutor' | 'restore' | 'wager' | 'fuse';
 export type Keyword = 'indestructible' | 'undebuffable';
 /** Resolution timing: Quick On-Reveals go first, Delayed effects wait in the timing queue. */
 export type Timing = 'quick' | 'standard' | 'delayed';
@@ -31,13 +33,16 @@ export type RevealEffect =
   | 'visor' | 'crimson' | 'capacitor' | 'overload'
   | 'gbuffer' | 'packet' | 'siphon' | 'shieldcap' | 'corner'
   | 'cinder' | 'flare' | 'backdraft' | 'slag' | 'scrub' | 'mirage' | 'magnet' | 'vent'
-  | 'fangtrace' | 'voltstep' | 'iai' | 'staticcloak' | 'crossfang';
+  | 'fangtrace' | 'voltstep' | 'iai' | 'staticcloak' | 'crossfang'
+  | 'scarplate' | 'glitchfist' | 'spite' | 'rebound'
+  | 'mimic' | 'nullspike' | 'tuner' | 'vector' | 'medic' | 'ocsiphon';
 export type OngoingEffect =
   | 'edge' | 'lance' | 'volt' | 'barrier' | 'glitch' | 'hydro' | 'wall' | 'mirror' | 'giga'
   | 'hourglass' | 'haste' | 'sync' | 'flux' | 'cadence' | 'recycle' | 'cannon'
   | 'prism' | 'dynamo' | 'shifter' | 'decoy' | 'anchor' | 'relay' | 'parity'
-  | 'ember' | 'conduit' | 'ash';
-export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith' | 'supernova' | 'phantom';
+  | 'ember' | 'conduit' | 'ash'
+  | 'intercept' | 'catalyst' | 'spike';
+export type FuseEffect = 'omni' | 'zero' | 'rail' | 'paradox' | 'zerowaste' | 'zenith' | 'supernova' | 'phantom' | 'breaker';
 
 export interface ModuleDef {
   id: string;
@@ -154,6 +159,14 @@ export interface Unit {
   untargetableUntil?: number;
   /** Order in which units were last placed or moved (PHANTOM-WOLF lands on the newest piece). */
   actSeq?: number;
+  /** FRACTURED: lost Power, survived, and is below its printed Power (cleared once back to it). */
+  fractured?: boolean;
+  /** GLITCH: Ongoing off while the match turn is at or before this (GLITCH_FOREVER: until it leaves the grid). */
+  glitchUntil?: number;
+  /** Intercept-Wall: turn it last redirected a hit (once per turn). */
+  interceptTurn?: number;
+  /** Echo-Mimic: the Module whose Ongoing it copied. */
+  mimicOf?: string;
 }
 
 /** Timing queue entry: a delayed effect waiting to fire. Ticks down at the end of each turn. */
@@ -189,6 +202,12 @@ export interface Telemetry {
   marks?: Record<PlayerId, number>;
   huntSpent?: Record<PlayerId, number>;
   iai?: Record<PlayerId, number>;
+  /** CRUX-08: Kinetic gained and spent, Modules that became FRACTURED, GLITCHes applied, Intercept-Wall redirects. */
+  kinetic?: Record<PlayerId, number>;
+  kineticSpent?: Record<PlayerId, number>;
+  fractures?: Record<PlayerId, number>;
+  glitches?: Record<PlayerId, number>;
+  intercepts?: Record<PlayerId, number>;
 }
 
 export type TileStateKind = 'scorched' | 'overcharged' | 'ignited';
@@ -286,6 +305,20 @@ export interface PlayerState {
   huntTurn?: number;
   /** PHANTOM-WOLF has fired its On-Fuse (once per match). */
   phantomUsed?: boolean;
+  // ── CRUX-08 (Kinetic Fracture) ──
+  /** Kinetic stored (0..MAX_KINETIC): +1 each time one of your Modules loses Power and survives. */
+  kinetic?: number;
+  /** FRACTURE-BREAKER has fired its On-Fuse (once per match). */
+  breakerUsed?: boolean;
+  // ── v3 neutrals ──
+  /** Echo-Mimic has copied an Ongoing (once per match). */
+  mimicUsed?: boolean;
+  /** The Modules this player landed on the latest turn they landed any (Echo-Mimic reads it). */
+  lastPlayed?: string[];
+  /** Overclock-Siphon: this player takes the Priority Crown on this turn. */
+  crownTurn?: number;
+  /** Vector-Relay: turn its ISOLATED +1 was last given (once per turn). */
+  vectorTurn?: number;
 }
 
 export interface MatchResult {
@@ -375,7 +408,9 @@ export interface GameEvent {
 /** The per-player counters a playback frame carries, so meters and final-scan bonuses move with the events. */
 export interface FramePlayer { scanBoost: boolean; charge: number; scrapCharges: number;
   /** LOBO-13: the MARKED enemy's uid, and the Hunt bonus waiting for it. */
-  markUid?: string; huntBonus?: number }
+  markUid?: string; huntBonus?: number;
+  /** CRUX-08: Kinetic stored. */
+  kinetic?: number }
 
 /** The board as it was at an event, for playback: units, tiles and whether the final-scan bonuses count yet. */
 export function frameState(before: MatchState, f: NonNullable<GameEvent['frame']>): MatchState {
@@ -437,3 +472,8 @@ export const IGNITE_TURNS = 2;
 export const MAX_IGNITED = 4;
 /** Burn per end-of-turn tick to the enemy standing on an IGNITED tile. */
 export const BURN_DAMAGE = 1;
+// ── CRUX-08: Kinetic, FRACTURED and GLITCH ──
+/** Most Kinetic CRUX-08 can store. */
+export const MAX_KINETIC = 4;
+/** glitchUntil for a permanent GLITCH (Null-Spike): it lasts until the Module leaves the grid. */
+export const GLITCH_FOREVER = 9999;

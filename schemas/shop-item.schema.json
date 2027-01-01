@@ -71,7 +71,8 @@
         "banner",
         "frame",
         "skin:torch",
-        "skin:lobo"
+        "skin:lobo",
+        "skin:crux"
       ]
     },
     "rig": {
@@ -83,7 +84,8 @@
         "salvage",
         "zenith",
         "torch",
-        "lobo"
+        "lobo",
+        "crux"
       ]
     },
     "requires": {

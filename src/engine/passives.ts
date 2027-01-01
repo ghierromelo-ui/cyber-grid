@@ -12,6 +12,7 @@ export const PASSIVE_CLAUSES = {
   zenith: ['bank', 'focus'],
   torch: ['immune', 'afterburn'],
   lobo: ['mark', 'hunt'],
+  crux: ['kinetic'],
 } as const satisfies Record<RigId, readonly string[]>;
 export type PassiveClause = { [R in RigId]: `${R}.${(typeof PASSIVE_CLAUSES)[R][number]}` }[RigId];
 

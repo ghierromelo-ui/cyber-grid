@@ -22,6 +22,7 @@ export const CARD_BACKS: Record<string, BackDef> = {
   'back-salvage': { name: 'Scrap Yard', c1: '#3a1a6e', c2: '#0b0626', trim: '#ff6ad5', glow: 'rgba(255,106,213,.4)', pattern: 'hazard' },
   'back-zenith': { name: 'Visor Flare', c1: '#5a0d1a', c2: '#0b0508', trim: '#ffb43d', glow: 'rgba(255,60,80,.45)', pattern: 'rays' },
   'back-lobo': { name: 'Moon Fang', c1: '#0b2a6e', c2: '#030716', trim: '#7ee8ff', glow: 'rgba(77,216,255,.5)', pattern: 'slash' },
+  'back-crux': { name: 'Fault Line', c1: '#5a0c1c', c2: '#0c0609', trim: '#ff3b5c', glow: 'rgba(255,59,92,.5)', pattern: 'slash' },
   'back-torch': { name: 'Wildfire', c1: '#7a1208', c2: '#120304', trim: '#ff8a1f', glow: 'rgba(255,106,31,.5)', pattern: 'rays' },
   'back-ember': { name: 'Ember Core', c1: '#a8330c', c2: '#2a0604', trim: '#ffb347', glow: 'rgba(255,140,40,.4)', pattern: 'rays' },
   'back-signal': { name: 'Deep Signal', c1: '#10124a', c2: '#02020f', trim: '#e7d7ff', glow: 'rgba(200,180,255,.8)', pattern: 'stars' },
@@ -32,7 +33,7 @@ export const CARD_BACKS: Record<string, BackDef> = {
   'back-rift': { name: 'Rift Back', c1: '#3a0b6e', c2: '#0a0220', trim: '#c37bff', glow: 'rgba(195,123,255,.6)', pattern: 'rift' },
 };
 /** Rival bots play their frame's own back. */
-export const RIG_BACK: Partial<Record<RigId, string>> = { striker: 'back-striker', aegis: 'back-aegis', chrono: 'back-chrono', salvage: 'back-salvage', zenith: 'back-zenith', torch: 'back-torch', lobo: 'back-lobo' };
+export const RIG_BACK: Partial<Record<RigId, string>> = { striker: 'back-striker', aegis: 'back-aegis', chrono: 'back-chrono', salvage: 'back-salvage', zenith: 'back-zenith', torch: 'back-torch', lobo: 'back-lobo', crux: 'back-crux' };
 
 export function CardBack({ id, className = '' }: { id?: string; className?: string }) {
   const d = CARD_BACKS[id ?? ''] ?? CARD_BACKS[DEFAULT_BACK];

@@ -48,6 +48,8 @@ export function evaluate(s: MatchState, p: PlayerId): number {
   if (s.turn <= lastTurn(s) && s.phase !== 'ended') v += 1.5 * s.players[p].bonusBandwidthNext;
   // ZENITH-05: stored Charges feed the final-turn boost and its big Beams
   if (s.players[p].rig === 'zenith') v += 1.3 * (s.players[p].charge ?? 0);
+  // CRUX-08: stored Kinetic feeds Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER
+  if (s.players[p].rig === 'crux' && s.phase !== 'ended') v += 1.1 * (s.players[p].kinetic ?? 0);
   // Remaining turns favour tempo: lightly value cards left and tiles held
   const turnsLeft = lastTurn(s) - s.turn + 1;
   v += 0.15 * turnsLeft * s.players[p].hand.length;

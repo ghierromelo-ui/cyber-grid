@@ -48,7 +48,8 @@
             "salvage",
             "zenith",
             "torch",
-            "lobo"
+            "lobo",
+            "crux"
           ]
         },
         {
@@ -104,7 +105,16 @@
           "spread",
           "strike",
           "trick",
-          "hunt"
+          "hunt",
+          "kinetic",
+          "guard",
+          "intercept",
+          "counter",
+          "tech",
+          "tutor",
+          "restore",
+          "wager",
+          "fuse"
         ]
       },
       "uniqueItems": true
@@ -151,7 +161,17 @@
         "voltstep",
         "iai",
         "staticcloak",
-        "crossfang"
+        "crossfang",
+        "scarplate",
+        "glitchfist",
+        "spite",
+        "rebound",
+        "mimic",
+        "nullspike",
+        "tuner",
+        "vector",
+        "medic",
+        "ocsiphon"
       ]
     },
     "ongoing": {
@@ -181,7 +201,10 @@
         "parity",
         "ember",
         "conduit",
-        "ash"
+        "ash",
+        "intercept",
+        "catalyst",
+        "spike"
       ]
     },
     "timing": {

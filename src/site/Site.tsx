@@ -39,6 +39,7 @@ const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   aegis: { loop: '', still: './media/aegis-banner.webp' },
   chrono: { loop: '', still: './media/chrono-banner.webp' },
   lobo: { loop: '', still: './media/lobo-banner.webp' },
+  crux: { loop: '', still: './media/crux-banner.webp' },
 };
 const standArt = (id: RigId) => RIG_PORTRAIT[id]?.stand ?? RIG_PORTRAIT.striker.stand;
 
@@ -239,7 +240,8 @@ function LiveEvents() {
 function KeyVisual({ season }: { season: ReturnType<typeof seasonAt> }) {
   const u = UPDATES[0];
   const slides = [
-    { key: 'lobo', kicker: 'New frame', title: 'LOBO-13', sub: 'Marks one Rival, waits with its blade sheathed, then cuts it down from across the grid.', img: bannerFor('lobo'), cta: 'Meet LOBO-13', to: href.character('lobo'), rc: '#4d9dff' },
+    { key: 'crux', kicker: 'New frame', title: 'CRUX-08', sub: 'Takes the hit, stores it as Kinetic, then breaks the row across in one punch.', img: bannerFor('crux'), cta: 'Meet CRUX-08', to: href.character('crux'), rc: '#ff3b5c' },
+    { key: 'lobo', kicker: 'Frame', title: 'LOBO-13', sub: 'Marks one Rival, waits with its blade sheathed, then cuts it down from across the grid.', img: bannerFor('lobo'), cta: 'Meet LOBO-13', to: href.character('lobo'), rc: '#4d9dff' },
     { key: 'torch', kicker: 'Frame', title: 'TORCH-23', sub: 'Ignite tiles, burn whatever stands on them, then cash the fires in.', img: bannerFor('torch'), cta: 'Meet TORCH-23', to: href.character('torch'), rc: '#ff6a1f' },
     { key: 'update', kicker: `Dev Update · v${u.version}`, title: u.title, sub: u.summary, img: u.image ?? still('clash'), cta: 'Read the patch notes', to: href.update(u.id), rc: '#ffd84d' },
     { key: 'zenith', kicker: 'Reveal trailer', title: 'ZENITH-05', sub: 'Holds its fire to charge up, then burns whole rows and columns off the grid.', img: bannerFor('zenith'), cta: 'Meet ZENITH-05', to: href.character('zenith'), rc: '#ffb43d' },

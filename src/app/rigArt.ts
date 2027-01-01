@@ -19,6 +19,8 @@ import torchStand from './assets/torch-stand.webp';
 import torchWin from './assets/torch-win.webp';
 import loboStand from './assets/lobo-stand.webp';
 import loboWin from './assets/lobo-win.webp';
+import cruxStand from './assets/crux-stand.webp';
+import cruxWin from './assets/crux-win.webp';
 
 export interface RigPortrait {
   /** At-rest pose: tabs, icons, leaderboard rows. */
@@ -35,4 +37,5 @@ export const RIG_PORTRAIT = {
   zenith: { stand: zenithStand, win: zenithWin },
   torch: { stand: torchStand, win: torchWin },
   lobo: { stand: loboStand, win: loboWin },
+  crux: { stand: cruxStand, win: cruxWin },
 } satisfies Record<RigId, RigPortrait>;

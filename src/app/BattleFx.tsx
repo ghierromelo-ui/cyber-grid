@@ -3,6 +3,7 @@ import { FUSES, RIGS, fuseDef, type GameEvent, type PlayerId, type RigId } from 
 import { CardPic } from './Art';
 import loboUlt from './assets/lobo-ult.webp';
 import torchUlt from './assets/torch-ult.webp';
+import cruxUlt from './assets/crux-ult.webp';
 import { Bot } from './Bot';
 import { RIG_BANNER } from './Events';
 import { RIVAL_COLOR } from './rigInfo';
@@ -16,9 +17,9 @@ export const HOLD: Partial<Record<GameEvent['kind'], number>> = {
 };
 
 /** Ribbon colour per frame: a deep, saturated take on the frame's colour so white text reads on it. */
-const CUT_COLOR: Record<RigId, string> = { striker: '#1f5cff', aegis: '#0aa3b5', chrono: '#6b2fe0', salvage: '#d81b7f', zenith: '#f08a00', torch: '#c00d12', lobo: '#0b4fd8' };
+const CUT_COLOR: Record<RigId, string> = { striker: '#1f5cff', aegis: '#0aa3b5', chrono: '#6b2fe0', salvage: '#d81b7f', zenith: '#f08a00', torch: '#c00d12', lobo: '#0b4fd8', crux: '#c8102e' };
 /** Ultimate poses shown in a frame's own Chain-Fuse cut-in. */
-const ULT_ART: Partial<Record<string, string>> = { 'supernova-drive': torchUlt, 'phantom-wolf': loboUlt };
+const ULT_ART: Partial<Record<string, string>> = { 'supernova-drive': torchUlt, 'phantom-wolf': loboUlt, 'fracture-breaker': cruxUlt };
 
 /** A torn edge: points along a line with a fixed jitter, so the shape is the same every time. */
 function torn(y0: number, y1: number, amp: number, seed: number): string {

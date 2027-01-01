@@ -31,6 +31,8 @@ const WORDS: [string, string][] = [
   ['Scorched tile', 'Next Module placed there gets −1.'],
   ['Overcharged tile', 'Next Module placed there gets +1.'],
   ['IGNITED tile', 'On fire for 2 turns: −1 to the enemy on it each turn. Max 4 fires.'],
+  ['FRACTURED', 'A Module that survived a hit and is below its printed Power (crimson cracks). Back to full Power clears it.'],
+  ['GLITCH', 'Its Ongoing effect is off. "1T": until the end of next turn. Without a timer: until it leaves the grid.'],
   ['Overclock', 'Double the stakes. Rival accepts or Aborts. Stakes also double on Turn 6.'],
 ];
 
@@ -42,6 +44,7 @@ export const PLAN: Partial<Record<RigId, { plan: string; passive: string }>> = {
   salvage: { plan: 'Recycles. FLUSH and UNINSTALL to dig for the right cards.', passive: 'First UNINSTALL free. Each FLUSH or UNINSTALL banks a Scrap Charge. 3 Charges on Turn 4 or 5: +2 on a Purge or Cycle card.' },
   zenith: { plan: 'Saves energy, then fires huge Beams at the end.', passive: 'End a turn with Bandwidth left: +1 Charge (max 3). Final turn: your biggest Beam gets +1 per Charge.' },
   torch: { plan: 'Sets tiles on fire, burns enemies standing on them, then cashes the fires in.', passive: 'Your Modules never burn. First Module you play onto a fire each turn gets +1.' },
+  crux: { plan: 'Wants to be hit: every hit it survives is stored as Kinetic, then paid back with GLITCH and a big punch.', passive: 'Each time one of your Modules loses Power and survives: +1 Kinetic (max 4). Glitch-Fist, Rebound-Pulse and FRACTURE-BREAKER spend it.' },
   lobo: { plan: 'Hunts one target: MARKS the strongest Rival, then hits it from anywhere on the grid.', passive: 'From Turn 2 the strongest enemy is MARKED. Moving, or landing with no friend beside you, adds up to +2 damage to your next hit on it that turn.' },
 };
 
