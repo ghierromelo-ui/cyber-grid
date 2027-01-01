@@ -18,6 +18,19 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-12-0', version: '1.12.0', date: '2027-01-01', title: 'New card art for 10 more Modules', tags: ['Feature'],
+    image: './media/salvage-banner.webp',
+    summary: 'Ten SALVAGE-04 and TORCH-23 Modules get brand-new full card artwork, with the whole painted card showing in your hand.',
+    sections: [
+      { heading: 'New card art', items: [
+        'SALVAGE-04: Hot-Patch, Reroute-Cache, Garbage-Collect, Ghost-Swap, Recycle-Core and the ZERO-WASTE Chain-Fuse.',
+        'TORCH-23: Ember-Cloak, Cinder-Vent, Flare-Knuckle and Backdraft-Valve. These four used to show a simple line icon and now have real art.',
+        'The full painted card shows in your hand, in the Collection and in the card viewer. Board tiles and the website card list show a close-up of the new art.',
+        'Cards play exactly the same as before: only the pictures changed.',
+      ] },
+    ],
+  },
+  {
     id: '1-11-0', version: '1.11.0', date: '2027-01-01', title: 'New card art for 15 Modules', tags: ['Feature'],
     image: './media/striker-banner.webp',
     summary: 'Fifteen STRIKER-01, AEGIS-09 and CHRONO-07 Modules get brand-new full card artwork, with the whole painted card showing in your hand.',
