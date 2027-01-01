@@ -24,6 +24,8 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
  * in PvP each player resolves the same turn with their own seat, so both read it from their side.
  */
 let VIEW: PlayerId = 'p1';
+/** FRACTURE-BREAKER damage: base + 1 per Kinetic + 1 per FRACTURED friend, capped. */
+export const BREAKER_BASE = 4, BREAKER_MAX = 9;
 export function setViewer(p: PlayerId) { VIEW = p; }
 export const viewer = () => VIEW;
 const does = (p: PlayerId, verb: string) => (p === VIEW ? `You ${verb}` : `Rival ${verb}s`);
@@ -1399,11 +1401,18 @@ export function resolveTurn(input: MatchState, plays: Record<PlayerId, Play[]>, 
         ps.kinetic = 0;
         (tel.kineticSpent ??= { p1: 0, p2: 0 })[fu.owner] += k;
         const cracked = unitsOf(s, fu.owner).filter((x) => x.fractured).length;
-        const dmg = Math.min(7, 2 + k + cracked);
-        const across = row(mirrorTile(fu.tile) ?? fu.tile);
-        const victims = unitsOf(s, foe).filter((e) => row(e.tile) === across).sort((a, b) => a.tile - b.tile);
-        emit({ kind: 'info', text: `FRACTURE-BREAKER spends ${k} Kinetic: -${dmg} to the row across`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
-          detail: `FRACTURE-BREAKER spends ${k} Kinetic and counts ${cracked} FRACTURED Module${cracked === 1 ? '' : 's'} of ${mine(fu.owner, 'yours', "Rival's")}: every enemy in row ${across + 1} gets -${dmg} Power (2 + 1 per Kinetic + 1 per FRACTURED, at most -7)${victims.length ? '' : ', but the row is empty'}.` });
+        const dmg = Math.min(BREAKER_MAX, BREAKER_BASE + k + cracked);
+        const enemies = unitsOf(s, foe);
+        // The row across; if no enemy stands there, the enemy row with the most Power instead.
+        let across = row(mirrorTile(fu.tile) ?? fu.tile);
+        const moved = !enemies.some((e) => row(e.tile) === across) && enemies.length > 0;
+        if (moved) {
+          const rowPow = (r: number) => enemies.filter((e) => row(e.tile) === r).reduce((a, e) => a + power(s, e), 0);
+          across = ([0, 1, 2] as const).slice().sort((x, y) => rowPow(y) - rowPow(x) || x - y)[0];
+        }
+        const victims = enemies.filter((e) => row(e.tile) === across).sort((a, b) => a.tile - b.tile);
+        emit({ kind: 'info', text: `FRACTURE-BREAKER spends ${k} Kinetic: -${dmg} to ${moved ? 'the strongest enemy row' : 'the row across'}`, tiles: [fu.tile, ...victims.map((v) => v.tile)], owner: fu.owner,
+          detail: `FRACTURE-BREAKER spends ${k} Kinetic and counts ${cracked} FRACTURED Module${cracked === 1 ? '' : 's'} of ${mine(fu.owner, 'yours', "Rival's")}: every enemy in row ${across + 1}${moved ? ' (the row across was empty, so it hits the enemy row with the most Power)' : ''} gets -${dmg} Power (${BREAKER_BASE} + 1 per Kinetic + 1 per FRACTURED, at most -${BREAKER_MAX})${victims.length ? '' : ', but there is no enemy to hit'}.` });
         for (const v of victims) if (s.units[v.uid]) applyDelta(v, -dmg, 'FRACTURE-BREAKER');
       });
     } else if (fd.onFuse === 'paradox') {

@@ -18,6 +18,18 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-13-1', version: '1.13.1', date: '2027-01-01', title: 'FRACTURE-BREAKER hits harder', tags: ['Balance'], rig: 'crux',
+    image: './media/crux-banner.webp',
+    summary: 'CRUX-08\'s Chain-Fuse now feels like the payoff it should be: more damage, and it no longer whiffs on an empty row. STRIKER-01\'s OMNI-BLADE gets +1 Power to keep up.',
+    sections: [
+      { heading: 'Balance', balance: [
+        { rig: 'crux', card: 'FRACTURE-BREAKER', before: '-(2 + 1 per Kinetic + 1 per FRACTURED), at most -7', after: '-(4 + 1 per Kinetic + 1 per FRACTURED), at most -9', dir: 'buff' },
+        { rig: 'crux', card: 'FRACTURE-BREAKER', before: 'Hits only the row across, even when it is empty', after: 'If no enemy stands in the row across, it hits the enemy row with the most Power', dir: 'buff' },
+        { rig: 'striker', card: 'OMNI-BLADE', before: '13 Power', after: '14 Power', dir: 'buff' },
+      ] },
+    ],
+  },
+  {
     id: '1-13-0', version: '1.13.0', date: '2027-01-01', title: 'New frame: CRUX-08', tags: ['New frame'], rig: 'crux',
     image: './media/crux-banner.webp',
     summary: 'CRUX-08, the kinetic brawler behind a cracked tower shield, joins the grid. Every hit it survives is stored as Kinetic, then paid back with GLITCH and the FRACTURE-BREAKER Chain-Fuse. Plus 8 new neutral Modules for every frame.',

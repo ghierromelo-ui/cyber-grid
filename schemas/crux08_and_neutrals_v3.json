@@ -237,7 +237,7 @@
         "maxDamage": 7,
         "targetScope": "ENEMIES_IN_ROW_DIRECTLY_ACROSS"
       },
-      "text": "Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(2 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -7."
+      "text": "Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(4 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -9. If no enemy stands in that row, it hits the enemy row with the most Power instead."
     }
   ],
   "neutralModules": [

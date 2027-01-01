@@ -218,7 +218,7 @@ export const MODULES: ModuleDef[] = [
 ];
 
 export const FUSES: FuseDef[] = [
-  { id: 'omni-blade', name: 'OMNI-BLADE', pieces: ['edge-blade', 'arc-blade', 'lance-blade'], power: 13, rig: 'striker',
+  { id: 'omni-blade', name: 'OMNI-BLADE', pieces: ['edge-blade', 'arc-blade', 'lance-blade'], power: 14, rig: 'striker',
     keywords: [], onFuse: 'omni', text: 'On-Fuse: destroys every enemy in its row.' },
   { id: 'zero-kelvin', name: 'ZERO-KELVIN', pieces: ['cryo-spike', 'barrier-bit', 'glitch-mine'], power: 9, rig: 'aegis',
     keywords: [], onFuse: 'zero', text: 'On-Fuse: -2 Power to every enemy on the board.' },
@@ -235,7 +235,7 @@ export const FUSES: FuseDef[] = [
   { id: 'phantom-wolf', name: 'PHANTOM-WOLF', pieces: ['fang-tracer', 'volt-step', 'iai-sheath'], power: 9, rig: 'lobo', shape: 'line',
     keywords: [], onFuse: 'phantom', text: 'Straight lines only, diagonals included. Forms on the piece placed or moved last. On-Fuse (once per match): -5 Power to the MARKED enemy (through Shields if PHANTOM-WOLF is ISOLATED), then it blinks to an empty tile and -2 Power to every enemy diagonally next to its new mirrored tile.' },
   { id: 'fracture-breaker', name: 'FRACTURE-BREAKER', pieces: ['scar-plate', 'intercept-wall', 'glitch-fist'], power: 10, rig: 'crux', shape: 'line',
-    keywords: [], onFuse: 'breaker', text: 'Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(2 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -7.' },
+    keywords: [], onFuse: 'breaker', text: 'Straight lines only. On-Fuse (once per match): GLITCH every enemy Module with an Ongoing until the end of next turn, then spend all your Kinetic: every enemy in the row across from it gets -(4 + 1 per Kinetic + 1 per FRACTURED Module of yours) Power, at most -9. If no enemy stands in that row, it hits the enemy row with the most Power instead.' },
 ];
 
 export const RIGS: Record<RigId, RigDef> = {

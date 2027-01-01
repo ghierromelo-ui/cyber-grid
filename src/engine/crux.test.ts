@@ -167,19 +167,31 @@ describe('CRUX-08 Modules', () => {
     expect([power(state, state.units[f.uid]), !!state.units[f.uid].fractured]).toEqual([4, false]);
     expect([pw(state, 5), pw(state, 8)]).toEqual([3, 3]);
   });
-  it('FRACTURE-BREAKER: GLITCHes enemy Ongoings, spends Kinetic, -(2 + Kinetic + FRACTURED) to the row across, once per match', () => {
+  it('FRACTURE-BREAKER: GLITCHes enemy Ongoings, spends Kinetic, -(4 + Kinetic + FRACTURED) to the row across, once per match', () => {
     const s = fresh();
     s.players.p1.kinetic = 4;
     put(s, 'p1', 'scar-plate', 1); put(s, 'p1', 'intercept-wall', 2);
     const c = put(s, 'p1', 'pulse-2', 5); c.permMods.push({ amount: -1, source: 't' }); c.fractured = true;
-    put(s, 'p2', 'pulse-3', 9); put(s, 'p2', 'pulse-3', 7);
+    put(s, 'p2', 'pulse-3', 9).permMods.push({ amount: 4, source: 't' }); put(s, 'p2', 'pulse-3', 7);
     const vn = put(s, 'p2', 'volt-node', 4);
     const { state } = run(s, [['glitch-fist', 3]]);
     expect(unitAt(state, 2)!.defId).toBe('fracture-breaker');
     expect(state.players.p1.breakerUsed).toBe(true);
     expect(state.players.p1.kinetic).toBe(0);
     expect(state.units[vn.uid].glitchUntil).toBe(2);
-    expect(pw(state, 9)).toBe(6 - (2 + 2 + 1)); // Glitch-Fist spent 2 of the 4 Kinetic first
+    expect(pw(state, 9)).toBe(10 - (4 + 2 + 1)); // Glitch-Fist spent 2 of the 4 Kinetic first
+    expect(unitAt(state, 7)).toBeNull();
+  });
+  it('FRACTURE-BREAKER: damage is capped at -9, and an empty row across moves the hit to the strongest enemy row', () => {
+    const s = fresh();
+    s.players.p1.kinetic = 4;
+    put(s, 'p1', 'scar-plate', 1); put(s, 'p1', 'intercept-wall', 2);
+    for (const t of [4, 6, 7, 8] as TileId[]) { const f = put(s, 'p1', 'pulse-3', t); f.permMods.push({ amount: -1, source: 't' }); f.fractured = true; }
+    put(s, 'p2', 'pulse-3', 5).permMods.push({ amount: 10, source: 't' });
+    const r = run(s, [['glitch-fist', 3]]);
+    expect(unitAt(r.state, 2)!.defId).toBe('fracture-breaker');
+    // 4 + Kinetic + 4 FRACTURED is over the cap, and the row across (7-9) holds no enemy: the middle row takes -9.
+    expect(r.events.some((e) => e.text.includes('-9 to the strongest enemy row'))).toBe(true);
   });
 });
 
