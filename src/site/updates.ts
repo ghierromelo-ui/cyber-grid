@@ -18,6 +18,20 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-11-0', version: '1.11.0', date: '2027-01-01', title: 'New card art for 15 Modules', tags: ['Feature'],
+    image: './media/striker-banner.webp',
+    summary: 'Fifteen STRIKER-01, AEGIS-09 and CHRONO-07 Modules get brand-new full card artwork, with the whole painted card showing in your hand.',
+    sections: [
+      { heading: 'New card art', items: [
+        'STRIKER-01: Edge-Blade, Volt-Node, Arc-Blade, Lance-Blade and the OMNI-BLADE Chain-Fuse.',
+        'AEGIS-09: Barrier-Bit, Cryo-Spike, Glitch-Mine, Data-Drain and the ZERO-KELVIN Chain-Fuse.',
+        'CHRONO-07: Haste-Bus, Tick-Lock, Hourglass-Mine, Epoch-Rewind and the PARADOX-EDGE Chain-Fuse.',
+        'The full painted card shows in your hand, in the Collection and in the card viewer. Board tiles and the website card list show a close-up of the new art.',
+        'Cards play exactly the same as before: only the pictures changed.',
+      ] },
+    ],
+  },
+  {
     id: '1-10-0', version: '1.10.0', date: '2026-12-29', title: 'New frame: LOBO-13', tags: ['New frame'], rig: 'lobo',
     image: './media/lobo-banner.webp',
     summary: 'LOBO-13, the wolf-masked volt ronin, joins the grid. It MARKS one Rival Module, hunts it from anywhere on the board, and finishes it with the PHANTOM-WOLF Chain-Fuse.',
