@@ -18,6 +18,18 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-12-1', version: '1.12.1', date: '2027-01-01', title: 'New card art: Slag-Furnace and SUPERNOVA-DRIVE', tags: ['Feature'], rig: 'torch',
+    image: './media/torch-hero.webp',
+    summary: 'TORCH-23 now has full card artwork for every Module: Slag-Furnace and the SUPERNOVA-DRIVE Chain-Fuse join the set.',
+    sections: [
+      { heading: 'New card art', items: [
+        'TORCH-23: Slag-Furnace and the SUPERNOVA-DRIVE Chain-Fuse get brand-new painted cards.',
+        'The full painted card shows in your hand, in the Collection and in the card viewer. Board tiles and the website card list show a close-up of the new art.',
+        'Cards play exactly the same as before: only the pictures changed.',
+      ] },
+    ],
+  },
+  {
     id: '1-12-0', version: '1.12.0', date: '2027-01-01', title: 'New card art for 10 more Modules', tags: ['Feature'],
     image: './media/salvage-banner.webp',
     summary: 'Ten SALVAGE-04 and TORCH-23 Modules get brand-new full card artwork, with the whole painted card showing in your hand.',
