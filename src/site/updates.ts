@@ -18,8 +18,34 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-13-2', version: '1.13.2', date: '2027-01-02', title: 'Website polish for phones, tablets and big screens', tags: ['Website'],
+    image: './media/still-breach.webp',
+    summary: 'A full pass over the website on every screen size: a cleaner menu on tablets, even rows of frames and modes, faster loading on phones and a few layout fixes.',
+    sections: [
+      { heading: 'Phones and tablets', items: [
+        'On tablets the top menu now folds into the menu button instead of squashing the logo and cutting off "Play free".',
+        'On small phones the "Play free" button no longer covers the Cyber-Grid logo.',
+        'Phones held sideways: the home page banner now fits the screen, with one row of slide tabs.',
+        'Game modes and live events fill their rows on tablets, with no empty gaps.',
+        'Sections no longer stay hidden when you scroll quickly.',
+        'The footer links sit in columns and are easier to tap.',
+      ] },
+      { heading: 'Desktop and big screens', items: [
+        'All eight frames now sit in one row on the home page (two even rows of four on laptops and tablets).',
+        'The home page slide tabs line up in one row, with shorter names that no longer get cut off.',
+        'The slide arrows only show when there is room beside the text, so they never cover it.',
+        'On very wide screens the pages use more of the width.',
+      ] },
+      { heading: 'Faster and fresher', items: [
+        'Phones download smaller copies of the banner and character art, so the home page loads about a third lighter.',
+        'New art for the FRACTURE-BREAKER patch notes, and more varied pictures on the game mode tiles.',
+        'Small labels are a little larger and easier to read.',
+      ] },
+    ],
+  },
+  {
     id: '1-13-1', version: '1.13.1', date: '2027-01-01', title: 'FRACTURE-BREAKER hits harder', tags: ['Balance'], rig: 'crux',
-    image: './media/crux-banner.webp',
+    image: './media/crux-breaker.webp',
     summary: 'CRUX-08\'s Chain-Fuse now feels like the payoff it should be: more damage, and it no longer whiffs on an empty row. STRIKER-01\'s OMNI-BLADE gets +1 Power to keep up.',
     sections: [
       { heading: 'Balance', balance: [

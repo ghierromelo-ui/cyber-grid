@@ -9,6 +9,7 @@ import { FuseCard, ModuleCard } from './CardList';
 import { href } from './router';
 import { fmtDate, updatesFor } from './updates';
 import { PLAY, RIG_GALLERY, bannerFor, bg } from './media';
+import { portrait, banner, smallBanner } from './pics';
 
 export const ROSTER = Object.keys(RIGS) as RigId[];
 const num = (r: RigId) => String(ROSTER.indexOf(r) + 1).padStart(2, '0');
@@ -22,10 +23,10 @@ export function RosterGrid({ compact = false }: { compact?: boolean }) {
       {ROSTER.map((r) => (
         <li key={r} className="rv" style={{ ['--rc' as string]: RIG_COLOR[r] }}>
           <a href={href.character(r)} id={`roster-${r}`} aria-label={`${RIGS[r].name}: ${RIG_INFO[r].title}`}>
-            <span className="x-rc-bg" style={{ ['--scene' as string]: bg(bannerFor(r)) }} aria-hidden="true" />
+            <span className="x-rc-bg" style={{ ['--scene' as string]: bg(smallBanner(bannerFor(r))) }} aria-hidden="true" />
             <span className="x-rc-no" aria-hidden="true">{num(r)}</span>
             {r === NEWEST && <span className="x-rc-new">New</span>}
-            <img src={RIG_PORTRAIT[r].stand} alt="" loading="lazy" />
+            <img {...portrait(RIG_PORTRAIT[r].stand)} alt="" loading="lazy" />
             <span className="x-rc-name"><b>{RIGS[r].name}</b><small>{RIG_INFO[r].title}</small></span>
           </a>
         </li>
@@ -44,7 +45,7 @@ function Banner({ rig }: { rig: RigId }) {
     return () => clearInterval(t);
   }, [rig, g]);
   const list = g ?? [bannerFor(rig)];
-  return <span className={`x-ch-bg ${g ? '' : 'wide'}`} aria-hidden="true">{list.map((s, n) => <img key={s} src={s} alt="" className={n === i % list.length ? 'on' : ''} />)}</span>;
+  return <span className={`x-ch-bg ${g ? '' : 'wide'}`} aria-hidden="true">{list.map((s, n) => <img key={s} {...banner(s)} alt="" className={n === i % list.length ? 'on' : ''} />)}</span>;
 }
 
 export function CharacterPage({ rig }: { rig: RigId }) {
@@ -123,14 +124,14 @@ export function CharacterPage({ rig }: { rig: RigId }) {
       </div></section>
 
       <nav className="x-ch-nav x-wrap" aria-label="Other characters">
-        <a href={href.character(prev)} id="ch-prev" style={{ ['--rc' as string]: RIG_COLOR[prev] }}><img src={RIG_PORTRAIT[prev].stand} alt="" /><span><small>← Previous</small><b>{RIGS[prev].name}</b></span></a>
+        <a href={href.character(prev)} id="ch-prev" style={{ ['--rc' as string]: RIG_COLOR[prev] }}><img {...portrait(RIG_PORTRAIT[prev].stand, '60px')} alt="" /><span><small>← Previous</small><b>{RIGS[prev].name}</b></span></a>
         <a href={href.characters} className="x-ch-all">All characters</a>
-        <a href={href.character(next)} id="ch-next" className="nx" style={{ ['--rc' as string]: RIG_COLOR[next] }}><span><small>Next →</small><b>{RIGS[next].name}</b></span><img src={RIG_PORTRAIT[next].stand} alt="" /></a>
+        <a href={href.character(next)} id="ch-next" className="nx" style={{ ['--rc' as string]: RIG_COLOR[next] }}><span><small>Next →</small><b>{RIGS[next].name}</b></span><img {...portrait(RIG_PORTRAIT[next].stand, '60px')} alt="" /></a>
       </nav>
       <div className="x-wrap x-ch-strip">
         {ROSTER.map((o) => (
           <a key={o} href={href.character(o)} className={o === rig ? 'on' : ''} aria-label={RIGS[o].name} aria-current={o === rig ? 'page' : undefined} style={{ ['--rc' as string]: RIG_COLOR[o] }}>
-            <img src={RIG_PORTRAIT[o].stand} alt="" />
+            <img {...portrait(RIG_PORTRAIT[o].stand, '60px')} alt="" />
           </a>
         ))}
       </div>

@@ -5,6 +5,7 @@ import { RIG_COLOR } from '../app/rigInfo';
 import { href } from './router';
 import { UPDATES, fmtDate, updateById, type DevUpdate, type UpdateTag } from './updates';
 import { still } from './media';
+import { banner } from './pics';
 
 const TAGS: UpdateTag[] = ['New frame', 'Balance', 'Feature', 'Patch', 'Website'];
 const tagClass = (t: UpdateTag) => `x-tag t-${t.toLowerCase().replace(/\s+/g, '-')}`;
@@ -14,7 +15,7 @@ export function UpdateCard({ u, wide = false }: { u: DevUpdate; wide?: boolean }
   return (
     <li className={`x-news rv ${wide ? 'wide' : ''}`} style={{ ['--rc' as string]: color(u) }}>
       <a href={href.update(u.id)} id={`upd-${u.id}`}>
-        <span className="x-news-img"><img src={u.image ?? still('clash')} alt="" loading="lazy" /></span>
+        <span className="x-news-img"><img {...banner(u.image ?? still('clash'), '(max-width: 640px) 100vw, 400px')} alt="" loading="lazy" /></span>
         <span className="x-news-body">
           <span className="x-news-meta"><time dateTime={u.date}>{fmtDate(u.date)}</time><span className="x-ver">v{u.version}</span></span>
           <b>{u.title}</b>
@@ -52,7 +53,7 @@ export function UpdatePage({ id }: { id: string }) {
   return (
     <article className="x-note" style={{ ['--rc' as string]: color(u) }}>
       <header className="x-note-hero">
-        <img src={u.image ?? still('clash')} alt="" />
+        <img {...banner(u.image ?? still('clash'))} alt="" />
         <span className="x-ch-shade" aria-hidden="true" />
         <div className="x-wrap x-note-hero-in">
           <a className="x-crumb" href={href.updates}>← All Dev Updates</a>

@@ -5,6 +5,7 @@ import { CardPic } from '../app/Art';
 import { RIG_COLOR } from '../app/rigInfo';
 import { RIG_PORTRAIT } from '../app/rigArt';
 import { PLAN } from './Rules';
+import { portrait } from './pics';
 
 type Pick = 'all' | RigId | 'neutral' | 'fuses';
 const NEUTRAL_COLOR = '#9aa3d6';
@@ -51,7 +52,7 @@ function Group({ rig }: { rig: RigId | 'neutral' }) {
   return (
     <section className="s-cl-group" style={{ ['--rc' as string]: rig === 'neutral' ? NEUTRAL_COLOR : RIG_COLOR[rig] }}>
       <header className="s-cl-head">
-        {r && <img src={RIG_PORTRAIT[rig as RigId]?.stand} alt="" loading="lazy" />}
+        {r && <img {...portrait(RIG_PORTRAIT[rig as RigId]?.stand ?? '', '60px')} alt="" loading="lazy" />}
         <div>
           <h3>{r ? r.name : 'Neutral'} <small>{r ? r.style : 'Works in any deck'}</small></h3>
           <p>{r ? (p?.plan ?? r.style) : 'Usable by every frame. Mix them with your frame\'s own Modules to build a 12-card deck.'}</p>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FUSES, RIGS, type RigId } from '../engine';
 import { RIG_COLOR } from '../app/rigInfo';
 import { RIG_PORTRAIT } from '../app/rigArt';
+import { portrait } from './pics';
 
 const BASICS: [string, string, string][] = [
   ['🏆', 'Goal', 'Most total Power on the grid after 6 turns wins.'],
@@ -81,7 +82,7 @@ export function Rules() {
             const r = RIGS[id], p = PLAN[id], f = FUSES.find((x) => x.rig === id);
             return (
               <article key={id} className="s-arch" style={{ ['--rc' as string]: RIG_COLOR[id] }}>
-                <img src={RIG_PORTRAIT[id]?.stand} alt="" loading="lazy" />
+                <img {...portrait(RIG_PORTRAIT[id]?.stand ?? '', '80px')} alt="" loading="lazy" />
                 <div>
                   <h3>{r.name} <small>{r.style}</small></h3>
                   <p>{p?.plan ?? r.style}</p>

@@ -20,17 +20,18 @@ import { itemById } from '../app/shop';
 import { featuredWindow, type FeaturedWindow } from '../app/missions';
 import { topPvp, type PvpRow } from '../net/pvp';
 import { LOGO_EMBLEM, LOGO_FULL, LOGO_WORD } from '../app/brand';
+import { portrait, banner, smallBanner } from './pics';
 
 const cardArt = import.meta.glob('../app/assets/cards/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const art = (id: string) => cardArt[`../app/assets/cards/${id}.webp`];
 const TRAILER = './media/trailer.mp4';
 const TRAILER_SM = './media/trailer-sm.mp4';
-const TRAILER_POSTER = './media/trailer-poster.jpg';
+const TRAILER_POSTER = './media/trailer-poster.webp';
 const REVEAL = './media/zenith-reveal.mp4';
 const REVEAL_SM = './media/zenith-reveal-sm.mp4';
-const REVEAL_POSTER = './media/zenith-reveal-poster.jpg';
+const REVEAL_POSTER = './media/zenith-reveal-poster.webp';
 /** Trailer stills: one per game mode. */
-const MODE_STILL: Record<string, string> = { ladder: still('clash'), sandbox: still('aegis-charge'), breach: still('breach'), port: still('striker-dash'), pvp: still('clash') };
+const MODE_STILL: Record<string, string> = { ladder: './media/torch-punch.webp', sandbox: still('aegis-charge'), breach: still('breach'), port: still('zenith-charge'), pvp: './media/crux-breaker.webp' };
 /** Banner loops for the live-events strip. */
 const EVENT_ART: Partial<Record<RigId, { loop: string; still: string }>> = {
   zenith: { loop: '', still: './media/zenith-banner.webp' },
@@ -65,13 +66,17 @@ function useReveal() {
       const all = () => document.querySelectorAll('.rv:not([data-in])').forEach(show);
       all(); const mo = new MutationObserver(all); mo.observe(document.body, { childList: true, subtree: true }); return () => mo.disconnect();
     }
+    // Backup for fast scrolls: a block that jumped from below the screen to above it in one frame never intersects.
+    const sweep = () => document.querySelectorAll('.rv:not([data-in])').forEach((e) => { if (e.getBoundingClientRect().top < innerHeight) show(e); });
+    let raf = 0; const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; sweep(); }); };
+    addEventListener('scroll', onScroll, { passive: true });
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { show(e.target); io.unobserve(e.target); } }), // Any part on screen counts: a tall block (the card list) can never show 12% of itself on a phone.
       { threshold: 0, rootMargin: '0px 0px -8% 0px' });
     const seen = new WeakSet<Element>();
     const scan = () => document.querySelectorAll('.rv:not([data-in])').forEach((e) => { if (!seen.has(e)) { seen.add(e); io.observe(e); } });
     scan();
     const mo = new MutationObserver(scan); mo.observe(document.body, { childList: true, subtree: true });
-    return () => { io.disconnect(); mo.disconnect(); };
+    return () => { io.disconnect(); mo.disconnect(); removeEventListener('scroll', onScroll); };
   }, []);
 }
 
@@ -222,7 +227,7 @@ function LiveEvents() {
             <span className="s-event-art">
               {a?.loop && !reduce
                 ? <video src={a.loop} poster={a.still} autoPlay muted loop playsInline preload="none" aria-hidden="true" />
-                : a && <img src={a.still} alt="" loading="lazy" />}
+                : a && <img {...banner(a.still, '(max-width: 900px) 100vw, 420px')} alt="" loading="lazy" />}
             </span>
             <span className="s-chip">{isLive ? `● Live now · until ${fmt(last(w))}` : `${fmt(w.start)} – ${fmt(last(w))}`}</span>
             <h3>{e.name}</h3>
@@ -243,9 +248,9 @@ function KeyVisual({ season }: { season: ReturnType<typeof seasonAt> }) {
     { key: 'crux', kicker: 'New frame', title: 'CRUX-08', sub: 'Takes the hit, stores it as Kinetic, then breaks the row across in one punch.', img: bannerFor('crux'), cta: 'Meet CRUX-08', to: href.character('crux'), rc: '#ff3b5c' },
     { key: 'lobo', kicker: 'Frame', title: 'LOBO-13', sub: 'Marks one Rival, waits with its blade sheathed, then cuts it down from across the grid.', img: bannerFor('lobo'), cta: 'Meet LOBO-13', to: href.character('lobo'), rc: '#4d9dff' },
     { key: 'torch', kicker: 'Frame', title: 'TORCH-23', sub: 'Ignite tiles, burn whatever stands on them, then cash the fires in.', img: bannerFor('torch'), cta: 'Meet TORCH-23', to: href.character('torch'), rc: '#ff6a1f' },
-    { key: 'update', kicker: `Dev Update · v${u.version}`, title: u.title, sub: u.summary, img: u.image ?? still('clash'), cta: 'Read the patch notes', to: href.update(u.id), rc: '#ffd84d' },
+    { key: 'update', kicker: `Dev Update · v${u.version}`, tab: 'Patch notes', title: u.title, sub: u.summary, img: u.image ?? still('clash'), cta: 'Read the patch notes', to: href.update(u.id), rc: '#ffd84d' },
     { key: 'zenith', kicker: 'Reveal trailer', title: 'ZENITH-05', sub: 'Holds its fire to charge up, then burns whole rows and columns off the grid.', img: bannerFor('zenith'), cta: 'Meet ZENITH-05', to: href.character('zenith'), rc: '#ffb43d' },
-    { key: 'season', kicker: `Season ${season.id} · ${season.name} · ${daysLeft(season, new Date())} days left`, title: 'Outthink. Outfuse. Overclock.', sub: 'Three-minute bot battles on a 3×3 grid. Free in your browser, no download.', img: still('clash'), cta: 'Play free now', to: PLAY, rc: '#3dffc5' },
+    { key: 'season', kicker: `Season ${season.id} · ${daysLeft(season, new Date())}d left`, tab: season.name, title: 'Outthink. Outfuse. Overclock.', sub: 'Three-minute bot battles on a 3×3 grid. Free in your browser, no download.', img: still('clash'), cta: 'Play free now', to: PLAY, rc: '#3dffc5' },
   ];
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -259,7 +264,7 @@ function KeyVisual({ season }: { season: ReturnType<typeof seasonAt> }) {
     <section className="x-kv" aria-roledescription="carousel" aria-label="Featured" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       {slides.map((s, n) => (
         <div key={s.key} className={`x-kv-slide ${n === i ? 'on' : ''}`} aria-hidden={n !== i} style={{ ['--rc' as string]: s.rc }}>
-          <img src={s.img} alt="" loading={n ? 'lazy' : undefined} />
+          <img {...banner(s.img)} alt="" loading={n ? 'lazy' : undefined} />
           <span className="x-kv-shade" />
           <div className="x-wrap x-kv-copy">
             <span className="x-kicker">{s.kicker}</span>
@@ -274,10 +279,10 @@ function KeyVisual({ season }: { season: ReturnType<typeof seasonAt> }) {
       ))}
       <button className="x-kv-arrow prev" aria-label="Previous slide" onClick={() => go(i - 1)}>‹</button>
       <button className="x-kv-arrow next" aria-label="Next slide" onClick={() => go(i + 1)}>›</button>
-      <div className="x-kv-tabs x-wrap">
+      <div className="x-kv-tabs x-wrap" style={{ ['--n' as string]: slides.length }}>
         {slides.map((s, n) => (
           <button key={s.key} className={n === i ? 'on' : ''} onClick={() => go(n)} aria-label={`Slide ${n + 1}: ${s.title}`} aria-current={n === i} style={{ ['--rc' as string]: s.rc }}>
-            <span>{s.kicker}</span><b>{s.title}</b><i key={`${i}-${paused}`} className={n === i && !paused ? 'run' : ''} />
+            <span>{s.kicker}</span><b>{'tab' in s ? s.tab : s.title}</b><i key={`${i}-${paused}`} className={n === i && !paused ? 'run' : ''} />
           </button>
         ))}
       </div>
@@ -305,7 +310,7 @@ function VideoCard({ src, small, poster, label }: { src: string; small: string; 
 /** Top band of every inner page: big slanted title over art. */
 function PageHead({ kicker, title, img, children }: { kicker: string; title: ReactNode; img: string; children?: ReactNode }) {
   return (
-    <header className="x-ph" style={{ ['--scene' as string]: bg(img) }}>
+    <header className="x-ph" style={{ ['--scene' as string]: bg(img), ['--scene-sm' as string]: bg(smallBanner(img)) }}>
       <div className="x-wrap">
         <span className="x-kicker">{kicker}</span>
         <h1>{title}</h1>
@@ -356,7 +361,7 @@ function Modes() {
     <div className="x-modes">
       {MODES.map((m) => (
         <article key={m.id} className={`x-mode rv m-${m.id}`}>
-          {MODE_STILL[m.id] && <img src={MODE_STILL[m.id]} alt="" loading="lazy" />}
+          {MODE_STILL[m.id] && <img {...banner(MODE_STILL[m.id], '(max-width: 640px) 100vw, 320px')} alt="" loading="lazy" />}
           <span className="x-mode-in">
             <span className="x-kicker">{m.kicker}</span>
             <h3>{m.name}</h3>
@@ -408,7 +413,7 @@ function PvpLeaderboard() {
       {rows.map((r, i) => (
         <li key={i} className={i < 3 ? `top t${i + 1}` : ''}>
           <span className="s-pos">{i + 1}</span>
-          <img src={standArt(r.rig as RigId)} alt="" />
+          <img {...portrait(standArt(r.rig as RigId), '40px')} alt="" />
           <span className="s-who"><b>{r.handle}</b><small>{RIGS[r.rig as RigId]?.name ?? ''}</small></span>
           <span className="s-rank"><b>{r.rating}</b><small>PvP Rating</small></span>
           <span className="s-wl">{r.wins}W · {r.losses}L</span>
@@ -436,7 +441,7 @@ function Leaderboard() {
       {rows.map((r, i) => (
         <li key={i} className={i < 3 ? `top t${i + 1}` : ''}>
           <span className="s-pos">{i + 1}</span>
-          <img src={standArt(r.bot_rig)} alt="" />
+          <img {...portrait(standArt(r.bot_rig), '40px')} alt="" />
           <span className="s-who"><b>{r.handle}</b><small>{RIGS[r.bot_rig]?.name ?? ''}</small></span>
           <span className="s-rank"><b>Rank {r.rank}</b><small>{tierName(r.rank)}</small></span>
           <span className="s-wl">{r.wins}W · {r.matches - r.wins}L</span>

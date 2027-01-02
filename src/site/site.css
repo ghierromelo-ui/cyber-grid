@@ -657,3 +657,89 @@ h1 span, h2 span { background: linear-gradient(90deg, var(--mint), var(--cyan) 5
   .x-ch-bg.wide img { height: 46%; max-height: none; }
   .x-ch-bg.wide + .x-ch-shade { background: linear-gradient(180deg, transparent 25%, rgba(3, 4, 24, .7) 45%, var(--bg) 85%); }
 }
+
+/* ── 2027-01 responsive audit fixes ── */
+/* Top bar: the full link row needs ~1200px; below that it folds into the menu button. Links never wrap. */
+.s-nav nav a { white-space: nowrap; padding-block: 12px; }
+@media (max-width: 1199px) {
+  .s-nav nav { position: fixed; inset: 72px 0 auto; flex-direction: column; gap: 0; padding: 10px 20px 20px; background: rgba(5, 8, 51, .97); border-bottom: 1px solid var(--edge); transform: translateY(-120%); transition: transform .3s; margin: 0; max-height: calc(100dvh - 72px); overflow-y: auto; }
+  .s-nav nav.open { transform: none; }
+  .s-nav nav a { padding: 14px 0; font-size: 18px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  .s-nav-cta { margin-left: auto; }
+  .s-burger { display: flex; }
+  .s-me, #nav-signout { display: none; }
+  .s-nav-acct { display: grid; gap: 10px; padding-top: 16px; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+  .s-nav-acct b { color: var(--ink); }
+  .s-nav-acct .s-link { justify-self: start; }
+}
+@media (max-width: 600px) { .s-nav nav { inset: 64px 0 auto; max-height: calc(100dvh - 64px); } }
+@media (max-height: 500px) and (orientation: landscape) { .s-nav nav { inset: 56px 0 auto; max-height: calc(100dvh - 56px); } }
+/* Small phones: the wordmark gives way so "Play free" never covers the logo. */
+@media (max-width: 400px) { .s-logo-word { display: none; } }
+.s-logo-em, .s-logo-word { flex-shrink: 0; }
+
+/* Hero: the arrows sit in the side margins only when there is room for them; otherwise the tabs do the job. */
+@media (max-width: 1439px) { .x-kv-arrow { display: none; } }
+@media (min-width: 1440px) { .x-kv-arrow.prev { left: max(12px, calc((100vw - 1280px) / 2 - 72px)); } .x-kv-arrow.next { right: max(12px, calc((100vw - 1280px) / 2 - 72px)); } }
+/* One even row of tabs on desktop, 3 across on tablets and phones. */
+.x-kv-tabs { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+@media (max-width: 1000px) { .x-kv-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .x-kv-tabs button b { font-size: 14px; } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .x-kv { height: auto; min-height: 100svh; }
+  .x-kv-copy { padding-top: 80px; padding-bottom: 130px; }
+  .x-kv-copy h1 { font-size: clamp(44px, 12vh, 72px); }
+  .x-kv-tabs { bottom: 10px; } .x-kv-tabs button { padding: 6px 10px 8px; } .x-kv-tabs button span { display: none; } .x-kv-tabs button b { font-size: 14px; }
+}
+
+/* Frame tiles: even rows (8 frames = 1×8 on wide screens, 2×4 on laptops and tablets, 4×2 on phones). */
+.x-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.x-roster.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1200px) { .x-roster.compact { grid-template-columns: repeat(8, minmax(0, 1fr)); } .x-roster.compact .x-rc-name b { font-size: 21px; } .x-roster.compact .x-rc-name { padding: 8px 12px 12px; } }
+@media (max-width: 640px) { .x-roster, .x-roster.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.x-rc-name small { white-space: normal; line-height: 1.25; }
+
+/* Readable labels and comfortable tap targets. */
+.x-tag { font-size: 12px; }
+.x-kv-tabs button span { font-size: 12px; }
+.x-crumb { display: inline-block; padding-block: 8px; }
+.x-foot-cols nav { gap: 0; }
+.x-foot-cols nav a { padding: 7px 0; }
+/* Footer: an older rule made every footer column span the whole width. */
+.x-foot-cols nav { grid-column: auto; display: grid; }
+@media (max-width: 640px) { .x-foot-cols { grid-template-columns: 1fr 1fr; } .x-foot-cols > div:first-child { grid-column: 1 / -1; } }
+
+/* Big screens: use more of the width. */
+@media (min-width: 1800px) {
+  .x-wrap { width: min(1520px, 100% - 80px); }
+  .s-wrap { width: min(1520px, 100% - 80px); }
+  .x-kv-copy { max-width: 1520px; }
+  .x-kv { height: min(100svh, 1000px); }
+}
+@media (min-width: 1800px) { .x-kv-arrow.prev { left: max(12px, calc((100vw - 1520px) / 2 - 72px)); } .x-kv-arrow.next { right: max(12px, calc((100vw - 1520px) / 2 - 72px)); } }
+@media (max-width: 1000px) { .x-ph { background: linear-gradient(90deg, rgba(3, 4, 24, .95), rgba(3, 4, 24, .55) 70%), var(--scene-sm, var(--scene)) center / cover; } }
+/* The season tab label fits on one line. */
+.x-kv-tabs button span { text-overflow: clip; }
+/* Phones held sideways: a fixed-height hero (scrolls a little) with one row of tabs under the buttons. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .x-kv { height: 470px; min-height: 0; }
+  .x-kv-copy { justify-content: flex-end; padding-top: 64px; padding-bottom: 78px; }
+  .x-kv-copy p { font-size: 15px; margin-bottom: 4px; }
+  .x-kv-copy .s-btn.xl { padding: 10px 22px; font-size: 16px; }
+  .x-kv-tabs { grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 5px; }
+  .x-kv-tabs button b { font-size: 12px; }
+}
+/* Game modes: 5 tiles in one row on desktop; 3 + 2 (wider) on tablets, so no empty slot. */
+@media (min-width: 1100px) { .x-modes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 641px) and (max-width: 1099px) {
+  .x-modes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .x-modes > * { grid-column: span 2; }
+  .x-modes > :nth-child(n + 4) { grid-column: span 3; }
+}
+/* Events on tablets: the live event full width, the next two side by side. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .s-events { grid-template-columns: 1fr 1fr; }
+  .s-event.live { grid-column: 1 / -1; }
+  .s-event.live .s-event-art { aspect-ratio: 21 / 9; }
+}
+@media (max-width: 1199px) { .s-nav nav { background: #050833; box-shadow: 0 30px 60px rgba(0, 0, 0, .55); } }
