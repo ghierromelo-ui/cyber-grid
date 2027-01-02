@@ -6,6 +6,7 @@
 import type { CSSProperties } from 'react';
 import type { RigId } from '../engine';
 import { LOGO_EMBLEM } from './brand';
+import { RIG_LOOK } from './masteryRegistry';
 
 type Pattern = 'grid' | 'circuit' | 'chevron' | 'hive' | 'slash' | 'plate' | 'dial' | 'rays' | 'stars' | 'rift' | 'hazard';
 export interface BackDef { name: string; c1: string; c2: string; trim: string; glow: string; pattern: Pattern }
@@ -32,6 +33,8 @@ export const CARD_BACKS: Record<string, BackDef> = {
   'back-junkyard': { name: 'Junkyard Back', c1: '#6e3a12', c2: '#1a0d04', trim: '#3dffc5', glow: 'rgba(61,255,197,.4)', pattern: 'hazard' },
   'back-rift': { name: 'Rift Back', c1: '#3a0b6e', c2: '#0a0220', trim: '#c37bff', glow: 'rgba(195,123,255,.6)', pattern: 'rift' },
 };
+// Mastery card backs (level 12 of each frame's track).
+for (const [rig, L] of Object.entries(RIG_LOOK)) if (L) CARD_BACKS[`back-m-${rig}`] = { name: `${L.name} Mastery back`, c1: L.b, c2: L.dark, trim: L.a, glow: `${L.a}88`, pattern: L.back };
 /** Rival bots play their frame's own back. */
 export const RIG_BACK: Partial<Record<RigId, string>> = { striker: 'back-striker', aegis: 'back-aegis', chrono: 'back-chrono', salvage: 'back-salvage', zenith: 'back-zenith', torch: 'back-torch', lobo: 'back-lobo', crux: 'back-crux' };
 

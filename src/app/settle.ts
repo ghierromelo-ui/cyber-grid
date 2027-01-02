@@ -113,6 +113,10 @@ export function settleMatch(p0: Profile, x: MatchContext, now = new Date()): { p
     const xp = matchXp(track, {
       mode: x.mode, won, finished, streakBefore: p0.stats.streak, fuses: x.fuses,
       passive: x.tel?.passive?.p1, ocTurns: overclockTurnWins(x.log, track.surges.overclockTurn.tags),
+      // Registry tracks: anti-AFK needs turns and Modules played; Overclock wins earn a bonus.
+      turnsPlayed: x.log ? x.log.actions.filter((a) => a.t === 'turn').length : r.reason === 'score' ? 6 : 0,
+      modulesPlayed: (x.played ?? playedModules(x.log)).length,
+      overclockWon: won && (r.overclock ?? 1) > 1,
     });
     const boost = masteryBoost(now, track.rig);
     if (boost > 1 && xp.total > 0) {

@@ -345,6 +345,16 @@ class Engine {
     }
   }
 
+  /** A frame's passive stinger (Rig Mastery): a short signature phrase over a filtered sweep. */
+  stinger(d: { wave: OscillatorType; notes: number[]; gap: number; dur: number; sweep: [number, number]; noise: BiquadFilterType; hit: boolean }) {
+    if (!this.ctx || !settings.sfx) return;
+    const t = this.ctx.currentTime + 0.01;
+    const wave: OscillatorType = this.pack === 'retro' ? 'square' : d.wave;
+    d.notes.forEach((n, i) => this.tone(t + i * d.gap, wave, midi(n), midi(n), d.dur, 0.08));
+    this.noiseHit(t, d.noise, d.sweep[0], d.sweep[1], 0.35, 0.28);
+    if (d.hit) this.impact(t + d.notes.length * d.gap, 0.8, this.fx);
+  }
+
   sfx(name: Sfx) {
     this.buzz(name);
     if (!this.ctx || !settings.sfx) return;

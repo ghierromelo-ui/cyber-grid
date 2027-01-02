@@ -1,4 +1,5 @@
 import { featuredEvent, setPvpAvailable } from './missions';
+import { emoteById } from './cosmetics';
 import { pvpEnabled, pvpUser } from '../net/pvp';
 import { useEffect, useRef, useState } from 'react';
 import { createMatch, createTutorialMatch, newReplayLog, PRESETS, RIGS, replayFinal, type MatchResult, type MatchRules, type MatchState, type ReplayLog, type RigId, type Telemetry } from '../engine';
@@ -160,7 +161,7 @@ export function App({ saved }: { saved: Partial<Saved> }) {
         rivalLabel={setup?.pvp ? `Live PvP · ${setup.pvp.rivalName}` : setup ? `${modeDef(setup.mode).name} · ${botFor(setup.rating).label}` : undefined}
         pvp={tutorial ? undefined : setup?.pvp}
         ai={setup ? botFor(setup.rating) : undefined} rematchLabel={setup?.mode === 'breach' ? 'Retry node' : setup?.mode === 'port' ? 'Run lobby again' : setup?.mode === 'pvp' ? 'Find another Rival' : 'Play again'}
-        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)} emotes={profile.unlocks?.filter((u) => u.startsWith('emote.'))}
+        bot={{ name: profile.botName, rig: match.players.p1.rig, tagline: profile.tagline }} looks={looksFor(profile, match.players.p1.rig)} emotes={profile.unlocks?.filter((u) => !!emoteById(u))}
         onFinish={onFinish} onRematch={tutorial ? () => play({ mode: 'ladder' }) : rematch} onExit={() => { if (jump) setTab('home'); setScreen('hub'); setMatch(null); }} />
     );
   }

@@ -30,7 +30,7 @@ const CATS: { id: ShopCat; label: string }[] = [
   { id: 'convenience', label: 'Extras' }, { id: 'event', label: 'Event' },
 ];
 export const SHOP_CAT_LABEL = Object.fromEntries([...CATS.map((c) => [c.id, c.label]), ['hub', 'Shop']]) as Record<ShopCat, string>;
-const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
+const RARITY_LABEL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', prestige: 'Prestige' } as const;
 
 /** Mastery rewards waiting to be claimed, across every Rig with a track. */
 export const masteryReady = (p: Profile) => TRACKS.reduce((a, t) => a + pendingLevels(p, t.rig).length, 0);
@@ -118,7 +118,7 @@ function useWideShop(q = '(min-width: 900px)') {
 }
 type SortBy = 'shelf' | 'rarity' | 'price' | 'new';
 const SORT_LABEL: Record<SortBy, string> = { shelf: 'Shelf order', rarity: 'By rarity', price: 'By price', new: 'Newest first' };
-const RANK = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
+const RANK = { prestige: -1, legendary: 0, epic: 1, rare: 2, common: 3 } as const;
 
 /** The item itself, as big as the screen allows. */
 function ShowArt({ item }: { item: ShopItem }) {
@@ -343,7 +343,7 @@ export function Shop({ profile, save, cat, setCat }: { profile: Profile; save: (
   // Featured spotlight: this week's event exclusive, else the rarest thing you can buy now.
   const ev = activeEvent(now), fe = featuredEvent(now);
   const shelf = CATALOG.filter((i) => i.category !== 'rig');
-  const order = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
+  const order = { prestige: -1, legendary: 0, epic: 1, rare: 2, common: 3 } as const;
   const spot = [...shelf].filter((i) => i.event === fe.id && entitlement(w, i) === 'locked').sort((a, b) => order[a.rarity ?? 'common'] - order[b.rarity ?? 'common'])[0]
     ?? shelf.find((i) => i.event === ev.id && entitlement(w, i) === 'locked')
     ?? [...shelf].filter((i) => entitlement(w, i) === 'available').sort((a, b) => order[a.rarity ?? 'common'] - order[b.rarity ?? 'common'])[0];
@@ -436,10 +436,10 @@ export function Shop({ profile, save, cat, setCat }: { profile: Profile; save: (
 
       {cat === 'mastery' && (
         <section className="mpass">
-          <p className="dim">Each frame has a free 30-level Mastery pass. Earn Telemetry XP by playing that frame, then claim each reward here when you're ready.</p>
+          <p className="dim">Every frame has a free, permanent 30-level Mastery pass. Earn XP by playing that frame, then claim each reward here when you're ready. Mastery rewards are never sold and never expire.</p>
           <div className="filters" role="tablist" aria-label="Frame">
             {(Object.keys(RIGS) as RigId[]).map((r) => (
-              <button key={r} role="tab" aria-selected={mrig === r} className={`chip ${mrig === r ? 'on' : ''}`} disabled={!trackFor(r)} onClick={() => setMrig(r)}>
+              <button key={r} role="tab" id={`mf-${r}`} aria-selected={mrig === r} className={`chip ${mrig === r ? 'on' : ''}`} disabled={!trackFor(r)} onClick={() => setMrig(r)}>
                 {RIGS[r].name}{!trackFor(r) && ' · soon'}{trackFor(r) && pendingLevels(profile, r).length > 0 && <em className="dot">{pendingLevels(profile, r).length}</em>}
               </button>
             ))}

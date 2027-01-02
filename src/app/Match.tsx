@@ -1,4 +1,6 @@
-import { EMOTES, HIT_FX, TRIM_SRC, emoteById } from './cosmetics';
+import { EMOTES, HIT_FX, TRIM_SRC, emoteById, regItem } from './cosmetics';
+import { RIG_LOOK } from './masteryRegistry';
+import { UltFinisher } from './MasteryFx';
 import { SparkBurst } from './Particles';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import {
@@ -301,7 +303,10 @@ export function MatchScreen(props: MatchProps) {
       setTimeout(() => audio.sfx(stinger ?? 'fuse'), 1400);
       setTimeout(() => audio.sfx('overclock'), 1900);
     }
-    if ((ev.kind === 'passive' || ev.kind === 'rewind') && !reduced) setTimeout(() => audio.sfx('overclock'), 250);
+    // Rig Mastery passive stinger: your own passive plays your frame's stinger instead.
+    const myStinger = ev.kind === 'passive' && ev.owner === 'p1' && props.looks?.passiveSfx ? RIG_LOOK[props.bot.rig]?.stinger : undefined;
+    if ((ev.kind === 'passive' || ev.kind === 'rewind') && !reduced) setTimeout(() => (myStinger ? audio.stinger(myStinger) : audio.sfx('overclock')), 250);
+    else if (myStinger) audio.stinger(myStinger);
     const attacker: PlayerId | null = !ev.owner ? null
       : ev.kind === 'destroy' || ev.kind === 'debuff' || ev.kind === 'disable' || ev.kind === 'stasis' ? opponent(ev.owner)
       : ev.kind === 'fuse' || ev.kind === 'collide' || ev.kind === 'detonate' || ev.kind === 'rewind' ? ev.owner : null;
@@ -1003,7 +1008,8 @@ export function MatchScreen(props: MatchProps) {
                       return e && <img key={p.n} className={`pin-sticker ${e.animated ? 'anim' : ''}`} src={e.src} alt={e.name} title={e.name} />;
                     })}
                     {lit && ev && (
-                      <span className={`tfx ${ev.kind} ${ownerAt(t) ?? ev.owner ?? ''} ${hitFx(u?.defId) ? 'hv-crimson' : ''}`} key={`fx${playback?.idx}`} aria-hidden="true">
+                      <span className={`tfx ${ev.kind} ${ownerAt(t) ?? ev.owner ?? ''} ${hitFx(u?.defId) ? (props.looks?.hitFx === 'hitfx.crimson-arcs' ? 'hv-crimson' : 'hv-mastery') : ''}`} key={`fx${playback?.idx}`} aria-hidden="true"
+                        style={hitFx(u?.defId) && hitFxDef ? { ['--hv' as string]: hitFxDef.emitter.arcColor } : undefined}>
                         <i className="ring" /><i className="ring r2" />
                         {hitFx(u?.defId) && <SparkBurst cfg={hitFxDef!.emitter} seed={(playback?.idx ?? 0) * 10 + t} />}
                         {(ev.kind === 'destroy' || ev.kind === 'collide' || ev.kind === 'fuse' || ev.kind === 'place') &&
@@ -1164,6 +1170,9 @@ export function MatchScreen(props: MatchProps) {
         <Feed turns={liveFeed} live={!!playback} />
       </aside>
       {ev?.kind === 'fuse' && !reduced && <FuseCine key={`fc${playback?.idx}`} hold={holdMs('fuse')} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
+      {ev?.kind === 'fuse' && ev.owner === 'p1' && !tutorial && ev.fuseId && regItem(props.looks?.ultFx)?.targetModuleId === ev.fuseId && (
+        <UltFinisher key={`uf${playback?.idx}`} rig={props.bot.rig} delay={reduced ? 0 : 1300} />
+      )}
       {(ev?.kind === 'passive' || ev?.kind === 'rewind') && <CutIn key={`ci${playback?.idx}`} hold={ev.kind === 'passive' ? CUTIN_MS : holdMs(ev.kind)} ev={ev} rig={ev.owner === 'p2' ? rival.rig : props.bot.rig} skin={props.looks?.skin} onDone={advance} />}
 
       {inspect && inspectInfo && (() => {

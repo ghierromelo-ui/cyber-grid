@@ -14,7 +14,7 @@ import { PaintPicker } from './Customize';
 import { BadgeStack, Wardrobe } from './MasteryTrack';
 import { ABOUT_MAX, TAGLINE_MAX, looksFor, walletOf, withWallet, type Profile } from './profile';
 import { Preview, type ShopCat } from './Shop';
-import { CATALOG, entitlement, shopReduce, type EquipSlot, type ShopItem } from './shop';
+import { WEARABLES, entitlement, shopReduce, type EquipSlot, type ShopItem } from './shop';
 
 /** The player's profile card: banner, framed portrait, emblem, name, title, badges and tagline. */
 export function ProfileCard({ profile, compact }: { profile: Profile; compact?: boolean }) {
@@ -48,12 +48,13 @@ const DEFAULT_PREVIEW: Partial<Record<EquipSlot, (rig: RigId) => ReactNode>> = {
 };
 const DEFAULT_NAME: Partial<Record<EquipSlot, string>> = { banner: 'Standard', frame: 'No frame', emblem: 'No emblem', cardback: 'Standard Grid', foil: 'Standard', board: 'Classic grid', sfx: 'Standard sounds', haptics: 'Off' };
 
+const lockNote = (it: ShopItem) => `${RIGS[it.rig!].name.split('-')[0]} Mastery Lv ${it.masteryLevel}`;
 /** One cosmetic slot: Default, then every item for it. */
 function Locker({ profile, save, slot, title, note, onShop }: {
   profile: Profile; save: (p: Profile) => void; slot: EquipSlot; title: string; note?: string; onShop: (cat: ShopCat) => void;
 }) {
   const w = walletOf(profile);
-  const items = CATALOG.filter((i) => i.slot === slot);
+  const items = WEARABLES.filter((i) => i.slot === slot);
   const cur = w.equipped[slot];
   const ownedN = items.filter((i) => entitlement(w, i) !== 'available' && entitlement(w, i) !== 'locked').length;
   const pick = (it?: ShopItem) => {
@@ -79,12 +80,12 @@ function Locker({ profile, save, slot, title, note, onShop }: {
           return (
             <button type="button" role="radio" key={it.id} id={`lk-${it.id}`} aria-checked={on} title={it.desc}
               className={`lk-item ra-${it.rarity ?? 'common'} ${on ? 'on' : ''} ${own ? '' : 'locked'}`}
-              aria-label={own ? `${it.name}${on ? ', equipped' : ''}` : `${it.name}, locked: ${it.price ? `${it.price.cred} Cred in the Shop` : 'event reward'}`}
-              onClick={() => (own ? pick(it) : onShop(it.source === 'event' ? 'event' : it.category))}>
+              aria-label={own ? `${it.name}${on ? ', equipped' : ''}` : `${it.name}, locked: ${it.price ? `${it.price.cred} Cred in the Shop` : it.source === 'mastery' ? `${lockNote(it)}` : 'event reward'}`}
+              onClick={() => (own ? pick(it) : onShop(it.source === 'event' ? 'event' : it.source === 'mastery' ? 'mastery' : it.category))}>
               <span className="lk-prev"><Preview item={it} /></span>
               <small>{it.name}</small>
               {on && <i className="lk-on">Equipped</i>}
-              {!own && <em>{it.price ? `◆ ${it.price.cred}` : 'Event'}</em>}
+              {!own && <em>{it.price ? `◆ ${it.price.cred}` : it.source === 'mastery' ? lockNote(it) : 'Event'}</em>}
             </button>
           );
         })}

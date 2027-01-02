@@ -7,11 +7,12 @@
 //   • no item changes Power, Bandwidth, cards, matchmaking or match rules,
 //     and nothing is random: daily deals rotate by date, the same for everyone.
 import { RIGS, type RigId } from '../engine';
+import { COSMETIC_ITEM_REGISTRY, unlockLevel, type CosmeticItem } from './masteryRegistry';
 
 export type ShopCategory = 'rig' | 'skin' | 'foil' | 'cardback' | 'board' | 'audio' | 'profile' | 'convenience';
 export type EquipSlot =
   | `skin:${RigId}` | 'foil' | 'cardback' | 'board' | 'sfx' | 'haptics' | 'emblem' | 'banner' | 'frame';
-export type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type ShopRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'prestige';
 
 export interface ShopItem {
   id: string;
@@ -20,8 +21,10 @@ export interface ShopItem {
   desc: string;
   /** Cred price. Event exclusives have none: they are earned, never bought. */
   price: { cred: number } | null;
-  /** 'event': granted by the named weekly event only. */
-  source?: 'shop' | 'event';
+  /** 'event': granted by the named weekly event only. 'mastery': earned on a frame's Mastery track, never sold. */
+  source?: 'shop' | 'event' | 'mastery';
+  /** Mastery items: the track level that unlocks it. */
+  masteryLevel?: number;
   event?: string;
   /** Cosmetics occupy one slot; buying or earning never equips anything, the player does. */
   slot?: EquipSlot;
@@ -198,7 +201,24 @@ export const CATALOG: ShopItem[] = [
   { id: 'replay-export', name: 'Replay export', category: 'convenience', price: { cred: 100 }, rarity: 'common', desc: 'Download any saved replay as a file to keep or share.' },
 ];
 
-export const itemById = (id: string) => CATALOG.find((i) => i.id === id);
+// ── Mastery wearables: earned on a frame's Mastery track, equipped like Shop items, never sold ──
+const masteryItem = (it: CosmeticItem): ShopItem | undefined => {
+  const base = { id: it.id, name: it.name, price: null, source: 'mastery' as const, rig: it.rig, masteryLevel: unlockLevel(it.id),
+    rarity: it.rarity.toLowerCase() as ShopRarity, desc: `${RIGS[it.rig].name} Mastery reward.` };
+  const val = it.assetKey.slice(it.assetKey.indexOf(':') + 1);
+  switch (it.type) {
+    case 'PROFILE_ICON': return { ...base, category: 'profile', slot: 'emblem', look: val, desc: `${RIGS[it.rig].name} Mastery emblem: shown next to your handle and on the VS screen.` };
+    case 'CARD_FRAME': return { ...base, category: 'foil', slot: 'foil', look: val, desc: `${RIGS[it.rig].name} Mastery card finish.` };
+    case 'CARD_BACK': return { ...base, category: 'cardback', slot: 'cardback', look: val, desc: `${RIGS[it.rig].name} Mastery card back.` };
+    case 'RIG_SKIN': return { ...base, category: 'skin', slot: `skin:${it.rig}`, look: val, desc: `${RIGS[it.rig].name} Mastery skin.` };
+    default: return undefined;
+  }
+};
+/** Wallet items from the Mastery registry. Not part of CATALOG, so the Shop never lists or sells them. */
+export const MASTERY_ITEMS: ShopItem[] = Object.values(COSMETIC_ITEM_REGISTRY).flatMap((i) => masteryItem(i) ?? []);
+/** Everything that can fill an equip slot: Shop items and Mastery wearables. */
+export const WEARABLES: ShopItem[] = [...CATALOG, ...MASTERY_ITEMS];
+export const itemById = (id: string) => CATALOG.find((i) => i.id === id) ?? MASTERY_ITEMS.find((i) => i.id === id);
 
 /** Rigs everyone owns from the start. */
 /** A frame is free unless the Shop sells it (a 'rig' item in CATALOG). */
@@ -264,6 +284,7 @@ export function shopReduce(w: Wallet, e: ShopEvent): Transition {
   const state = entitlement(w, item);
   switch (e.type) {
     case 'buy': {
+      if (item.source === 'mastery') return fail(`Mastery reward: reach ${RIGS[item.rig!].name} Mastery level ${item.masteryLevel} to earn it.`);
       if (!item.price) return fail('Event reward: earn it by finishing the event.');
       if (state === 'locked') return fail(`Unlock ${(item.requires ?? []).map((r) => itemById(r)?.name ?? r).join(', ')} first.`);
       if (state !== 'available') return fail('Already owned.');
@@ -276,7 +297,7 @@ export function shopReduce(w: Wallet, e: ShopEvent): Transition {
       return { wallet: grant(w, item), ok: true };
     case 'equip':
       if (!item.slot) return fail('Nothing to equip.');
-      if (state !== 'owned' && state !== 'equipped') return fail(item.price ? 'Buy it first.' : 'Earn it in its event first.');
+      if (state !== 'owned' && state !== 'equipped') return fail(item.price ? 'Buy it first.' : item.source === 'mastery' ? 'Earn it on its Mastery track first.' : 'Earn it in its event first.');
       return { wallet: { ...w, equipped: { ...w.equipped, [item.slot]: item.id } }, ok: true };
   }
 }
@@ -298,6 +319,8 @@ export interface Looks {
   skin?: string; foil?: string; cardback?: string; board?: string; sfx?: string; haptics?: string; emblem?: string; banner?: string; frame?: string;
   /** Rig Mastery cosmetics: aura overlay, title, badge, hit VFX, Chain-Fuse stinger, board trim. */
   palette?: string; aura?: string; finisher?: string; visor?: string; title?: string; badge?: string; crest?: string; hitFx?: string; stinger?: string; trim?: string;
+  /** Registry Mastery (per frame): passive stinger and Chain-Fuse finisher unlock ids. */
+  passiveSfx?: string; ultFx?: string;
 }
 export function looksOf(w: Wallet, rig: RigId): Looks {
   return {

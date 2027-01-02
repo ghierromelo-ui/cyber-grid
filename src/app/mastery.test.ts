@@ -49,8 +49,8 @@ describe('Rig Mastery config', () => {
     expect(at(30).name).toContain('Ascendant Solar-Prime');
     expect(striker.levels.every((l) => l.isClaimable)).toBe(true);
   });
-  it('rewards are cosmetic or upgrade fuel only: no Cred, Power, cards or Rigs', () => {
-    for (const r of REWARDS) for (const g of r.grants) {
+  it('STRIKER-01 rewards are cosmetic or upgrade fuel only: no Cred, Power, cards or Rigs', () => {
+    for (const r of REWARDS.filter((x) => x.id.startsWith('striker.'))) for (const g of r.grants) {
       expect(['currency', 'unlock', 'slot', 'godFork']).toContain(g.kind);
       if (g.kind === 'currency') expect(['syncBitsUniversal', 'fluxDust', 'forkRerollCoins']).toContain(g.currency);
     }
@@ -90,8 +90,8 @@ describe('XP and claims', () => {
     expect(p.forkRerollCoins).toBe(1 + 1 + 2 + 2 + 2 + 3);
     expect(moduleSlotsOf(p)).toBe(DEFAULT_MODULE_SLOTS + 3);
     expect(maxLoadouts(p)).toBe(maxLoadouts(base));
-    expect(p.wear).toMatchObject({ title: 'title.overdrive-cadet', badge: 'badge.adrenaline-core', crest: 'crest.apex-striker', trim: 'trim.striker-bus',
-      rig: { striker: { visor: 'visor.solar-flare-amber', master: 'master.ascendant-solar-prime' } } });
+    // Nothing is equipped for you: unlocks only.
+    expect(p.wear ?? {}).toEqual({});
     expect(p.unlocks).toEqual(expect.arrayContaining(['master.ascendant-solar-prime', 'palette.obsidian-valkyrie', 'fork.halftone-crimson', 'trim.striker-bus', 'emote.gg-cross-slash']));
     expect(claim(p, 'striker', 27).ok).toBe(false);
     expect(claim(p, 'striker', 27, 'giga-core').ok).toBe(false);

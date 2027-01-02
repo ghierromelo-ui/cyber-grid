@@ -14,15 +14,17 @@ const ROOT = resolve(__dirname);
 const css = readFileSync(resolve(ROOT, 'styles.css'), 'utf8');
 const audioSrc = readFileSync(resolve(ROOT, 'audio.ts'), 'utf8');
 const striker = trackFor('striker')!;
+/** STRIKER-01's hand-made rewards (the other frames' tracks come from the registry; see masteryRegistry.test.ts). */
+const STRIKER_REWARDS = REWARDS.filter((r) => r.id.startsWith('striker.'));
 const fresh = () => newProfile('Neo', 'Volt', 'striker');
 const atLevel = (lv: number) => addXp(fresh(), 'striker', striker.levels[lv - 1].xpRequired).profile;
 const roundTrip = (p: Profile): Profile => migrateProfile(JSON.parse(JSON.stringify(p)));
 
 describe('Rewards Registry', () => {
   it('covers all 30 STRIKER-01 rewards with the full metadata', () => {
-    expect(REWARDS).toHaveLength(30);
+    expect(STRIKER_REWARDS).toHaveLength(30);
     for (const l of striker.levels) expect(rewardById(l.rewardId), l.rewardId).toBeDefined();
-    for (const r of REWARDS) {
+    for (const r of STRIKER_REWARDS) {
       expect(r.name).toBeTruthy();
       expect(typeof r.isAnimated).toBe('boolean');
       expect([null, 'STRIKER-01']).toContain(r.rigRestriction);
@@ -32,7 +34,7 @@ describe('Rewards Registry', () => {
   });
   it('every assetRef resolves to a real file, CSS class, audio cue or wallet field', () => {
     const wallet = ['syncBitsUniversal', 'fluxDust', 'forkRerollCoins'];
-    for (const r of REWARDS) {
+    for (const r of STRIKER_REWARDS) {
       const [kind, ref] = [r.assetRef.slice(0, r.assetRef.indexOf(':')), r.assetRef.slice(r.assetRef.indexOf(':') + 1)];
       if (kind === 'asset') expect(existsSync(resolve(ROOT, 'assets', ref)), r.assetRef).toBe(true);
       else if (kind === 'css') expect(css.includes(`.${ref}`) || ref.startsWith('ptitle-') || ref.startsWith('fk-'), r.assetRef).toBe(true);
@@ -46,9 +48,9 @@ describe('Rewards Registry', () => {
     const palettes = PAINTS.flatMap((p) => (p.unlock ? [p.unlock] : []));
     const known = new Set([...Object.keys(TITLES), ...Object.keys(BADGES), ...Object.keys(CRESTS), ...EMOTES.map((e) => e.id), ...Object.keys(VISORS),
       ...Object.keys(MASTERS), ...Object.keys(TOGGLES), ...forkUnlocks, ...palettes, 'feature.boot-log.striker']);
-    for (const r of REWARDS) for (const g of r.grants) if (g.kind === 'unlock') expect(known.has(g.id), g.id).toBe(true);
-    expect(EMOTES.map((e) => e.name)).toEqual(['Blade Salute', 'Overclock Grin', 'Static Sweat', 'Chain-Fuse Hype', 'Calculated', 'Redline Alarm', 'Limit Break Aura', 'GG Cross-Slash']);
-    expect(EMOTES.filter((e) => e.animated).map((e) => e.pack)).toEqual([3, 3]);
+    for (const r of STRIKER_REWARDS) for (const g of r.grants) if (g.kind === 'unlock') expect(known.has(g.id), g.id).toBe(true);
+    expect(EMOTES.filter((e) => e.pack > 0).map((e) => e.name)).toEqual(['Blade Salute', 'Overclock Grin', 'Static Sweat', 'Chain-Fuse Hype', 'Calculated', 'Redline Alarm', 'Limit Break Aura', 'GG Cross-Slash']);
+    expect(EMOTES.filter((e) => e.animated && e.pack > 0).map((e) => e.pack)).toEqual([3, 3]);
     expect(HIT_FX['hitfx.crimson-arcs'].cards).toEqual(['pulse-1', 'pulse-2', 'pulse-3', 'edge-blade']);
     expect(TRIM_SRC['trim.striker-bus']).toBeTruthy();
     expect(Object.keys(VISORS['visor.solar-flare-amber'].masks).sort()).toEqual(['battle', 'lose', 'stand', 'win']);
@@ -178,7 +180,11 @@ describe('Persistence', () => {
   });
   it('equipped cosmetics and look presets survive a save and reload', () => {
     let p = claimAll(atLevel(30), 'striker').profile;
-    p = { ...p, paint: { striker: 'obsidian-valkyrie' } };
+    // Claiming equips nothing; the player wears what they choose.
+    expect(p.wear ?? {}).toEqual({});
+    p = { ...p, paint: { striker: 'obsidian-valkyrie' }, wear: {
+      title: 'title.overdrive-cadet', badge: 'badge.adrenaline-core', crest: 'crest.apex-striker', hitFx: 'hitfx.crimson-arcs', stinger: 'stinger.turbine-redline', trim: 'trim.striker-bus',
+      rig: { striker: { visor: 'visor.solar-flare-amber', master: 'master.ascendant-solar-prime' } } } };
     const before = looksFor(p, 'striker');
     expect(before).toMatchObject({ palette: 'ascendant-solar-prime', aura: 'solar-prime', finisher: 'solar-prime', visor: 'visor.solar-flare-amber',
       title: 'title.overdrive-cadet', badge: 'badge.adrenaline-core', crest: 'crest.apex-striker', hitFx: 'hitfx.crimson-arcs', stinger: 'stinger.turbine-redline', trim: 'trim.striker-bus' });

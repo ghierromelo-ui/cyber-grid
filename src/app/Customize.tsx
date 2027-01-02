@@ -4,11 +4,11 @@ import { audio } from './audio';
 import { Bot } from './Bot';
 import { PAINTS } from './paints';
 import { looksFor, walletOf, withWallet, type Profile } from './profile';
-import { CATALOG, entitlement, shopReduce } from './shop';
+import { WEARABLES, entitlement, shopReduce } from './shop';
 
 export function PaintPicker({ profile, save, rig, onShop }: { profile: Profile; save: (p: Profile) => void; rig: RigId; onShop?: () => void }) {
   const w = walletOf(profile);
-  const skins = CATALOG.filter((i) => i.category === 'skin' && i.rig === rig);
+  const skins = WEARABLES.filter((i) => i.category === 'skin' && i.rig === rig);
   const cur = profile.paint?.[rig];
   const mastery = PAINTS.filter((p) => p.unlock && (!p.rigs || p.rigs.includes(rig)));
   const equippedSkin = skins.find((i) => entitlement(w, i) === 'equipped');
@@ -47,7 +47,7 @@ export function PaintPicker({ profile, save, rig, onShop }: { profile: Profile; 
         })}
       </div>
       </>}
-      <span className="lbl">Premium skins</span>
+      <span className="lbl">Skins</span>
       <div className="swatches">
         {skins.map((s) => {
           const st = entitlement(w, s);
@@ -56,7 +56,7 @@ export function PaintPicker({ profile, save, rig, onShop }: { profile: Profile; 
           return (
             <button key={s.id} className={`sw2 ${on ? 'on' : ''} ${owned ? '' : 'locked'}`} aria-pressed={on} onClick={() => (owned ? wearSkin(s.id) : onShop?.())} title={s.name}>
               <span className="sw-bot" style={{ filter: s.look }}><Bot rig={rig} mood="idle" size={54} pose="stand" /></span>
-              <small>{s.name}</small>{!owned && <em>{s.price ? `${s.price.cred} Cred` : 'Event'}</em>}
+              <small>{s.name}</small>{!owned && <em>{s.price ? `${s.price.cred} Cred` : s.source === 'mastery' ? `Mastery Lv ${s.masteryLevel}` : 'Event'}</em>}
             </button>
           );
         })}

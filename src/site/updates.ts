@@ -18,6 +18,30 @@ export interface DevUpdate {
 
 export const UPDATES: DevUpdate[] = [
   {
+    id: '1-14-0', version: '1.14.0', date: '2027-01-02', title: 'A Mastery pass for every frame', tags: ['Feature'],
+    image: './media/crux-breaker.webp',
+    summary: 'AEGIS-09, CHRONO-07, SALVAGE-04, ZENITH-05, TORCH-23, LOBO-13 and CRUX-08 now each have their own free 30-level Mastery pass, with 15 rewards made for that frame. Nothing in them is ever sold, and nothing expires.',
+    sections: [
+      { heading: 'What you can earn', items: [
+        'Each frame has 15 rewards: an emblem, three titles, two card finishes, two grid stickers, a card back, two chassis skins, a Module hit effect, a passive sound, a Chain-Fuse finisher and an animated crest.',
+        'The Module hit effect changes how one of that frame\'s Modules hits. The passive sound plays when your frame\'s passive fires. The finisher plays full screen when your Chain-Fuse lands.',
+        'Level 30 gives the Prestige set: a prestige chassis skin, an obsidian-and-gold crest and a final title.',
+        'Every other level pays Cred and Flux-Dust, and pays more the higher you climb.',
+      ] },
+      { heading: 'How you earn it', items: [
+        'Play a frame to level up its pass: 60 XP per match, +90 for a win or +30 for a loss, +5 for each Module you play (up to 10), +40 for your Chain-Fuse and +35 for winning an Overclocked match.',
+        'Pulse Ladder, Firewall Breach and PvP count in full, Sandbox Link for half. Custom Port Direct lobbies give no Mastery XP.',
+        'A match you leave before Turn 3 with fewer than 3 Modules played gives no XP.',
+        'Early levels come quickly; level 30 takes real mastery.',
+      ] },
+      { heading: 'Good to know', items: [
+        'Mastery rewards are never in the Shop and can\'t be bought. Locked ones show the level that earns them.',
+        'Claiming a reward no longer puts it on for you, on any pass, STRIKER-01\'s included. Wear what you like in Profile › Customize.',
+        'The Module hit effect, passive sound and finisher are worn per frame, so each frame keeps its own.',
+      ] },
+    ],
+  },
+  {
     id: '1-13-2', version: '1.13.2', date: '2027-01-02', title: 'Website polish for phones, tablets and big screens', tags: ['Website'],
     image: './media/still-breach.webp',
     summary: 'A full pass over the website on every screen size: a cleaner menu on tablets, even rows of frames and modes, faster loading on phones and a few layout fixes.',

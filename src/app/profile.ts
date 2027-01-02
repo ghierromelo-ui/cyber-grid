@@ -20,7 +20,12 @@ import type { RigMastery } from './mastery';
 export interface Wear {
   title?: string; badge?: string; crest?: string; hitFx?: string; stinger?: string; trim?: string;
   /** Per-Rig layers: visor shader and master chassis skin (the palette is the Rig's paint). */
-  rig?: Partial<Record<RigId, { visor?: string; master?: string; /** Hide the Live Damage Counter on Play. */ hideCounter?: boolean }>>;
+  rig?: Partial<Record<RigId, RigWear>>;
+}
+/** What you wear on one frame. Registry Module VFX, passive stinger and Chain-Fuse finisher are per frame. */
+export interface RigWear {
+  visor?: string; master?: string; /** Hide the Live Damage Counter on Play. */ hideCounter?: boolean;
+  vfx?: string; stinger?: string; finisher?: string;
 }
 /** A Module look preset: the card frame (foil) and the look each Module shows. */
 export interface LookPreset { id: string; name: string; foil?: string; looks: Record<string, string> }
@@ -110,7 +115,11 @@ export function looksFor(p: Profile, rig: RigId): Looks {
     // The master chassis replaces the palette and adds its aura.
     ...(master ? { skin: undefined, palette: master.palette, aura: master.aura, finisher: master.finisher } : {}),
     visor: has(rw.visor) && visorFits(rw.visor!, rig) ? rw.visor : undefined,
-    title: w.title, badge: w.badge, crest: w.crest, hitFx: w.hitFx, stinger: w.stinger, trim: w.trim,
+    title: w.title, badge: w.badge, crest: w.crest, stinger: w.stinger, trim: w.trim,
+    // A frame's own Module VFX wins over the shared one; stinger and finisher are per frame.
+    hitFx: has(rw.vfx) ? rw.vfx : w.hitFx,
+    passiveSfx: has(rw.stinger) ? rw.stinger : undefined,
+    ultFx: has(rw.finisher) ? rw.finisher : undefined,
   };
 }
 export const maxLoadouts = (p: Profile) => MAX_LOADOUTS + (p.owned?.['deck-slot'] ?? 0);

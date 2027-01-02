@@ -4,6 +4,7 @@
 // shop stores a short "look" key for each emblem (older saves used these glyphs),
 // and anything unknown falls back to the glyph itself.
 import type { ReactNode } from 'react';
+import { RIG_LOOK } from './masteryRegistry';
 
 interface Mark { a: string; b: string; body: ReactNode }
 
@@ -41,13 +42,34 @@ const MARKS: Record<string, Mark> = {
   '♻': { a: '#5fffa0', b: '#0b6a3a', body: <><path d="M32 8 L42 24 L36 24 L36 26 A14 14 0 0 1 46 40 L52 37 L50 54 L35 47 L40 44 A9 9 0 0 0 31 33 L28 33 L28 24 L22 24 Z" fill={W} /><path d="M10 40 L18 26 L22 30 A14 14 0 0 0 24 48 L30 48 L30 56 L14 56 Z" fill={W} /></> },
 };
 
+/** Mastery sigils (level 1 of each frame's track), in that frame's colours. */
+const SIGIL: Record<string, ReactNode> = {
+  // Aegis: a kite shield with a hex core.
+  aegis: <><path d="M32 6 L54 13 V31 C54 45 44 54 32 59 C20 54 10 45 10 31 V13 Z" fill={W} /><path d="M32 20 L41 25 V36 L32 41 L23 36 V25 Z" fill="#06173f" /><circle cx="32" cy="30.5" r="3.5" fill={W} /></>,
+  // Chrono: a dial with two hands and tick marks.
+  chrono: <><circle cx="32" cy="32" r="24" stroke={W} strokeWidth="4" fill="none" /><path d="M32 12 V17 M32 47 V52 M12 32 H17 M47 32 H52" stroke={W} strokeWidth="4" strokeLinecap="round" /><path d="M32 32 L32 19 M32 32 L42 38" stroke={W} strokeWidth="5" strokeLinecap="round" /><circle cx="32" cy="32" r="4" fill={W} /></>,
+  // Salvage: a three-prong crusher claw.
+  salvage: <><rect x="26" y="6" width="12" height="14" rx="2" fill={W} /><path d="M32 20 L32 30 M32 30 L14 40 L12 56 M32 30 L50 40 L52 56 M32 30 L32 58" stroke={W} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>,
+  // Zenith: a visor slit with a Z-core.
+  zenith: <><path d="M6 26 Q32 14 58 26 L54 38 Q32 30 10 38 Z" fill={W} /><path d="M22 42 H42 V46 L29 54 H42 V58 H22 V54 L35 46 H22 Z" fill={W} /><circle cx="32" cy="28" r="4" fill="#0b0508" /></>,
+  // Torch: a furnace flame.
+  torch: <><path d="M32 4 C40 16 50 22 48 38 C47 50 40 58 32 58 C24 58 16 51 16 40 C16 30 22 26 24 18 C28 24 28 28 30 30 C32 22 30 12 32 4 Z" fill={W} /><path d="M32 34 C36 40 40 44 38 50 C37 54 34 56 32 56 C28 56 26 52 27 48 C28 44 31 42 32 34 Z" fill="#d1235a" /></>,
+  // Lobo: a wolf head with four sensor eyes.
+  lobo: <><path d="M12 8 L24 22 H40 L52 8 L50 34 L32 58 L14 34 Z" fill={W} /><circle cx="24" cy="32" r="3" fill="#030716" /><circle cx="40" cy="32" r="3" fill="#030716" /><circle cx="27" cy="40" r="2.2" fill="#030716" /><circle cx="37" cy="40" r="2.2" fill="#030716" /></>,
+  // Crux: a shield split by a fault line.
+  crux: <><path d="M32 6 L54 14 V32 C54 46 44 54 32 59 C20 54 10 46 10 32 V14 Z" fill={W} /><path d="M34 8 L28 24 L36 30 L26 44 L32 58" stroke="#0c0609" strokeWidth="4" fill="none" strokeLinejoin="round" /></>,
+  // Ante: a dealer's hex chip.
+  ante: <><path d="M32 6 L54 19 V45 L32 58 L10 45 V19 Z" fill={W} /><path d="M32 16 L46 24 V40 L32 48 L18 40 V24 Z" fill="#1a0424" /><path d="M32 22 L38 32 L32 42 L26 32 Z" fill={W} /></>,
+};
+for (const [rig, L] of Object.entries(RIG_LOOK)) if (L && SIGIL[rig]) MARKS[`sig-${rig}`] = { a: L.a, b: L.b, body: SIGIL[rig] };
+
 /** An emblem badge. `look` is the emblem's key (its old glyph). */
 export function Emblem({ look, big, size }: { look?: string; big?: boolean; size?: number }): ReactNode {
   if (!look) return null;
   const m = MARKS[look];
   const s = size ?? (big ? 96 : undefined);
   if (!m) return <span className={`emblem ${big ? 'big' : ''}`} aria-hidden="true">{look}</span>;
-  const id = `em${look.codePointAt(0)}`;
+  const id = `em${look.startsWith('sig-') ? look : look.codePointAt(0)}`;
   return (
     <span className={`emblem em-svg ${big ? 'big' : ''}`} aria-hidden="true" style={s ? { width: s, height: s } : undefined}>
       <svg viewBox="0 0 64 64" width="100%" height="100%">
